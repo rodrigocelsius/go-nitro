@@ -75,3 +75,6 @@ replace github.com/rodrigocelsius/go-nitro/queue/v2 => ./queue
 replace github.com/rodrigocelsius/go-nitro/scheduler/v2 => ./scheduler
 
 replace github.com/rodrigocelsius/go-nitro/resilience/v2 => ./resilience
+
+// Identity (accounts, sessions, MFA, authorization)
+replace github.com/rodrigocelsius/go-nitro/identity/v2 => ./identity

@@ -1,0 +1,40 @@
+# F6 — Extras
+
+Cada extra é independente e tem seu próprio commit dentro da fase.
+
+## F6.1 — Senhas vazadas (HIBP)
+
+- [ ] `identity.HIBP()` implementa o gancho `Breached` com k-anonymity (`api.pwnedpasswords.com/range/<5 hex>`, cabeçalho `Add-Padding`), timeout curto e falha aberta configurável.
+- [ ] Testes com servidor HTTP falso.
+
+## F6.2 — Link mágico e código por e-mail
+
+- [ ] `POST {prefix}/login/email` (sempre 202) envia link (token 256 bits, 15 min) e código de 6 dígitos ligado ao mesmo desafio.
+- [ ] `POST {prefix}/login/email/verify` aceita `token` ou `{email, code}`; limite de 5 tentativas por desafio; `amr` = `email`.
+- [ ] Respeita MFA (link mágico não dispensa o segundo fator quando ativo).
+
+## F6.3 — Login social (OAuth2/OIDC)
+
+- [ ] `GET {prefix}/oauth/:provider` e `/callback` reaproveitando `nitro.GoogleOAuth` / `GitHubOAuth` / `NewOAuthProvider`; `state` + PKCE em cookie HttpOnly.
+- [ ] Tabela `auth_identities` (provider, subject) ligada à conta; vínculo a conta existente só com e-mail verificado pelo provedor; `GET/DELETE {prefix}/identities`.
+- [ ] Redirecionamento final apenas para origens confiáveis.
+
+## F6.4 — Passkeys (WebAuthn)
+
+- [ ] Submódulo `identity/passkey` (go-webauthn): registro e login, cerimônias de uso único, `auth_passkeys`.
+- [ ] Rotas `{prefix}/passkeys*` e `{prefix}/login/passkey/*`; `amr` = `passkey` (conta como MFA).
+
+## F6.5 — Organizações e API keys
+
+- [ ] Organizações = tenants: criar, renomear, listar as minhas; membros com papel; convites por e-mail (token de uso único) com cadastro ou aceite.
+- [ ] API keys por organização com permissões (escopos), prefixo `nk_`, hash, dica, expiração, revogação, `last_used_at`; aceitas no `Middleware()` como bearer.
+- [ ] Rotas `{prefix}/orgs*` protegidas por `authz` (`orgs.manage`, `members.manage`, `api_keys.manage`).
+
+## F6.6 — Casbin
+
+- [ ] Submódulo `identity/authz/casbinauthz`: `Authorizer` sobre um `casbin.IEnforcer` (sujeito = papéis + id, objeto = recurso, ação), com exemplo de modelo RBAC com domínios (tenant).
+
+## Conclusão
+
+- Status: ⬜
+- Commits: —
