@@ -67,4 +67,4 @@ Objetivo: login completo funcionando com store em memória, sem banco, pronto pa
 ## Conclusão
 
 - Status: ✅
-- Commit: (ver README)
+- Commit: `f42bbc1`
