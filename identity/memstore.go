@@ -20,6 +20,7 @@ type MemoryStore struct {
 	tokens   map[string]*Token // id → token
 	sessions map[string]*Session
 	roles    map[roleKey]struct{}
+	events   []Event
 }
 
 type roleKey struct{ account, role, tenant string }
@@ -212,6 +213,15 @@ func (m *MemoryStore) DeleteAccount(ctx context.Context, id string) error {
 			m.record(ctx, func() { m.roles[k] = struct{}{} })
 		}
 	}
+	prev := m.events
+	kept := make([]Event, 0, len(m.events))
+	for _, e := range m.events {
+		if e.AccountID != id {
+			kept = append(kept, e)
+		}
+	}
+	m.events = kept
+	m.record(ctx, func() { m.events = prev })
 	return nil
 }
 
@@ -371,4 +381,51 @@ func (m *MemoryStore) changeRole(ctx context.Context, k roleKey, add bool) error
 	bumped.AuthzVersion++
 	m.putAccount(ctx, bumped)
 	return nil
+}
+
+// memEventsMax bounds the in-memory audit trail.
+const memEventsMax = 10_000
+
+func (m *MemoryStore) RecordEvent(ctx context.Context, e Event) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.events) >= memEventsMax {
+		m.events = append(m.events[:0], m.events[len(m.events)/2:]...)
+	}
+	m.events = append(m.events, e)
+	m.record(ctx, func() {
+		for i := len(m.events) - 1; i >= 0; i-- {
+			if m.events[i] == e {
+				m.events = append(m.events[:i], m.events[i+1:]...)
+				return
+			}
+		}
+	})
+	return nil
+}
+
+func (m *MemoryStore) ListEvents(_ context.Context, accountID string, limit int) ([]Event, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Event
+	for i := len(m.events) - 1; i >= 0 && (limit <= 0 || len(out) < limit); i-- {
+		if m.events[i].AccountID == accountID {
+			out = append(out, m.events[i])
+		}
+	}
+	return out, nil
+}
+
+func (m *MemoryStore) PruneEvents(_ context.Context, before time.Time) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	kept := m.events[:0]
+	for _, e := range m.events {
+		if !e.At.Before(before) {
+			kept = append(kept, e)
+		}
+	}
+	n := len(m.events) - len(kept)
+	m.events = kept
+	return n, nil
 }

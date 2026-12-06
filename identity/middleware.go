@@ -190,6 +190,8 @@ func withRetryAfter(c *nitro.Ctx, err error) error {
 	return err
 }
 
+// meta copies the request strings: fasthttp hands out views of buffers it
+// reuses, and Meta outlives the request (events, audit, session records).
 func meta(c *nitro.Ctx) Meta {
-	return Meta{IP: c.ClientIP(), UserAgent: c.Header("User-Agent")}
+	return Meta{IP: strings.Clone(c.ClientIP()), UserAgent: strings.Clone(c.Header("User-Agent"))}
 }

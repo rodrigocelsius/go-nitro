@@ -381,3 +381,52 @@ func TestHTTPMalformedBody(t *testing.T) {
 		t.Fatalf("malformed body: %d", resp.StatusCode)
 	}
 }
+
+func TestHTTPActivity(t *testing.T) {
+	s := newServer(t, identity.Config{Development: true, Audit: true})
+	c := identitytest.NewClient(t, s.url)
+	s.signUp(t, c, "ana@example.com")
+	s.signUp(t, c, "bob@example.com")
+	if r := c.Do("POST", "/auth/login", map[string]any{"email": "ana@example.com", "password": "wrong password!!", "mode": "token"}); r.Status != 401 {
+		t.Fatalf("bad login: %d", r.Status)
+	}
+	s.k.Clock.Advance(time.Second)
+	r := c.Do("POST", "/auth/login", map[string]any{"email": "ana@example.com", "password": pw, "mode": "token"}, "User-Agent", "activity-test")
+	ana := []string{"Authorization", "Bearer " + r.Str("access_token")}
+
+	if r := c.Do("GET", "/auth/me/activity", nil); r.Status != 401 {
+		t.Fatalf("anonymous: %d", r.Status)
+	}
+	r = c.Do("GET", "/auth/me/activity?limit=2", nil, ana...)
+	events, _ := r.Body["events"].([]any)
+	if r.Status != 200 || len(events) != 2 {
+		t.Fatalf("activity: %d %s", r.Status, r.Raw)
+	}
+	first := events[0].(map[string]any)
+	if first["type"] != string(identity.EventLoginSucceeded) || first["user_agent"] != "activity-test" || first["session_id"] == nil {
+		t.Fatalf("newest event: %v", first)
+	}
+	if second := events[1].(map[string]any); second["type"] != string(identity.EventLoginFailed) {
+		t.Fatalf("second event: %v", second)
+	}
+	r = c.Do("GET", "/auth/me/activity", nil, ana...)
+	if !strings.Contains(string(r.Raw), `"type":"registered"`) {
+		t.Fatalf("registration missing: %s", r.Raw)
+	}
+}
+
+func TestHTTPActivityIsPerAccount(t *testing.T) {
+	s := newServer(t, identity.Config{Development: true, Audit: true})
+	c := identitytest.NewClient(t, s.url)
+	s.signUp(t, c, "ana@example.com")
+	s.signUp(t, c, "bob@example.com")
+	r := c.Do("POST", "/auth/login", map[string]any{"email": "bob@example.com", "password": pw, "mode": "token"})
+	r = c.Do("GET", "/auth/me/activity", nil, "Authorization", "Bearer "+r.Str("access_token"))
+	events := r.Body["events"].([]any)
+	if len(events) != 3 { // registered, email_verified, login_succeeded
+		t.Fatalf("bob sees %d events: %s", len(events), r.Raw)
+	}
+	if strings.Contains(string(r.Raw), "ana@example.com") {
+		t.Fatal("another account's activity leaked")
+	}
+}

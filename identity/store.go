@@ -49,4 +49,11 @@ type Store interface {
 	RolesOf(ctx context.Context, accountID, tenantID string) ([]string, error)
 	AssignRole(ctx context.Context, accountID, role, tenantID string) error
 	UnassignRole(ctx context.Context, accountID, role, tenantID string) error
+
+	// RecordEvent appends e to the account's audit trail (Config.Audit).
+	RecordEvent(ctx context.Context, e Event) error
+	// ListEvents returns the account's newest events, at most limit.
+	ListEvents(ctx context.Context, accountID string, limit int) ([]Event, error)
+	// PruneEvents deletes events older than before and returns how many.
+	PruneEvents(ctx context.Context, before time.Time) (int, error)
 }

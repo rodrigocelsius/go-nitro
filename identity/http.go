@@ -15,7 +15,7 @@ import (
 //	GET    /me                       PATCH /me               DELETE /me
 //	POST   /password/forgot          POST /password/reset    POST /password/change
 //	POST   /email/change             POST /email/confirm     POST /confirm-password
-//	GET    /sessions                 DELETE /sessions/:id
+//	GET    /sessions                 DELETE /sessions/:id    GET /me/activity
 func (id *Identity) Mount(app *nitro.App, prefix string) {
 	prefix = "/" + strings.Trim(prefix, "/")
 	if prefix == "/" {
@@ -42,6 +42,7 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 	g.Post("/password/change", id.handle(id.hChangePassword), auth)
 	g.Post("/email/change", id.handle(id.hChangeEmail), auth)
 	g.Post("/confirm-password", id.handle(id.hConfirmPassword), auth)
+	g.Get("/me/activity", id.handle(id.hActivity), auth)
 	g.Get("/sessions", id.handle(id.hSessions), auth)
 	g.Delete("/sessions/:id", id.handle(id.hRevokeSession), auth)
 
@@ -401,7 +402,7 @@ func (id *Identity) hSessions(c *nitro.Ctx) error {
 
 func (id *Identity) hRevokeSession(c *nitro.Ctx) error {
 	p := PrincipalFrom(c)
-	sid := c.Param("id")
+	sid := strings.Clone(c.Param("id")) // recorded in the audit event
 	if err := id.RevokeSession(c.Context(), p, sid, meta(c)); err != nil {
 		return err
 	}
@@ -409,6 +410,28 @@ func (id *Identity) hRevokeSession(c *nitro.Ctx) error {
 		id.clearCookie(c)
 	}
 	return c.NoContent()
+}
+
+// EventView is the public JSON form of an audit event.
+type EventView struct {
+	Type      string    `json:"type"`
+	At        time.Time `json:"at"`
+	SessionID string    `json:"session_id,omitempty"`
+	IP        string    `json:"ip,omitempty"`
+	UserAgent string    `json:"user_agent,omitempty"`
+	Reason    string    `json:"reason,omitempty"`
+}
+
+func (id *Identity) hActivity(c *nitro.Ctx) error {
+	ev, err := id.Activity(c.Context(), PrincipalFrom(c), c.QueryIntDefault("limit", 50))
+	if err != nil {
+		return err
+	}
+	out := make([]EventView, 0, len(ev))
+	for _, e := range ev {
+		out = append(out, EventView{Type: string(e.Type), At: e.At, SessionID: e.SessionID, IP: e.IP, UserAgent: e.UserAgent, Reason: e.Reason})
+	}
+	return c.OK(nitro.Map{"events": out})
 }
 
 func (id *Identity) hJWKS(c *nitro.Ctx) error {

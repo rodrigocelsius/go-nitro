@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
 )
 
 // Config tunes the identity module. Load it with nitro.ConfigOf[identity.Config]()
@@ -89,6 +91,16 @@ type Config struct {
 	ResetPasswordTTL time.Duration `env:"IDENTITY_RESET_PASSWORD_TTL"`
 	ChangeEmailTTL   time.Duration `env:"IDENTITY_CHANGE_EMAIL_TTL"`
 
+	// SMTPURL configures the SMTP mailer: smtp://user:pass@host:587 (STARTTLS)
+	// or smtps://user:pass@host:465 (TLS). Without it, mails go to the log.
+	SMTPURL string `env:"SMTP_URL"`
+	// MailFrom is the sender address (or ?from= in SMTPURL).
+	MailFrom string `env:"SMTP_FROM"`
+
+	// Audit records every event in the store (auth_audit) and serves the
+	// caller's recent events at GET {prefix}/me/activity.
+	Audit bool `env:"IDENTITY_AUDIT"`
+
 	// Locale of the e-mails: "en" (default) or "pt-BR".
 	Locale string `env:"IDENTITY_LOCALE"`
 	// Links are the front-end paths (joined to AppURL) that receive tokens.
@@ -97,6 +109,11 @@ type Config struct {
 	// Password is the password policy.
 	Password PasswordPolicy
 }
+
+// ConfigFromEnv loads Config from the environment (and .env files) with
+// nitro.ConfigOf: IDENTITY_SECRET, IDENTITY_ISSUER, IDENTITY_APP_URL, the
+// TTLs, IDENTITY_TRUSTED_ORIGINS, SMTP_URL and the rest of the env tags.
+func ConfigFromEnv() (Config, error) { return nitro.ConfigOf[Config]() }
 
 // Links are front-end paths that receive a one-time token as ?token=.
 type Links struct {

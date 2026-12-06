@@ -1,0 +1,344 @@
+package identitytest
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/identity/v2"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/pkg/uuid/v2"
+)
+
+// StoreSuite checks that a Store implementation honors the identity.Store
+// contract. newStore must return an empty store for each call.
+//
+//	func TestStore(t *testing.T) {
+//	    identitytest.StoreSuite(t, func(t *testing.T) identity.Store { return mystore.New(openDB(t)) })
+//	}
+func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
+	ctx := context.Background()
+	now := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	newAccount := func(t *testing.T, s identity.Store, email string) *identity.Account {
+		t.Helper()
+		a := &identity.Account{
+			ID: nitrouuid.NewString(), Email: email, Name: "Ana", PasswordHash: "$argon2id$x",
+			Status: identity.StatusActive, CreatedAt: now, UpdatedAt: now,
+		}
+		if err := s.CreateAccount(ctx, a); err != nil {
+			t.Fatalf("CreateAccount: %v", err)
+		}
+		return a
+	}
+	newSession := func(t *testing.T, s identity.Store, accountID string) *identity.Session {
+		t.Helper()
+		sess := &identity.Session{
+			ID: nitrouuid.NewString(), AccountID: accountID, Kind: identity.KindToken, SecretHash: "h1",
+			AMR: []string{"pwd", "otp"}, UserAgent: "ua", IP: "203.0.113.9", CreatedAt: now, LastUsedAt: now,
+			IdleExpiresAt: now.Add(time.Hour), AbsExpiresAt: now.Add(2 * time.Hour), SudoUntil: now.Add(time.Minute),
+		}
+		if err := s.CreateSession(ctx, sess); err != nil {
+			t.Fatalf("CreateSession: %v", err)
+		}
+		return sess
+	}
+
+	t.Run("Accounts", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		got, err := s.AccountByEmail(ctx, "ana@example.com")
+		if err != nil || got.ID != a.ID || got.Name != "Ana" || got.PasswordHash != a.PasswordHash || got.Status != identity.StatusActive || got.EmailVerifiedAt != nil {
+			t.Fatalf("AccountByEmail = %+v, %v", got, err)
+		}
+		if !got.CreatedAt.Equal(now) {
+			t.Errorf("CreatedAt = %v, want %v", got.CreatedAt, now)
+		}
+		if _, err := s.AccountByID(ctx, nitrouuid.NewString()); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("missing id: %v", err)
+		}
+		if _, err := s.AccountByEmail(ctx, "nobody@example.com"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("missing email: %v", err)
+		}
+		dup := &identity.Account{ID: nitrouuid.NewString(), Email: "ana@example.com", Status: identity.StatusActive, CreatedAt: now, UpdatedAt: now}
+		if err := s.CreateAccount(ctx, dup); !errors.Is(err, identity.ErrDuplicateEmail) {
+			t.Fatalf("duplicate email: %v", err)
+		}
+		verified := now.Add(time.Minute)
+		got.Name, got.EmailVerifiedAt, got.SessionsSince, got.AuthzVersion = "Ana Maria", &verified, verified, 7
+		got.LastSignInAt, got.TenantID, got.Status, got.Email = &verified, "t1", identity.StatusDisabled, "ana2@example.com"
+		if err := s.UpdateAccount(ctx, got); err != nil {
+			t.Fatal(err)
+		}
+		re, _ := s.AccountByID(ctx, a.ID)
+		if re.Name != "Ana Maria" || re.EmailVerifiedAt == nil || !re.EmailVerifiedAt.Equal(verified) || !re.SessionsSince.Equal(verified) ||
+			re.AuthzVersion != 7 || re.TenantID != "t1" || re.Status != identity.StatusDisabled || re.Email != "ana2@example.com" ||
+			re.LastSignInAt == nil {
+			t.Fatalf("after update: %+v", re)
+		}
+		if _, err := s.AccountByEmail(ctx, "ana@example.com"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatal("old email still resolves")
+		}
+		b := newAccount(t, s, "bob@example.com")
+		b.Email = "ana2@example.com"
+		if err := s.UpdateAccount(ctx, b); !errors.Is(err, identity.ErrDuplicateEmail) {
+			t.Fatalf("update onto a taken email: %v", err)
+		}
+	})
+
+	t.Run("Tokens", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		mk := func(hash string, purpose identity.TokenPurpose, exp time.Time) {
+			if err := s.CreateToken(ctx, &identity.Token{ID: nitrouuid.NewString(), AccountID: a.ID, Purpose: purpose, Hash: hash, Payload: "p-" + hash, ExpiresAt: exp, CreatedAt: now}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		mk("h1", identity.PurposeResetPassword, now.Add(time.Hour))
+		mk("h2", identity.PurposeResetPassword, now.Add(time.Hour))
+		mk("v1", identity.PurposeVerifyEmail, now.Add(time.Hour))
+		if _, err := s.ConsumeToken(ctx, identity.PurposeResetPassword, "h1", now); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatal("superseded token consumed")
+		}
+		if _, err := s.ConsumeToken(ctx, identity.PurposeVerifyEmail, "h2", now); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatal("token consumed for another purpose")
+		}
+		tok, err := s.ConsumeToken(ctx, identity.PurposeResetPassword, "h2", now)
+		if err != nil || tok.AccountID != a.ID || tok.Payload != "p-h2" || tok.UsedAt == nil {
+			t.Fatalf("ConsumeToken = %+v, %v", tok, err)
+		}
+		if _, err := s.ConsumeToken(ctx, identity.PurposeResetPassword, "h2", now); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatal("token consumed twice")
+		}
+		// A new token of one purpose leaves the others alone.
+		if _, err := s.ConsumeToken(ctx, identity.PurposeVerifyEmail, "v1", now.Add(time.Hour)); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatal("expired token consumed")
+		}
+		mk("v2", identity.PurposeVerifyEmail, now.Add(time.Hour))
+		mk("r3", identity.PurposeResetPassword, now.Add(time.Hour))
+		if err := s.DeleteTokens(ctx, a.ID, identity.PurposeResetPassword); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.ConsumeToken(ctx, identity.PurposeResetPassword, "r3", now); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatal("deleted token consumed")
+		}
+		if _, err := s.ConsumeToken(ctx, identity.PurposeVerifyEmail, "v2", now); err != nil {
+			t.Fatalf("DeleteTokens removed another purpose: %v", err)
+		}
+
+		// Concurrent consumption has one winner.
+		mk("c1", identity.PurposeMagicLink, now.Add(time.Hour))
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		wins := 0
+		for range 8 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if _, err := s.ConsumeToken(ctx, identity.PurposeMagicLink, "c1", now); err == nil {
+					mu.Lock()
+					wins++
+					mu.Unlock()
+				}
+			}()
+		}
+		wg.Wait()
+		if wins != 1 {
+			t.Fatalf("token consumed %d times concurrently", wins)
+		}
+	})
+
+	t.Run("Sessions", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		sess := newSession(t, s, a.ID)
+		if sess.Version != 1 {
+			t.Fatalf("CreateSession version = %d", sess.Version)
+		}
+		got, err := s.SessionByID(ctx, sess.ID)
+		if err != nil || got.AccountID != a.ID || got.Kind != identity.KindToken || got.SecretHash != "h1" ||
+			!slices.Equal(got.AMR, []string{"pwd", "otp"}) || got.UserAgent != "ua" || got.IP != "203.0.113.9" ||
+			!got.IdleExpiresAt.Equal(sess.IdleExpiresAt) || !got.AbsExpiresAt.Equal(sess.AbsExpiresAt) ||
+			!got.SudoUntil.Equal(sess.SudoUntil) || got.RevokedAt != nil || got.Version != 1 {
+			t.Fatalf("SessionByID = %+v, %v", got, err)
+		}
+		stale := *got
+		got.SecretHash, got.PrevSecretHash, got.RotatedAt = "h2", "h1", now.Add(time.Second)
+		if err := s.UpdateSession(ctx, got); err != nil || got.Version != 2 {
+			t.Fatalf("UpdateSession = %v (version %d)", err, got.Version)
+		}
+		if err := s.UpdateSession(ctx, &stale); !errors.Is(err, identity.ErrStaleSession) {
+			t.Fatalf("stale update = %v", err)
+		}
+		re, _ := s.SessionByID(ctx, sess.ID)
+		if re.SecretHash != "h2" || re.PrevSecretHash != "h1" || !re.RotatedAt.Equal(now.Add(time.Second)) {
+			t.Fatalf("after update: %+v", re)
+		}
+		if _, err := s.SessionByID(ctx, nitrouuid.NewString()); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("missing session: %v", err)
+		}
+		ghost := &identity.Session{ID: nitrouuid.NewString(), Version: 1}
+		if err := s.UpdateSession(ctx, ghost); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("update missing session: %v", err)
+		}
+
+		s2 := newSession(t, s, a.ID)
+		s3 := newSession(t, s, a.ID)
+		other := newAccount(t, s, "bob@example.com")
+		os := newSession(t, s, other.ID)
+		list, err := s.ListSessions(ctx, a.ID)
+		if err != nil || len(list) != 3 {
+			t.Fatalf("ListSessions = %d, %v", len(list), err)
+		}
+		n, err := s.RevokeSessions(ctx, a.ID, s3.ID, identity.RevokeLogoutAll, now)
+		if err != nil || n != 2 {
+			t.Fatalf("RevokeSessions = %d, %v", n, err)
+		}
+		r2, _ := s.SessionByID(ctx, s2.ID)
+		if r2.RevokedAt == nil || r2.RevokeReason != identity.RevokeLogoutAll || r2.Version <= 1 {
+			t.Fatalf("revoked session: %+v", r2)
+		}
+		if list, _ := s.ListSessions(ctx, a.ID); len(list) != 1 || list[0].ID != s3.ID {
+			t.Fatalf("after revoke: %d sessions", len(list))
+		}
+		if o, _ := s.SessionByID(ctx, os.ID); o.RevokedAt != nil {
+			t.Fatal("another account's session was revoked")
+		}
+		if n, _ := s.RevokeSessions(ctx, a.ID, "", identity.RevokeLogoutAll, now); n != 1 {
+			t.Fatalf("second revoke = %d", n)
+		}
+	})
+
+	t.Run("Roles", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		for _, r := range [][2]string{{"viewer", ""}, {"admin", "t1"}, {"seller", "t2"}, {"viewer", ""}} {
+			if err := s.AssignRole(ctx, a.ID, r[0], r[1]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		check := func(tenant string, want ...string) {
+			t.Helper()
+			got, err := s.RolesOf(ctx, a.ID, tenant)
+			slices.Sort(got)
+			if err != nil || !slices.Equal(got, want) {
+				t.Fatalf("RolesOf(%q) = %v, %v; want %v", tenant, got, err, want)
+			}
+		}
+		check("", "viewer")
+		check("t1", "admin", "viewer")
+		check("t2", "seller", "viewer")
+		acc, _ := s.AccountByID(ctx, a.ID)
+		if acc.AuthzVersion != 3 {
+			t.Fatalf("AuthzVersion = %d, want 3 (repeated assignment is a no-op)", acc.AuthzVersion)
+		}
+		if err := s.UnassignRole(ctx, a.ID, "admin", "t1"); err != nil {
+			t.Fatal(err)
+		}
+		check("t1", "viewer")
+		if err := s.AssignRole(ctx, nitrouuid.NewString(), "admin", ""); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("role for a missing account: %v", err)
+		}
+	})
+
+	t.Run("Events", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		for i := range 5 {
+			e := identity.Event{Type: identity.EventLoginSucceeded, AccountID: a.ID, SessionID: "s", IP: "1.2.3.4", UserAgent: "ua", At: now.Add(time.Duration(i) * time.Hour), Reason: "r"}
+			if err := s.RecordEvent(ctx, e); err != nil {
+				t.Fatal(err)
+			}
+		}
+		other := newAccount(t, s, "bob@example.com")
+		_ = s.RecordEvent(ctx, identity.Event{Type: identity.EventLogout, AccountID: other.ID, At: now})
+		ev, err := s.ListEvents(ctx, a.ID, 3)
+		if err != nil || len(ev) != 3 || !ev[0].At.Equal(now.Add(4*time.Hour)) || ev[0].Type != identity.EventLoginSucceeded || ev[0].IP != "1.2.3.4" || ev[0].Reason != "r" {
+			t.Fatalf("ListEvents = %+v, %v", ev, err)
+		}
+		n, err := s.PruneEvents(ctx, now.Add(2*time.Hour))
+		if err != nil || n != 3 {
+			t.Fatalf("PruneEvents = %d, %v", n, err)
+		}
+		if ev, _ := s.ListEvents(ctx, a.ID, 10); len(ev) != 3 {
+			t.Fatalf("after prune: %d", len(ev))
+		}
+	})
+
+	t.Run("DeleteAccountCascades", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		sess := newSession(t, s, a.ID)
+		_ = s.CreateToken(ctx, &identity.Token{ID: nitrouuid.NewString(), AccountID: a.ID, Purpose: identity.PurposeVerifyEmail, Hash: "x", ExpiresAt: now.Add(time.Hour), CreatedAt: now})
+		_ = s.AssignRole(ctx, a.ID, "admin", "")
+		_ = s.RecordEvent(ctx, identity.Event{Type: identity.EventLogout, AccountID: a.ID, At: now})
+		if err := s.DeleteAccount(ctx, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.AccountByID(ctx, a.ID); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatal("account survived")
+		}
+		if _, err := s.SessionByID(ctx, sess.ID); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatal("session survived")
+		}
+		if _, err := s.ConsumeToken(ctx, identity.PurposeVerifyEmail, "x", now); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatal("token survived")
+		}
+		if roles, _ := s.RolesOf(ctx, a.ID, ""); len(roles) != 0 {
+			t.Fatal("roles survived")
+		}
+		if ev, _ := s.ListEvents(ctx, a.ID, 10); len(ev) != 0 {
+			t.Fatal("events survived")
+		}
+		if err := s.DeleteAccount(ctx, a.ID); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("second delete: %v", err)
+		}
+		// The address is free again.
+		newAccount(t, s, "ana@example.com")
+	})
+
+	t.Run("Transactions", func(t *testing.T) {
+		s := newStore(t)
+		keep := newAccount(t, s, "keep@example.com")
+		boom := errors.New("boom")
+		committed := false
+		err := s.InTx(ctx, func(ctx context.Context) error {
+			_ = s.CreateSession(ctx, &identity.Session{ID: nitrouuid.NewString(), AccountID: keep.ID, Kind: identity.KindCookie, CreatedAt: now, LastUsedAt: now, IdleExpiresAt: now, AbsExpiresAt: now})
+			k, _ := s.AccountByID(ctx, keep.ID)
+			k.Name = "changed"
+			if err := s.UpdateAccount(ctx, k); err != nil {
+				return err
+			}
+			if err := s.AssignRole(ctx, keep.ID, "admin", ""); err != nil {
+				return err
+			}
+			domain.AfterCommit(ctx, func(context.Context) { committed = true })
+			return boom
+		})
+		if !errors.Is(err, boom) {
+			t.Fatalf("InTx = %v", err)
+		}
+		if committed {
+			t.Fatal("AfterCommit ran on rollback")
+		}
+		k, _ := s.AccountByID(ctx, keep.ID)
+		if k.Name != "Ana" || k.AuthzVersion != 0 {
+			t.Fatalf("update survived rollback: %+v", k)
+		}
+		if list, _ := s.ListSessions(ctx, keep.ID); len(list) != 0 {
+			t.Fatal("session survived rollback")
+		}
+		if err := s.InTx(ctx, func(ctx context.Context) error {
+			domain.AfterCommit(ctx, func(context.Context) { committed = true })
+			k.Name = "committed"
+			return s.UpdateAccount(ctx, k)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if k2, _ := s.AccountByID(ctx, keep.ID); k2.Name != "committed" || !committed {
+			t.Fatalf("commit: %+v, AfterCommit %v", k2, committed)
+		}
+	})
+}

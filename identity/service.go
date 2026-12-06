@@ -18,6 +18,8 @@ type RegisterInput struct {
 // address receives a notice instead), so the response never reveals which
 // addresses are registered. Only invalid input and server failures error.
 func (id *Identity) Register(ctx context.Context, in RegisterInput, m Meta) error {
+	ctx, sp := span(ctx, "register")
+	defer sp.End()
 	email := NormalizeEmail(in.Email)
 	if email == "" {
 		return invalidInput("a valid email address is required")
@@ -137,6 +139,8 @@ func (id *Identity) consume(ctx context.Context, purpose TokenPurpose, secret st
 
 // VerifyEmail redeems a verification token.
 func (id *Identity) VerifyEmail(ctx context.Context, token string) error {
+	ctx, sp := span(ctx, "verify_email")
+	defer sp.End()
 	return internal(id.store.InTx(ctx, func(ctx context.Context) error {
 		t, err := id.consume(ctx, PurposeVerifyEmail, token)
 		if err != nil {
@@ -165,6 +169,8 @@ func (id *Identity) VerifyEmail(ctx context.Context, token string) error {
 // ResendVerification sends a new link to an unverified account. It returns
 // nil whatever the address, so it reveals nothing.
 func (id *Identity) ResendVerification(ctx context.Context, email string) error {
+	ctx, sp := span(ctx, "resend_verification")
+	defer sp.End()
 	email = NormalizeEmail(email)
 	if email == "" {
 		return invalidInput("a valid email address is required")
@@ -195,6 +201,8 @@ type LoginInput struct {
 // password and disabled account all answer ErrInvalidCredentials after the
 // same work; an account that failed too often answers ErrTooManyAttempts.
 func (id *Identity) Login(ctx context.Context, in LoginInput, m Meta) (*Credentials, error) {
+	ctx, sp := span(ctx, "login")
+	defer sp.End()
 	if in.Kind != KindCookie && in.Kind != KindToken {
 		in.Kind = KindToken
 	}
@@ -271,6 +279,8 @@ func (id *Identity) Login(ctx context.Context, in LoginInput, m Meta) (*Credenti
 // a token that was already rotated (outside RefreshReuseGrace) means it was
 // copied: the session is revoked and EventRefreshReused is published.
 func (id *Identity) Refresh(ctx context.Context, refreshToken string, m Meta) (*Credentials, error) {
+	ctx, sp := span(ctx, "refresh")
+	defer sp.End()
 	sid, secret, ok := splitSessionToken(refreshToken)
 	if !ok {
 		return nil, ErrTokenInvalid
@@ -339,6 +349,8 @@ func (id *Identity) Refresh(ctx context.Context, refreshToken string, m Meta) (*
 
 // Logout revokes the caller's session.
 func (id *Identity) Logout(ctx context.Context, p *Principal, m Meta) error {
+	ctx, sp := span(ctx, "logout")
+	defer sp.End()
 	if err := id.revoke(ctx, p.SessionID, RevokeLogout); err != nil {
 		return err
 	}
@@ -375,6 +387,8 @@ func (id *Identity) revoke(ctx context.Context, sid, reason string) error {
 // LogoutAll revokes every session of the caller, or every other one when
 // keepCurrent is set, and returns how many it revoked.
 func (id *Identity) LogoutAll(ctx context.Context, p *Principal, keepCurrent bool, m Meta) (int, error) {
+	ctx, sp := span(ctx, "logout_all")
+	defer sp.End()
 	var n int
 	err := id.store.InTx(ctx, func(ctx context.Context) error {
 		except := ""
@@ -405,6 +419,8 @@ func (id *Identity) LogoutAll(ctx context.Context, p *Principal, keepCurrent boo
 // ForgotPassword e-mails a reset link to an active account. It returns nil
 // whatever the address, so it reveals nothing.
 func (id *Identity) ForgotPassword(ctx context.Context, email string) error {
+	ctx, sp := span(ctx, "forgot_password")
+	defer sp.End()
 	email = NormalizeEmail(email)
 	if email == "" {
 		return invalidInput("a valid email address is required")
@@ -432,6 +448,8 @@ func (id *Identity) ForgotPassword(ctx context.Context, email string) error {
 // ResetPassword redeems a reset token: it sets the password, marks the
 // address verified (the link proved ownership) and signs out every session.
 func (id *Identity) ResetPassword(ctx context.Context, token, password string, m Meta) error {
+	ctx, sp := span(ctx, "reset_password")
+	defer sp.End()
 	if !validTokenShape(token) {
 		return ErrTokenInvalid
 	}

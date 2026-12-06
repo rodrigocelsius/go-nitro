@@ -59,6 +59,8 @@ func (id *Identity) Me(ctx context.Context, p *Principal) (*Account, []string, e
 
 // UpdateMe changes the caller's display name.
 func (id *Identity) UpdateMe(ctx context.Context, p *Principal, name string) (*Account, error) {
+	ctx, sp := span(ctx, "update_me")
+	defer sp.End()
 	n, ok := normalizeName(name)
 	if !ok {
 		return nil, invalidInput("name is too long or has invalid characters")
@@ -107,6 +109,8 @@ func (id *Identity) checkPassword(ctx context.Context, a *Account, password stri
 // ConfirmPassword re-authenticates the caller and opens the sudo window on
 // the current session; it returns when the window closes.
 func (id *Identity) ConfirmPassword(ctx context.Context, p *Principal, password string, m Meta) (time.Time, error) {
+	ctx, sp := span(ctx, "confirm_password")
+	defer sp.End()
 	a, err := id.account(ctx, p)
 	if err != nil {
 		return time.Time{}, err
@@ -139,6 +143,8 @@ func (id *Identity) ConfirmPassword(ctx context.Context, p *Principal, password 
 // one. Every other session is signed out and the current one is renewed
 // under a new id; the returned credentials replace the client's.
 func (id *Identity) ChangePassword(ctx context.Context, p *Principal, current, next string, m Meta) (*Credentials, error) {
+	ctx, sp := span(ctx, "change_password")
+	defer sp.End()
 	a, err := id.account(ctx, p)
 	if err != nil {
 		return nil, err
@@ -191,6 +197,8 @@ func (id *Identity) ChangePassword(ctx context.Context, p *Principal, current, n
 // goes to the new address; nothing changes until it is used. A taken
 // address answers nil too, without a link, so it reveals nothing.
 func (id *Identity) ChangeEmail(ctx context.Context, p *Principal, newEmail string, m Meta) error {
+	ctx, sp := span(ctx, "change_email")
+	defer sp.End()
 	email := NormalizeEmail(newEmail)
 	if email == "" {
 		return invalidInput("a valid email address is required")
@@ -227,6 +235,8 @@ func (id *Identity) ChangeEmail(ctx context.Context, p *Principal, newEmail stri
 // ConfirmEmailChange redeems a change link: the account takes the new
 // address (verified) and the old address is told.
 func (id *Identity) ConfirmEmailChange(ctx context.Context, token string) error {
+	ctx, sp := span(ctx, "confirm_email_change")
+	defer sp.End()
 	var a *Account
 	err := id.store.InTx(ctx, func(ctx context.Context) error {
 		t, err := id.consume(ctx, PurposeChangeEmail, token)
@@ -282,6 +292,8 @@ func (id *Identity) Sessions(ctx context.Context, p *Principal) ([]*Session, err
 // RevokeSession signs out one of the caller's sessions (ErrNotFound for a
 // session of another account, so ids cannot be probed).
 func (id *Identity) RevokeSession(ctx context.Context, p *Principal, sid string, m Meta) error {
+	ctx, sp := span(ctx, "revoke_session")
+	defer sp.End()
 	s, err := id.store.SessionByID(ctx, sid)
 	if errors.Is(err, ErrRecordNotFound) || (err == nil && (s.AccountID != p.AccountID || s.RevokedAt != nil)) {
 		return ErrNotFound
@@ -300,6 +312,8 @@ func (id *Identity) RevokeSession(ctx context.Context, p *Principal, sid string,
 // must repeat the account's address. Hooks.OnDeleteAccount runs in the same
 // transaction so the app removes its data too.
 func (id *Identity) DeleteAccount(ctx context.Context, p *Principal, confirmEmail string, m Meta) error {
+	ctx, sp := span(ctx, "delete_account")
+	defer sp.End()
 	if _, err := id.requireSudo(ctx, p); err != nil {
 		return err
 	}

@@ -20,6 +20,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   request values as `nitro.JWTMiddleware`, so `c.Claims()`, `c.UserID()` and `RequireRole` work
   unchanged; `identity.NewVerifier` lets other services verify tokens with `nitro.JWTMiddleware`.
   Memory store, limiter and log mailer for development; `identitytest` for tests.
+  Production adapters: `identity/sqlstore` (BLinq on Postgres or SQLite, embedded goose
+  migrations with a table prefix, `sqlstore.Migrate`), `identity/redislimiter` (shared
+  fixed-window limits on Redis/Valkey, memory fallback when Redis is down) and `SMTPMailer`
+  (`SMTP_URL`, STARTTLS or implicit TLS). Audit trail with `GET /me/activity` (`IDENTITY_AUDIT`),
+  `identity.ConfigFromEnv`, OTEL spans per flow, and `identitytest.StoreSuite` to check any Store.
 - `domain/money`: exact arithmetic — `Add`, `Sub`, `Times`, `Ratio` (pro-rata,
   half away from zero, big-int exact), `Neg`, `IsNegative`, `Cmp`, `Sum`,
   `Allocate` (splits without losing a cent); `ErrCurrencyMismatch`,

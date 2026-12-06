@@ -106,7 +106,18 @@ func New(cfg Config, opts ...Option) (*Identity, error) {
 		id.log = slog.Default()
 	}
 	if id.mailer == nil {
-		id.mailer = LogMailer{Logger: id.log}
+		if id.cfg.SMTPURL != "" {
+			m, err := NewSMTPMailerURL(id.cfg.SMTPURL, id.cfg.MailFrom)
+			if err != nil {
+				return nil, err
+			}
+			id.mailer = m
+		} else {
+			if !id.cfg.Development {
+				id.log.Warn("identity: no SMTP_URL; e-mails go to the log only")
+			}
+			id.mailer = LogMailer{Logger: id.log}
+		}
 	}
 	if id.hasher == nil {
 		id.hasher = DefaultArgon2id()
@@ -143,6 +154,27 @@ func (id *Identity) Verifier() *Verifier { return id.verify }
 // JWKS is the public key document served at /.well-known/jwks.json.
 func (id *Identity) JWKS() ([]byte, error) { return id.signer.jwks() }
 
+// Activity returns the caller's newest audit events (Config.Audit), at most limit.
+func (id *Identity) Activity(ctx context.Context, p *Principal, limit int) ([]Event, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	ev, err := id.store.ListEvents(ctx, p.AccountID, limit)
+	return ev, internal(err)
+}
+
+// PruneAudit deletes audit events older than keep (retention policy); run
+// it from a scheduled job.
+func (id *Identity) PruneAudit(ctx context.Context, keep time.Duration) (int, error) {
+	n, err := id.store.PruneEvents(ctx, id.now().Add(-keep))
+	return n, internal(err)
+}
+
+// span starts an OTEL span for a flow (no personal data in attributes).
+func span(ctx context.Context, name string) (context.Context, domain.Span) {
+	return domain.DefaultTracer().Start(ctx, "identity."+name)
+}
+
 // Flush waits for e-mails being delivered in the background (tests, shutdown).
 func (id *Identity) Flush() { id.mailWG.Wait() }
 
@@ -178,11 +210,17 @@ func clip(s string, n int) string {
 
 // emit publishes e after the current transaction commits (now, outside one).
 func (id *Identity) emit(ctx context.Context, e Event) {
-	if id.hooks.OnEvent == nil {
-		return
-	}
 	if e.At.IsZero() {
 		e.At = id.now()
+	}
+	e.UserAgent = clip(e.UserAgent, 512)
+	if id.cfg.Audit && e.AccountID != "" {
+		if err := id.store.RecordEvent(ctx, e); err != nil {
+			id.log.Error("identity: record event", "event", string(e.Type), "err", err)
+		}
+	}
+	if id.hooks.OnEvent == nil {
+		return
 	}
 	fn := id.hooks.OnEvent
 	domain.AfterCommit(ctx, func(ctx context.Context) {

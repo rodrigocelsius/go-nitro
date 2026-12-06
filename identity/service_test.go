@@ -668,3 +668,7 @@ func TestPasswordConfirmThrottle(t *testing.T) {
 		t.Fatalf("stolen session brute force not throttled: %v", err)
 	}
 }
+
+func TestMemoryStoreConformance(t *testing.T) {
+	identitytest.StoreSuite(t, func(*testing.T) identity.Store { return identity.NewMemoryStore() })
+}

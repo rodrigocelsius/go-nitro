@@ -1,0 +1,601 @@
+// Package sqlstore is the production identity.Store: BLinq over Postgres or
+// SQLite (data/adapter/sql), with the ambient transactions of the database
+// handle and goose migrations embedded.
+//
+//	db, _ := sqladapter.OpenEnv(ctx)
+//	_ = sqlstore.Migrate(ctx, db)
+//	id, _ := identity.New(cfg, identity.WithStore(sqlstore.New(db)))
+package sqlstore
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
+	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
+	"github.com/rodrigocelsius/go-nitro/identity/v2"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/pkg/uuid/v2"
+)
+
+// DefaultPrefix of the identity tables.
+const DefaultPrefix = "auth_"
+
+type options struct{ prefix string }
+
+// Option customizes New and Migrate.
+type Option func(*options)
+
+// WithPrefix changes the table prefix (default "auth_"); use the same in Migrate.
+func WithPrefix(p string) Option { return func(o *options) { o.prefix = p } }
+
+// Store implements identity.Store on a SQL database.
+type Store struct {
+	db       *sqladapter.DB
+	accounts *sqladapter.Store[accountRow]
+	tokens   *sqladapter.Store[tokenRow]
+	sessions *sqladapter.Store[sessionRow]
+	roles    *sqladapter.Store[roleRow]
+	audit    *sqladapter.Store[auditRow]
+	a        accountCols
+	t        tokenCols
+	s        sessionCols
+	r        roleCols
+	e        auditCols
+}
+
+var _ identity.Store = (*Store)(nil)
+
+// New returns a Store on db. Run Migrate (or the app's migrations) first.
+func New(db *sqladapter.DB, opts ...Option) *Store {
+	o := options{prefix: DefaultPrefix}
+	for _, fn := range opts {
+		fn(&o)
+	}
+	p := o.prefix
+	return &Store{
+		db:       db,
+		accounts: sqladapter.StoreOf[accountRow](db, p+"accounts"),
+		tokens:   sqladapter.StoreOf[tokenRow](db, p+"tokens"),
+		sessions: sqladapter.StoreOf[sessionRow](db, p+"sessions"),
+		roles:    sqladapter.StoreOf[roleRow](db, p+"role_assignments"),
+		audit:    sqladapter.StoreOf[auditRow](db, p+"audit"),
+		a:        newAccountCols(p + "accounts"),
+		t:        newTokenCols(p + "tokens"),
+		s:        newSessionCols(p + "sessions"),
+		r:        newRoleCols(p + "role_assignments"),
+		e:        newAuditCols(p + "audit"),
+	}
+}
+
+// InTx implements identity.Store with the database's ambient transaction.
+func (s *Store) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	return s.db.InTx(ctx, fn)
+}
+
+func notFound(err error) error {
+	if errors.Is(err, pgxadapter.ErrNotFound) {
+		return identity.ErrRecordNotFound
+	}
+	return err
+}
+
+// uniqueViolation recognizes duplicate-key errors of Postgres and SQLite.
+func uniqueViolation(err error) bool {
+	if err == nil {
+		return false
+	}
+	m := strings.ToLower(err.Error())
+	return strings.Contains(m, "23505") || strings.Contains(m, "unique constraint") || strings.Contains(m, "duplicate key")
+}
+
+// uid parses an id; callers validated it (or generated it).
+func uid(s string) nitrouuid.UUID {
+	u, _ := nitrouuid.Parse(s)
+	return u
+}
+
+func utc(t time.Time) time.Time { return t.UTC() }
+
+func utcPtr(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	u := t.UTC()
+	return &u
+}
+
+func zeroNil(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	u := t.UTC()
+	return &u
+}
+
+func nilZero(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return t.UTC()
+}
+
+// --- accounts ---
+
+type accountRow struct {
+	ID              nitrouuid.UUID `db:"id"`
+	Email           string         `db:"email"`
+	Name            string         `db:"name"`
+	PasswordHash    string         `db:"password_hash"`
+	EmailVerifiedAt *time.Time     `db:"email_verified_at"`
+	Status          string         `db:"status"`
+	SessionsSince   *time.Time     `db:"sessions_since"`
+	AuthzVersion    int64          `db:"authz_version"`
+	TenantID        string         `db:"tenant_id"`
+	LastSignInAt    *time.Time     `db:"last_sign_in_at"`
+	CreatedAt       time.Time      `db:"created_at"`
+	UpdatedAt       time.Time      `db:"updated_at"`
+}
+
+type accountCols struct {
+	ID, Email, Name, PasswordHash, Status, TenantID field.Field[string]
+	EmailVerifiedAt, SessionsSince, LastSignInAt    field.Field[*time.Time]
+	AuthzVersion                                    field.Field[int64]
+	UpdatedAt                                       field.Field[time.Time]
+}
+
+func newAccountCols(t string) accountCols {
+	return accountCols{
+		ID: field.Col[string](t, "id"), Email: field.Col[string](t, "email"), Name: field.Col[string](t, "name"),
+		PasswordHash: field.Col[string](t, "password_hash"), Status: field.Col[string](t, "status"),
+		TenantID: field.Col[string](t, "tenant_id"), EmailVerifiedAt: field.Col[*time.Time](t, "email_verified_at"),
+		SessionsSince: field.Col[*time.Time](t, "sessions_since"), LastSignInAt: field.Col[*time.Time](t, "last_sign_in_at"),
+		AuthzVersion: field.Col[int64](t, "authz_version"), UpdatedAt: field.Col[time.Time](t, "updated_at"),
+	}
+}
+
+func toAccountRow(a *identity.Account) *accountRow {
+	return &accountRow{
+		ID: uid(a.ID), Email: a.Email, Name: a.Name, PasswordHash: a.PasswordHash, EmailVerifiedAt: utcPtr(a.EmailVerifiedAt),
+		Status: string(a.Status), SessionsSince: zeroNil(a.SessionsSince), AuthzVersion: a.AuthzVersion, TenantID: a.TenantID,
+		LastSignInAt: utcPtr(a.LastSignInAt), CreatedAt: utc(a.CreatedAt), UpdatedAt: utc(a.UpdatedAt),
+	}
+}
+
+func (r *accountRow) account() *identity.Account {
+	return &identity.Account{
+		ID: r.ID.String(), Email: r.Email, Name: r.Name, PasswordHash: r.PasswordHash, EmailVerifiedAt: utcPtr(r.EmailVerifiedAt),
+		Status: identity.AccountStatus(r.Status), SessionsSince: nilZero(r.SessionsSince), AuthzVersion: r.AuthzVersion,
+		TenantID: r.TenantID, LastSignInAt: utcPtr(r.LastSignInAt), CreatedAt: utc(r.CreatedAt), UpdatedAt: utc(r.UpdatedAt),
+	}
+}
+
+func (s *Store) CreateAccount(ctx context.Context, a *identity.Account) error {
+	_, err := s.accounts.Insert(ctx, toAccountRow(a))
+	if uniqueViolation(err) {
+		return identity.ErrDuplicateEmail
+	}
+	return err
+}
+
+func (s *Store) AccountByID(ctx context.Context, id string) (*identity.Account, error) {
+	if _, err := nitrouuid.Parse(id); err != nil {
+		return nil, identity.ErrRecordNotFound
+	}
+	r, err := s.accounts.FindOne(ctx, s.accounts.Query().Where(s.a.ID.Eq(id)))
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return r.account(), nil
+}
+
+func (s *Store) AccountByEmail(ctx context.Context, email string) (*identity.Account, error) {
+	r, err := s.accounts.FindOne(ctx, s.accounts.Query().Where(s.a.Email.Eq(email)))
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return r.account(), nil
+}
+
+func (s *Store) UpdateAccount(ctx context.Context, a *identity.Account) error {
+	r := toAccountRow(a)
+	n, err := s.accounts.UpdateWhere(ctx, s.accounts.Query().Where(s.a.ID.Eq(a.ID)),
+		s.a.Email.Set(r.Email), s.a.Name.Set(r.Name), s.a.PasswordHash.Set(r.PasswordHash),
+		s.a.EmailVerifiedAt.Set(r.EmailVerifiedAt), s.a.Status.Set(r.Status), s.a.SessionsSince.Set(r.SessionsSince),
+		s.a.AuthzVersion.Set(r.AuthzVersion), s.a.TenantID.Set(r.TenantID), s.a.LastSignInAt.Set(r.LastSignInAt),
+		s.a.UpdatedAt.Set(r.UpdatedAt),
+	)
+	if uniqueViolation(err) {
+		return identity.ErrDuplicateEmail
+	}
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return identity.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (s *Store) DeleteAccount(ctx context.Context, id string) error {
+	if _, err := nitrouuid.Parse(id); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	return s.InTx(ctx, func(ctx context.Context) error {
+		// Explicit deletes: SQLite does not enforce ON DELETE CASCADE by default.
+		if _, err := s.tokens.DeleteWhere(ctx, s.tokens.Query().Where(s.t.AccountID.Eq(id))); err != nil {
+			return err
+		}
+		if _, err := s.sessions.DeleteWhere(ctx, s.sessions.Query().Where(s.s.AccountID.Eq(id))); err != nil {
+			return err
+		}
+		if _, err := s.roles.DeleteWhere(ctx, s.roles.Query().Where(s.r.AccountID.Eq(id))); err != nil {
+			return err
+		}
+		if _, err := s.audit.DeleteWhere(ctx, s.audit.Query().Where(s.e.AccountID.Eq(id))); err != nil {
+			return err
+		}
+		n, err := s.accounts.DeleteWhere(ctx, s.accounts.Query().Where(s.a.ID.Eq(id)))
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return identity.ErrRecordNotFound
+		}
+		return nil
+	})
+}
+
+// --- tokens ---
+
+type tokenRow struct {
+	ID        nitrouuid.UUID `db:"id"`
+	AccountID nitrouuid.UUID `db:"account_id"`
+	Purpose   string         `db:"purpose"`
+	Hash      string         `db:"token_hash"`
+	Payload   string         `db:"payload"`
+	ExpiresAt time.Time      `db:"expires_at"`
+	UsedAt    *time.Time     `db:"used_at"`
+	CreatedAt time.Time      `db:"created_at"`
+}
+
+type tokenCols struct {
+	AccountID, Purpose, Hash field.Field[string]
+	UsedAt                   field.Field[*time.Time]
+}
+
+func newTokenCols(t string) tokenCols {
+	return tokenCols{
+		AccountID: field.Col[string](t, "account_id"), Purpose: field.Col[string](t, "purpose"),
+		Hash: field.Col[string](t, "token_hash"), UsedAt: field.Col[*time.Time](t, "used_at"),
+	}
+}
+
+func (r *tokenRow) token() *identity.Token {
+	return &identity.Token{
+		ID: r.ID.String(), AccountID: r.AccountID.String(), Purpose: identity.TokenPurpose(r.Purpose), Hash: r.Hash, Payload: r.Payload,
+		ExpiresAt: utc(r.ExpiresAt), UsedAt: utcPtr(r.UsedAt), CreatedAt: utc(r.CreatedAt),
+	}
+}
+
+func (s *Store) CreateToken(ctx context.Context, t *identity.Token) error {
+	return s.InTx(ctx, func(ctx context.Context) error {
+		now := utc(t.CreatedAt)
+		_, err := s.tokens.UpdateWhere(ctx,
+			s.tokens.Query().Where(s.t.AccountID.Eq(t.AccountID)).Where(s.t.Purpose.Eq(string(t.Purpose))).Where(s.t.UsedAt.IsNull()),
+			s.t.UsedAt.Set(&now))
+		if err != nil {
+			return err
+		}
+		_, err = s.tokens.Insert(ctx, &tokenRow{
+			ID: uid(t.ID), AccountID: uid(t.AccountID), Purpose: string(t.Purpose), Hash: t.Hash, Payload: t.Payload,
+			ExpiresAt: utc(t.ExpiresAt), CreatedAt: now,
+		})
+		return err
+	})
+}
+
+// ConsumeToken marks the token used with a conditional UPDATE (one winner
+// under concurrency), then reads it and checks the expiry in Go, so no
+// timestamp comparison depends on the dialect.
+func (s *Store) ConsumeToken(ctx context.Context, purpose identity.TokenPurpose, hash string, now time.Time) (*identity.Token, error) {
+	used := utc(now)
+	byHash := s.tokens.Query().Where(s.t.Purpose.Eq(string(purpose))).Where(s.t.Hash.Eq(hash))
+	n, err := s.tokens.UpdateWhere(ctx, byHash.Where(s.t.UsedAt.IsNull()), s.t.UsedAt.Set(&used))
+	if err != nil {
+		return nil, err
+	}
+	if n == 0 {
+		return nil, identity.ErrRecordNotFound
+	}
+	r, err := s.tokens.FindOne(ctx, byHash)
+	if err != nil {
+		return nil, notFound(err)
+	}
+	if !used.Before(utc(r.ExpiresAt)) {
+		return nil, identity.ErrRecordNotFound
+	}
+	return r.token(), nil
+}
+
+func (s *Store) DeleteTokens(ctx context.Context, accountID string, purpose identity.TokenPurpose) error {
+	q := s.tokens.Query().Where(s.t.AccountID.Eq(accountID))
+	if purpose != "" {
+		q = q.Where(s.t.Purpose.Eq(string(purpose)))
+	}
+	_, err := s.tokens.DeleteWhere(ctx, q)
+	return err
+}
+
+// --- sessions ---
+
+type sessionRow struct {
+	ID             nitrouuid.UUID `db:"id"`
+	AccountID      nitrouuid.UUID `db:"account_id"`
+	Kind           string         `db:"kind"`
+	SecretHash     string         `db:"secret_hash"`
+	PrevSecretHash string         `db:"prev_secret_hash"`
+	RotatedAt      *time.Time     `db:"rotated_at"`
+	AMR            string         `db:"amr"`
+	TenantID       string         `db:"tenant_id"`
+	SudoUntil      *time.Time     `db:"sudo_until"`
+	UserAgent      string         `db:"user_agent"`
+	IP             string         `db:"ip"`
+	Remember       bool           `db:"remember"`
+	CreatedAt      time.Time      `db:"created_at"`
+	LastUsedAt     time.Time      `db:"last_used_at"`
+	IdleExpiresAt  time.Time      `db:"idle_expires_at"`
+	AbsExpiresAt   time.Time      `db:"abs_expires_at"`
+	RevokedAt      *time.Time     `db:"revoked_at"`
+	RevokeReason   string         `db:"revoke_reason"`
+	Version        int64          `db:"version"`
+}
+
+type sessionCols struct {
+	ID, AccountID, SecretHash, PrevSecretHash, AMR, TenantID, UserAgent, IP, RevokeReason field.Field[string]
+	RotatedAt, SudoUntil, RevokedAt                                                       field.Field[*time.Time]
+	LastUsedAt, IdleExpiresAt, AbsExpiresAt, CreatedAt                                    field.Field[time.Time]
+	Remember                                                                              field.Field[bool]
+	Version                                                                               field.Field[int64]
+}
+
+func newSessionCols(t string) sessionCols {
+	str := func(c string) field.Field[string] { return field.Col[string](t, c) }
+	ptr := func(c string) field.Field[*time.Time] { return field.Col[*time.Time](t, c) }
+	ts := func(c string) field.Field[time.Time] { return field.Col[time.Time](t, c) }
+	return sessionCols{
+		ID: str("id"), AccountID: str("account_id"), SecretHash: str("secret_hash"), PrevSecretHash: str("prev_secret_hash"),
+		AMR: str("amr"), TenantID: str("tenant_id"), UserAgent: str("user_agent"), IP: str("ip"), RevokeReason: str("revoke_reason"),
+		RotatedAt: ptr("rotated_at"), SudoUntil: ptr("sudo_until"), RevokedAt: ptr("revoked_at"),
+		LastUsedAt: ts("last_used_at"), IdleExpiresAt: ts("idle_expires_at"), AbsExpiresAt: ts("abs_expires_at"), CreatedAt: ts("created_at"),
+		Remember: field.Col[bool](t, "remember"), Version: field.Col[int64](t, "version"),
+	}
+}
+
+func toSessionRow(x *identity.Session) *sessionRow {
+	return &sessionRow{
+		ID: uid(x.ID), AccountID: uid(x.AccountID), Kind: string(x.Kind), SecretHash: x.SecretHash, PrevSecretHash: x.PrevSecretHash,
+		RotatedAt: zeroNil(x.RotatedAt), AMR: strings.Join(x.AMR, " "), TenantID: x.TenantID, SudoUntil: zeroNil(x.SudoUntil),
+		UserAgent: x.UserAgent, IP: x.IP, Remember: x.Remember, CreatedAt: utc(x.CreatedAt), LastUsedAt: utc(x.LastUsedAt),
+		IdleExpiresAt: utc(x.IdleExpiresAt), AbsExpiresAt: utc(x.AbsExpiresAt), RevokedAt: utcPtr(x.RevokedAt),
+		RevokeReason: x.RevokeReason, Version: x.Version,
+	}
+}
+
+func (r *sessionRow) session() *identity.Session {
+	return &identity.Session{
+		ID: r.ID.String(), AccountID: r.AccountID.String(), Kind: identity.SessionKind(r.Kind), SecretHash: r.SecretHash,
+		PrevSecretHash: r.PrevSecretHash, RotatedAt: nilZero(r.RotatedAt), AMR: strings.Fields(r.AMR), TenantID: r.TenantID,
+		SudoUntil: nilZero(r.SudoUntil), UserAgent: r.UserAgent, IP: r.IP, Remember: r.Remember, CreatedAt: utc(r.CreatedAt),
+		LastUsedAt: utc(r.LastUsedAt), IdleExpiresAt: utc(r.IdleExpiresAt), AbsExpiresAt: utc(r.AbsExpiresAt),
+		RevokedAt: utcPtr(r.RevokedAt), RevokeReason: r.RevokeReason, Version: r.Version,
+	}
+}
+
+func (s *Store) CreateSession(ctx context.Context, x *identity.Session) error {
+	x.Version = 1
+	_, err := s.sessions.Insert(ctx, toSessionRow(x))
+	return err
+}
+
+func (s *Store) SessionByID(ctx context.Context, id string) (*identity.Session, error) {
+	if _, err := nitrouuid.Parse(id); err != nil {
+		return nil, identity.ErrRecordNotFound
+	}
+	r, err := s.sessions.FindOne(ctx, s.sessions.Query().Where(s.s.ID.Eq(id)))
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return r.session(), nil
+}
+
+// UpdateSession is a compare-and-set on version.
+func (s *Store) UpdateSession(ctx context.Context, x *identity.Session) error {
+	if _, err := nitrouuid.Parse(x.ID); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	r := toSessionRow(x)
+	n, err := s.sessions.UpdateWhere(ctx,
+		s.sessions.Query().Where(s.s.ID.Eq(x.ID)).Where(s.s.Version.Eq(x.Version)),
+		s.s.SecretHash.Set(r.SecretHash), s.s.PrevSecretHash.Set(r.PrevSecretHash), s.s.RotatedAt.Set(r.RotatedAt),
+		s.s.AMR.Set(r.AMR), s.s.TenantID.Set(r.TenantID), s.s.SudoUntil.Set(r.SudoUntil), s.s.UserAgent.Set(r.UserAgent),
+		s.s.IP.Set(r.IP), s.s.Remember.Set(r.Remember), s.s.LastUsedAt.Set(r.LastUsedAt),
+		s.s.IdleExpiresAt.Set(r.IdleExpiresAt), s.s.AbsExpiresAt.Set(r.AbsExpiresAt), s.s.RevokedAt.Set(r.RevokedAt),
+		s.s.RevokeReason.Set(r.RevokeReason), s.s.Version.Set(x.Version+1),
+	)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		if _, err := s.SessionByID(ctx, x.ID); err != nil {
+			return err
+		}
+		return identity.ErrStaleSession
+	}
+	x.Version++
+	return nil
+}
+
+func (s *Store) ListSessions(ctx context.Context, accountID string) ([]*identity.Session, error) {
+	rows, err := s.sessions.Find(ctx, s.sessions.Query().
+		Where(s.s.AccountID.Eq(accountID)).Where(s.s.RevokedAt.IsNull()).
+		OrderBy(s.s.CreatedAt.OrderDesc(), s.s.ID.OrderDesc()).Take(500))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*identity.Session, 0, len(rows))
+	for i := range rows {
+		out = append(out, rows[i].session())
+	}
+	return out, nil
+}
+
+func (s *Store) RevokeSessions(ctx context.Context, accountID, exceptID, reason string, now time.Time) (int, error) {
+	at := utc(now)
+	q := s.sessions.Query().Where(s.s.AccountID.Eq(accountID)).Where(s.s.RevokedAt.IsNull())
+	if exceptID != "" {
+		q = q.Where(s.s.ID.Neq(exceptID))
+	}
+	n, err := s.sessions.UpdateWhere(ctx, q, s.s.RevokedAt.Set(&at), s.s.RevokeReason.Set(reason), s.s.Version.Inc(1))
+	return int(n), err
+}
+
+// --- roles ---
+
+type roleRow struct {
+	ID        nitrouuid.UUID `db:"id"`
+	AccountID nitrouuid.UUID `db:"account_id"`
+	Role      string         `db:"role"`
+	TenantID  string         `db:"tenant_id"`
+	CreatedAt time.Time      `db:"created_at"`
+}
+
+type roleCols struct {
+	AccountID, Role, TenantID field.Field[string]
+}
+
+func newRoleCols(t string) roleCols {
+	return roleCols{AccountID: field.Col[string](t, "account_id"), Role: field.Col[string](t, "role"), TenantID: field.Col[string](t, "tenant_id")}
+}
+
+func (s *Store) RolesOf(ctx context.Context, accountID, tenantID string) ([]string, error) {
+	tenants := []string{""}
+	if tenantID != "" {
+		tenants = append(tenants, tenantID)
+	}
+	rows, err := s.roles.Find(ctx, s.roles.Query().
+		Where(s.r.AccountID.Eq(accountID)).Where(s.r.TenantID.In(tenants...)).OrderBy(s.r.Role.OrderAsc()))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		if len(out) == 0 || out[len(out)-1] != r.Role {
+			out = append(out, r.Role)
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) AssignRole(ctx context.Context, accountID, role, tenantID string) error {
+	return s.changeRole(ctx, accountID, role, tenantID, true)
+}
+
+func (s *Store) UnassignRole(ctx context.Context, accountID, role, tenantID string) error {
+	return s.changeRole(ctx, accountID, role, tenantID, false)
+}
+
+// changeRole edits one assignment and, when it changed, bumps the
+// account's authz_version.
+func (s *Store) changeRole(ctx context.Context, accountID, role, tenantID string, add bool) error {
+	if _, err := nitrouuid.Parse(accountID); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	return s.InTx(ctx, func(ctx context.Context) error {
+		if n, err := s.accounts.Count(ctx, s.accounts.Query().Where(s.a.ID.Eq(accountID))); err != nil {
+			return err
+		} else if n == 0 {
+			return identity.ErrRecordNotFound
+		}
+		match := s.roles.Query().Where(s.r.AccountID.Eq(accountID)).Where(s.r.Role.Eq(role)).Where(s.r.TenantID.Eq(tenantID))
+		exists, err := s.roles.Count(ctx, match)
+		if err != nil {
+			return err
+		}
+		switch {
+		case add && exists == 0:
+			_, err = s.roles.Insert(ctx, &roleRow{ID: nitrouuid.New(), AccountID: uid(accountID), Role: role, TenantID: tenantID, CreatedAt: time.Now().UTC()})
+		case !add && exists > 0:
+			_, err = s.roles.DeleteWhere(ctx, match)
+		default:
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		_, err = s.accounts.UpdateWhere(ctx, s.accounts.Query().Where(s.a.ID.Eq(accountID)), s.a.AuthzVersion.Inc(1))
+		return err
+	})
+}
+
+// --- audit ---
+
+type auditRow struct {
+	ID        nitrouuid.UUID `db:"id"`
+	AccountID nitrouuid.UUID `db:"account_id"`
+	Type      string         `db:"type"`
+	SessionID string         `db:"session_id"`
+	Email     string         `db:"email"`
+	IP        string         `db:"ip"`
+	UserAgent string         `db:"user_agent"`
+	Reason    string         `db:"reason"`
+	CreatedAt time.Time      `db:"created_at"`
+}
+
+type auditCols struct {
+	ID, AccountID field.Field[string]
+	CreatedAt     field.Field[time.Time]
+}
+
+func newAuditCols(t string) auditCols {
+	return auditCols{ID: field.Col[string](t, "id"), AccountID: field.Col[string](t, "account_id"), CreatedAt: field.Col[time.Time](t, "created_at")}
+}
+
+func (s *Store) RecordEvent(ctx context.Context, e identity.Event) error {
+	if _, err := nitrouuid.Parse(e.AccountID); err != nil {
+		return nil // events without a (valid) account are not stored
+	}
+	_, err := s.audit.Insert(ctx, &auditRow{
+		ID: nitrouuid.New(), AccountID: uid(e.AccountID), Type: string(e.Type), SessionID: e.SessionID, Email: e.Email,
+		IP: e.IP, UserAgent: e.UserAgent, Reason: e.Reason, CreatedAt: utc(e.At),
+	})
+	return err
+}
+
+func (s *Store) ListEvents(ctx context.Context, accountID string, limit int) ([]identity.Event, error) {
+	if limit <= 0 || limit > 1000 {
+		limit = 1000
+	}
+	if _, err := nitrouuid.Parse(accountID); err != nil {
+		return nil, nil
+	}
+	rows, err := s.audit.Find(ctx, s.audit.Query().Where(s.e.AccountID.Eq(accountID)).OrderBy(s.e.CreatedAt.OrderDesc(), s.e.ID.OrderDesc()).Take(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]identity.Event, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, identity.Event{
+			Type: identity.EventType(r.Type), AccountID: r.AccountID.String(), SessionID: r.SessionID, Email: r.Email,
+			IP: r.IP, UserAgent: r.UserAgent, Reason: r.Reason, At: utc(r.CreatedAt),
+		})
+	}
+	return out, nil
+}
+
+func (s *Store) PruneEvents(ctx context.Context, before time.Time) (int, error) {
+	n, err := s.audit.DeleteWhere(ctx, s.audit.Query().Where(s.e.CreatedAt.Lt(utc(before))))
+	return int(n), err
+}
