@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	_ "embed"
+	"errors"
 	"strconv"
 	"strings"
 	"sync"
@@ -100,7 +101,11 @@ func (p *PasswordPolicy) Check(ctx context.Context, password, email, name string
 		}
 	}
 	if p.Breached != nil {
-		if hit, err := p.Breached(ctx, pw); err == nil && hit {
+		hit, err := p.Breached(ctx, pw)
+		if errors.Is(err, ErrBreachCheckUnavailable) {
+			return weakPassword("the password could not be checked right now; try again")
+		}
+		if err == nil && hit {
 			return weakPassword("password appeared in a data breach; choose another")
 		}
 	}

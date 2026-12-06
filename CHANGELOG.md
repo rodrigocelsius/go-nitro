@@ -40,6 +40,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   matters), with alerts by e-mail and other sessions signed out. Wrong codes are throttled per account.
   `Config.MFARequiredRoles` and `authz.MFARoles` keep roles out of sessions without a second factor.
   `identitytest.TOTPCode` for tests.
+- **`identity` breached passwords**: `identity.HIBP()` (Have I Been Pwned range API with k-anonymity and
+  padding; fail open by default, `HIBPFailClosed()` to refuse while it is down) and `IDENTITY_HIBP=true`.
 - **`nitrogen install identity`**: env (`IDENTITY_SECRET` only in `.env`), `Identity identity.Config`
   in the config, `internal/auth/identity.go` (SQL store migrated at boot after `install postgresql|sqlite`,
   memory otherwise) and `internal/auth/roles.go`, wired before the routes with every Resource behind a

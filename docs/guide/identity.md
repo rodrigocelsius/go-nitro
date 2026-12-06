@@ -67,6 +67,7 @@ Every zero value is the secure default: `identity.Config{Secret: s}` is a comple
 | `IDENTITY_MFA_MAX_FAILURES` | `5` | Wrong codes per account per login window. |
 | `IDENTITY_MFA_REQUIRED_ROLES` | — | Roles that only count after a second factor. |
 | `IDENTITY_PASSWORD_MIN` / `_MAX` | `12` / `128` | Length in characters; common passwords are refused. |
+| `IDENTITY_HIBP` | `false` | Refuse passwords found in Have I Been Pwned (k-anonymity: only 5 hex characters of the SHA-1 leave the server; fails open). `identity.HIBP(…)` for options. |
 | `IDENTITY_AUDIT` | `false` | Store every event and serve `GET /auth/me/activity`. |
 | `IDENTITY_LOCALE` | `en` | E-mail language: `en` or `pt-BR`. |
 | `SMTP_URL`, `SMTP_FROM` | — | `smtp://user:pass@host:587` (STARTTLS) or `smtps://…:465`. Without it, e-mails go to the log. |

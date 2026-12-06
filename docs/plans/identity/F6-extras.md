@@ -4,8 +4,12 @@ Cada extra é independente e tem seu próprio commit dentro da fase.
 
 ## F6.1 — Senhas vazadas (HIBP)
 
-- [ ] `identity.HIBP()` implementa o gancho `Breached` com k-anonymity (`api.pwnedpasswords.com/range/<5 hex>`, cabeçalho `Add-Padding`), timeout curto e falha aberta configurável.
-- [ ] Testes com servidor HTTP falso.
+- [x] `identity.HIBP()` implementa o gancho `Breached` com k-anonymity (`api.pwnedpasswords.com/range/<5 hex>`, cabeçalho `Add-Padding`), timeout curto e falha aberta configurável.
+- [x] Testes com servidor HTTP falso.
+
+Notas: `IDENTITY_HIBP=true` liga com os padrões (timeout 2 s, 1 ocorrência, falha aberta). `HIBPFailClosed()`
+devolve `ErrBreachCheckUnavailable` e a política recusa a senha com "tente de novo". Linhas de padding (contagem 0)
+são ignoradas; resposta lida até 4 MB.
 
 ## F6.2 — Link mágico e código por e-mail
 

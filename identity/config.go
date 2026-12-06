@@ -117,6 +117,9 @@ type Config struct {
 
 	// Password is the password policy.
 	Password PasswordPolicy
+	// HIBP checks new passwords against Have I Been Pwned (k-anonymity,
+	// fails open) unless Password.Breached is already set.
+	HIBP bool `env:"IDENTITY_HIBP"`
 }
 
 // ConfigFromEnv loads Config from the environment (and .env files) with
@@ -201,6 +204,9 @@ func (c *Config) applyDefaults() {
 		c.Links.ConfirmEmail = "/confirm-email"
 	}
 	c.Password.applyDefaults()
+	if c.HIBP && c.Password.Breached == nil {
+		c.Password.Breached = HIBP()
+	}
 }
 
 func (c *Config) validate() error {

@@ -67,6 +67,7 @@ Todo valor zero é o padrão seguro: `identity.Config{Secret: s}` é uma configu
 | `IDENTITY_MFA_MAX_FAILURES` | `5` | Códigos errados por conta por janela de login. |
 | `IDENTITY_MFA_REQUIRED_ROLES` | — | Papéis que só valem depois de um segundo fator. |
 | `IDENTITY_PASSWORD_MIN` / `_MAX` | `12` / `128` | Tamanho em caracteres; senhas comuns são recusadas. |
+| `IDENTITY_HIBP` | `false` | Recusa senhas encontradas no Have I Been Pwned (k-anonymity: só 5 caracteres hex do SHA-1 saem do servidor; falha aberta). `identity.HIBP(…)` para opções. |
 | `IDENTITY_AUDIT` | `false` | Grava todo evento e serve `GET /auth/me/activity`. |
 | `IDENTITY_LOCALE` | `en` | Idioma dos e-mails: `en` ou `pt-BR`. |
 | `SMTP_URL`, `SMTP_FROM` | — | `smtp://user:pass@host:587` (STARTTLS) ou `smtps://…:465`. Sem ele, os e-mails vão para o log. |
