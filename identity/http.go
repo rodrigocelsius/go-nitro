@@ -19,6 +19,7 @@ import (
 //	POST   /tenant                   POST /login/mfa
 //	GET    /mfa                      POST /mfa/totp          POST /mfa/totp/confirm
 //	DELETE /mfa/totp                 POST /mfa/recovery-codes
+//	POST   /login/email              POST /login/email/verify   (Config.EmailLogin)
 func (id *Identity) Mount(app *nitro.App, prefix string) {
 	prefix = "/" + strings.Trim(prefix, "/")
 	if prefix == "/" {
@@ -37,6 +38,10 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 	g.Post("/password/reset", id.handle(id.hReset), pub)
 	g.Post("/email/confirm", id.handle(id.hConfirmEmail), pub)
 	g.Post("/login/mfa", id.handle(id.hLoginMFA), pub)
+	if id.cfg.EmailLogin {
+		g.Post("/login/email", id.handle(id.hLoginEmail), pub)
+		g.Post("/login/email/verify", id.handle(id.hLoginEmailVerify), pub)
+	}
 
 	g.Post("/logout", id.handle(id.hLogout), auth)
 	g.Post("/logout-all", id.handle(id.hLogoutAll), auth)
@@ -209,7 +214,56 @@ func (id *Identity) hLogin(c *nitro.Ctx) error {
 	if err != nil {
 		return err
 	}
-	kind := SessionKind(in.Mode)
+	kind, err := id.loginKind(c, in.Mode)
+	if err != nil {
+		return err
+	}
+	cr, err := id.Login(c.Context(), LoginInput{Email: in.Email, Password: in.Password, Remember: in.Remember, Kind: kind}, meta(c))
+	if err != nil {
+		return err
+	}
+	return id.respondCredentials(c, cr)
+}
+
+func (id *Identity) hLoginEmail(c *nitro.Ctx) error {
+	in, err := bind[struct {
+		Email string `json:"email"`
+	}](c)
+	if err != nil {
+		return err
+	}
+	if err := id.RequestEmailLogin(c.Context(), in.Email); err != nil {
+		return err
+	}
+	return c.Accepted(accepted)
+}
+
+func (id *Identity) hLoginEmailVerify(c *nitro.Ctx) error {
+	in, err := bind[struct {
+		Token    string `json:"token"`
+		Email    string `json:"email"`
+		Code     string `json:"code"`
+		Remember bool   `json:"remember"`
+		Mode     string `json:"mode"`
+	}](c)
+	if err != nil {
+		return err
+	}
+	kind, err := id.loginKind(c, in.Mode)
+	if err != nil {
+		return err
+	}
+	cr, err := id.LoginEmail(c.Context(), EmailLoginInput{Token: in.Token, Email: in.Email, Code: in.Code, Remember: in.Remember, Kind: kind}, meta(c))
+	if err != nil {
+		return err
+	}
+	return id.respondCredentials(c, cr)
+}
+
+// loginKind picks the session kind of a sign-in and applies the login-CSRF
+// rule to cookie sign-ins.
+func (id *Identity) loginKind(c *nitro.Ctx, mode string) (SessionKind, error) {
+	kind := SessionKind(mode)
 	if kind == "" {
 		// Browsers send Sec-Fetch-Site on every fetch: they get the cookie.
 		kind = KindToken
@@ -218,16 +272,12 @@ func (id *Identity) hLogin(c *nitro.Ctx) error {
 		}
 	}
 	if kind != KindCookie && kind != KindToken {
-		return invalidInput(`mode must be "cookie" or "token"`)
+		return "", invalidInput(`mode must be "cookie" or "token"`)
 	}
 	if kind == KindCookie && !id.sameOrigin(c) {
-		return ErrCrossOrigin
+		return "", ErrCrossOrigin
 	}
-	cr, err := id.Login(c.Context(), LoginInput{Email: in.Email, Password: in.Password, Remember: in.Remember, Kind: kind}, meta(c))
-	if err != nil {
-		return err
-	}
-	return id.respondCredentials(c, cr)
+	return kind, nil
 }
 
 func (id *Identity) hRefresh(c *nitro.Ctx) error {

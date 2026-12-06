@@ -13,9 +13,18 @@ são ignoradas; resposta lida até 4 MB.
 
 ## F6.2 — Link mágico e código por e-mail
 
-- [ ] `POST {prefix}/login/email` (sempre 202) envia link (token 256 bits, 15 min) e código de 6 dígitos ligado ao mesmo desafio.
-- [ ] `POST {prefix}/login/email/verify` aceita `token` ou `{email, code}`; limite de 5 tentativas por desafio; `amr` = `email`.
-- [ ] Respeita MFA (link mágico não dispensa o segundo fator quando ativo).
+- [x] `POST {prefix}/login/email` (sempre 202) envia link (token 256 bits, 15 min) e código de 6 dígitos ligado ao mesmo desafio.
+- [x] `POST {prefix}/login/email/verify` aceita `token` ou `{email, code}`; limite de 5 tentativas por desafio; `amr` = `email`.
+- [x] Respeita MFA (link mágico não dispensa o segundo fator quando ativo).
+
+Notas: desligado por padrão (`IDENTITY_EMAIL_LOGIN`; rotas só montadas quando ligado). Código guardado como
+HMAC(chave derivada, conta:código) com propósito `email_code`; códigos antigos são apagados (não só marcados) para
+um código repetido não colidir com o índice único. Usar link ou código apaga o outro; 5 erros apagam o código e
+devolvem 429 até um novo e-mail (contador por endereço, inclusive desconhecido). O desafio de MFA guarda o primeiro
+fator (`f`), então o `amr` fica `["email","otp"]`. Conta não verificada: o resgate verifica o e-mail e apaga a senha
+do cadastro (defesa contra pré-sequestro). `loginKind` extraído do `hLogin` para aplicar a mesma regra de CSRF de
+login. Testes em memória, HTTP, SQLite e Postgres (20 rodadas sem colisão), concorrência (16 resgates do mesmo link
+→ 1 sessão).
 
 ## F6.3 — Login social (OAuth2/OIDC)
 

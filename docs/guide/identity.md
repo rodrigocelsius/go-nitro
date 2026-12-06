@@ -68,6 +68,7 @@ Every zero value is the secure default: `identity.Config{Secret: s}` is a comple
 | `IDENTITY_MFA_REQUIRED_ROLES` | — | Roles that only count after a second factor. |
 | `IDENTITY_PASSWORD_MIN` / `_MAX` | `12` / `128` | Length in characters; common passwords are refused. |
 | `IDENTITY_HIBP` | `false` | Refuse passwords found in Have I Been Pwned (k-anonymity: only 5 hex characters of the SHA-1 leave the server; fails open). `identity.HIBP(…)` for options. |
+| `IDENTITY_EMAIL_LOGIN` | `false` | Passwordless sign-in by e-mail (link or 6-digit code, valid `IDENTITY_EMAIL_LOGIN_TTL` = `15m`). |
 | `IDENTITY_AUDIT` | `false` | Store every event and serve `GET /auth/me/activity`. |
 | `IDENTITY_LOCALE` | `en` | E-mail language: `en` or `pt-BR`. |
 | `SMTP_URL`, `SMTP_FROM` | — | `smtp://user:pass@host:587` (STARTTLS) or `smtps://…:465`. Without it, e-mails go to the log. |
@@ -84,6 +85,7 @@ come from the same origin (or `TrustedOrigins`).
 | `POST /verify-email` · `/verify-email/resend` | `token` · `email` | `200` · `202` |
 | `POST /login` | `email`, `password`, `remember`, `mode` (`cookie`/`token`) | `200` credentials, or `401 MFA_REQUIRED` with a `challenge` |
 | `POST /login/mfa` | `challenge`, `code` (TOTP or recovery code) | `200` credentials |
+| `POST /login/email` · `/login/email/verify` | `email` · `token` or `email` + `code`, `remember`, `mode` | `202` always · `200` credentials or `401 MFA_REQUIRED` (`IDENTITY_EMAIL_LOGIN`) |
 | `POST /refresh` | `refresh_token` | `200` new pair (rotation) |
 | `POST /logout` · `/logout-all` | — · `keep_current` | `204` · `{"revoked": n}` |
 | `POST /password/forgot` · `/password/reset` | `email` · `token`, `password` | `202` · `200` (signs out every session) |
@@ -119,6 +121,21 @@ Errors use the framework's JSON error with a `code`: `INVALID_CREDENTIALS`, `EMA
   `IDENTITY_SUDO_TTL`, or a fresh login: otherwise `403 REAUTH_REQUIRED`.
 - Password reset, disabling an account and refresh reuse end every session. A password change ends them too and
   gives the current device a new one; turning MFA on or off ends the other sessions.
+
+## Sign-in by e-mail
+
+With `IDENTITY_EMAIL_LOGIN=true`, `POST /auth/login/email {"email"}` always answers `202` and, for an active
+account, sends one e-mail with a link (`{AppURL}/login/email?token=…`, 256-bit token) and a 6-digit code for the
+same challenge, valid 15 minutes. The front end sends `POST /auth/login/email/verify` with `{"token"}` from the
+link, or `{"email", "code"}` when the user types the code.
+
+- Link and code work once; redeeming one voids the other, and a new e-mail voids the previous pair.
+- Five wrong codes for an address void the code (`429` until a new e-mail); unknown addresses count the same way.
+- The session's `amr` is `["email"]`. With MFA on, the answer is `401 MFA_REQUIRED` and `/login/mfa` finishes
+  with `["email","otp"]`.
+- Redeeming it for an unverified account verifies the address and **removes the password** typed at
+  registration: nobody had proved that address, so it may be an attacker's (account pre-hijacking). The owner sets
+  a password with `/password/forgot`.
 
 ## MFA (TOTP)
 

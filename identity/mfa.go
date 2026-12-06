@@ -79,8 +79,10 @@ type mfaChallenge struct {
 	Account  string      `json:"a"`
 	Kind     SessionKind `json:"k"`
 	Remember bool        `json:"r,omitempty"`
-	IssuedAt int64       `json:"iat"`
-	Expires  int64       `json:"exp"`
+	// First is the AMR of the first factor; "" = password.
+	First    string `json:"f,omitempty"`
+	IssuedAt int64  `json:"iat"`
+	Expires  int64  `json:"exp"`
 }
 
 func (id *Identity) challengeMAC(payload string) []byte {
@@ -89,9 +91,12 @@ func (id *Identity) challengeMAC(payload string) []byte {
 	return m.Sum(nil)
 }
 
-func (id *Identity) challenge(a *Account, kind SessionKind, remember bool) error {
+func (id *Identity) challenge(a *Account, kind SessionKind, remember bool, first string) error {
 	now := id.now()
-	raw, err := json.Marshal(mfaChallenge{Account: a.ID, Kind: kind, Remember: remember, IssuedAt: now.Unix(), Expires: now.Add(id.cfg.MFAChallengeTTL).Unix()})
+	if first == AMRPassword {
+		first = ""
+	}
+	raw, err := json.Marshal(mfaChallenge{Account: a.ID, Kind: kind, Remember: remember, First: first, IssuedAt: now.Unix(), Expires: now.Add(id.cfg.MFAChallengeTTL).Unix()})
 	if err != nil {
 		return internal(err)
 	}
@@ -150,7 +155,11 @@ func (id *Identity) LoginMFA(ctx context.Context, challenge, code string, m Meta
 		}
 		return nil, err
 	}
-	return id.finishLogin(ctx, a, ch.Kind, ch.Remember, []string{AMRPassword, method}, "", m)
+	first := AMRPassword
+	if ch.First == AMREmail {
+		first = AMREmail
+	}
+	return id.finishLogin(ctx, a, ch.Kind, ch.Remember, []string{first, method}, "", m)
 }
 
 // secondFactor checks a TOTP or recovery code for a, throttled per account,

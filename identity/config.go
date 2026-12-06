@@ -100,6 +100,12 @@ type Config struct {
 	ResetPasswordTTL time.Duration `env:"IDENTITY_RESET_PASSWORD_TTL"`
 	ChangeEmailTTL   time.Duration `env:"IDENTITY_CHANGE_EMAIL_TTL"`
 
+	// EmailLogin turns on passwordless sign-in by e-mail (magic link or
+	// 6-digit code): POST {prefix}/login/email and /login/email/verify.
+	EmailLogin bool `env:"IDENTITY_EMAIL_LOGIN"`
+	// EmailLoginTTL bounds the link and the code. Default 15m.
+	EmailLoginTTL time.Duration `env:"IDENTITY_EMAIL_LOGIN_TTL"`
+
 	// SMTPURL configures the SMTP mailer: smtp://user:pass@host:587 (STARTTLS)
 	// or smtps://user:pass@host:465 (TLS). Without it, mails go to the log.
 	SMTPURL string `env:"SMTP_URL"`
@@ -132,6 +138,7 @@ type Links struct {
 	VerifyEmail   string `env:"IDENTITY_LINK_VERIFY_EMAIL"`   // default /verify-email
 	ResetPassword string `env:"IDENTITY_LINK_RESET_PASSWORD"` // default /reset-password
 	ConfirmEmail  string `env:"IDENTITY_LINK_CONFIRM_EMAIL"`  // default /confirm-email
+	EmailLogin    string `env:"IDENTITY_LINK_EMAIL_LOGIN"`    // default /login/email
 }
 
 // Signing algorithms.
@@ -190,6 +197,7 @@ func (c *Config) applyDefaults() {
 	def(&c.MailWindow, 15*time.Minute)
 	def(&c.VerifyEmailTTL, 48*time.Hour)
 	def(&c.ResetPasswordTTL, time.Hour)
+	def(&c.EmailLoginTTL, 15*time.Minute)
 	def(&c.ChangeEmailTTL, 24*time.Hour)
 	if c.Locale == "" {
 		c.Locale = "en"
@@ -202,6 +210,9 @@ func (c *Config) applyDefaults() {
 	}
 	if c.Links.ConfirmEmail == "" {
 		c.Links.ConfirmEmail = "/confirm-email"
+	}
+	if c.Links.EmailLogin == "" {
+		c.Links.EmailLogin = "/login/email"
 	}
 	c.Password.applyDefaults()
 	if c.HIBP && c.Password.Breached == nil {

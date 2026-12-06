@@ -40,6 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   matters), with alerts by e-mail and other sessions signed out. Wrong codes are throttled per account.
   `Config.MFARequiredRoles` and `authz.MFARoles` keep roles out of sessions without a second factor.
   `identitytest.TOTPCode` for tests.
+- **`identity` sign-in by e-mail**: `IDENTITY_EMAIL_LOGIN=true` mounts `POST /login/email` and
+  `/login/email/verify` (magic link or 6-digit code for the same challenge, single use, 5 code attempts,
+  `amr` `email`, MFA still required when on; redeeming it for an unverified account drops the unproven password).
 - **`identity` breached passwords**: `identity.HIBP()` (Have I Been Pwned range API with k-anonymity and
   padding; fail open by default, `HIBPFailClosed()` to refuse while it is down) and `IDENTITY_HIBP=true`.
 - **`nitrogen install identity`**: env (`IDENTITY_SECRET` only in `.env`), `Identity identity.Config`

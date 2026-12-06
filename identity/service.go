@@ -262,7 +262,7 @@ func (id *Identity) Login(ctx context.Context, in LoginInput, m Meta) (*Credenti
 				return nil, internal(err)
 			}
 		}
-		return nil, id.challenge(a, in.Kind, in.Remember)
+		return nil, id.challenge(a, in.Kind, in.Remember, AMRPassword)
 	}
 	return id.finishLogin(ctx, a, in.Kind, in.Remember, []string{AMRPassword}, newHash, m)
 }

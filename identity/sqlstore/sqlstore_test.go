@@ -230,3 +230,57 @@ func mfaFlow(t *testing.T, store identity.Store) {
 		t.Fatalf("after disable: %+v", st)
 	}
 }
+
+func TestEmailLoginOnSQL(t *testing.T) {
+	db := openSQLite(t)
+	if err := sqlstore.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	emailLoginFlow(t, sqlstore.New(db))
+}
+
+func TestEmailLoginOnPostgres(t *testing.T) {
+	db, prefix := openPostgres(t)
+	if err := sqlstore.Migrate(ctx, db, sqlstore.WithPrefix(prefix)); err != nil {
+		t.Fatal(err)
+	}
+	emailLoginFlow(t, sqlstore.New(db, sqlstore.WithPrefix(prefix)))
+}
+
+func emailLoginFlow(t *testing.T, store identity.Store) {
+	t.Helper()
+	k := identitytest.New(t, identity.Config{SkipEmailVerification: true, EmailLogin: true, MailPerAddress: 50}, identity.WithStore(store))
+	m := identity.Meta{}
+	if err := k.ID.Register(ctx, identity.RegisterInput{Email: "ana@example.com", Password: "correct horse battery"}, m); err != nil {
+		t.Fatal(err)
+	}
+	ask := func() (string, string) {
+		t.Helper()
+		if err := k.ID.RequestEmailLogin(ctx, "ana@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		k.ID.Flush()
+		msgs := k.Mailer.To("ana@example.com", identity.MailLoginLink)
+		return k.Mailer.Token("ana@example.com", identity.MailLoginLink), msgs[len(msgs)-1].Code
+	}
+	// Many rounds: repeated codes must not collide with old rows.
+	for i := 0; i < 20; i++ {
+		link, code := ask()
+		var cr *identity.Credentials
+		var err error
+		if i%2 == 0 {
+			cr, err = k.ID.LoginEmail(ctx, identity.EmailLoginInput{Email: "ana@example.com", Code: code}, m)
+		} else {
+			cr, err = k.ID.LoginEmail(ctx, identity.EmailLoginInput{Token: link}, m)
+		}
+		if err != nil || !slices.Equal(cr.Session.AMR, []string{identity.AMREmail}) {
+			t.Fatalf("round %d: %v %v", i, cr, err)
+		}
+		if _, err := k.ID.LoginEmail(ctx, identity.EmailLoginInput{Token: link}, m); !errors.Is(err, identity.ErrTokenInvalid) {
+			t.Fatalf("round %d, link reused: %v", i, err)
+		}
+		if _, err := k.ID.LoginEmail(ctx, identity.EmailLoginInput{Email: "ana@example.com", Code: code}, m); !errors.Is(err, identity.ErrTokenInvalid) {
+			t.Fatalf("round %d, code reused: %v", i, err)
+		}
+	}
+}

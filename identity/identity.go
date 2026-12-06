@@ -250,9 +250,16 @@ func (id *Identity) emit(ctx context.Context, e Event) {
 // sendMail renders kind for a and delivers it in the background after the
 // current transaction commits.
 func (id *Identity) sendMail(ctx context.Context, kind, to, name, link, newEmail string) {
-	msg, err := renderMail(id.mails, id.cfg.Locale, kind, mailData{
-		App: id.appName(), Name: name, Email: to, NewEmail: newEmail, Link: link,
-	})
+	id.deliverMail(ctx, kind, mailData{App: id.appName(), Name: name, Email: to, NewEmail: newEmail, Link: link})
+}
+
+// sendMailCode sends a mail that carries a one-time code next to the link.
+func (id *Identity) sendMailCode(ctx context.Context, kind, to, name, link, code string) {
+	id.deliverMail(ctx, kind, mailData{App: id.appName(), Name: name, Email: to, Link: link, Code: code})
+}
+
+func (id *Identity) deliverMail(ctx context.Context, kind string, d mailData) {
+	msg, err := renderMail(id.mails, id.cfg.Locale, kind, d)
 	if err != nil {
 		id.log.Error("identity: render mail", "kind", kind, "err", err)
 		return

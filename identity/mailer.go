@@ -21,6 +21,7 @@ const (
 	MailMFAEnabled         = "mfa_enabled"
 	MailMFADisabled        = "mfa_disabled"
 	MailRecoveryCodeUsed   = "recovery_code_used"
+	MailLoginLink          = "login_link"
 )
 
 // Message is one transactional e-mail.
@@ -31,6 +32,8 @@ type Message struct {
 	Text    string
 	// Link is the action link inside Text, when the kind has one.
 	Link string
+	// Code is the one-time code inside Text (MailLoginLink).
+	Code string
 }
 
 // Mailer delivers messages. Identity sends after the transaction commits, in
@@ -55,7 +58,7 @@ func (l LogMailer) Send(_ context.Context, m Message) error {
 	if lg == nil {
 		lg = slog.Default()
 	}
-	lg.Info("identity: mail (not sent: LogMailer)", "to", m.To, "kind", m.Kind, "subject", m.Subject, "link", m.Link)
+	lg.Info("identity: mail (not sent: LogMailer)", "to", m.To, "kind", m.Kind, "subject", m.Subject, "link", m.Link, "code", m.Code)
 	return nil
 }
 
@@ -66,6 +69,7 @@ type mailData struct {
 	Email    string
 	NewEmail string
 	Link     string
+	Code     string
 }
 
 type mailTemplate struct {
@@ -116,6 +120,10 @@ var mailTemplates = map[string]map[string]mailTemplate{
 			"A recovery code was used",
 			"Hello{{if .Name}} {{.Name}}{{end}},\n\nA recovery code was used to sign in to your {{.App}} account.\nIf it was not you, reset your password and generate new recovery codes now.\n",
 		},
+		MailLoginLink: {
+			"Your sign-in link",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nSign in to {{.App}}:\n\n{{.Link}}\n\nOr enter this code: {{.Code}}\n\nThe link and the code work once and expire soon. If you did not ask for them, ignore this message.\n",
+		},
 	},
 	"pt-BR": {
 		MailVerifyEmail: {
@@ -157,6 +165,10 @@ var mailTemplates = map[string]map[string]mailTemplate{
 		MailRecoveryCodeUsed: {
 			"Um código de recuperação foi usado",
 			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nUm código de recuperação foi usado para entrar na sua conta no {{.App}}.\nSe não foi você, redefina sua senha e gere novos códigos de recuperação agora.\n",
+		},
+		MailLoginLink: {
+			"Seu link de acesso",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nEntre no {{.App}}:\n\n{{.Link}}\n\nOu digite este código: {{.Code}}\n\nO link e o código valem uma vez e expiram em pouco tempo. Se você não pediu, ignore esta mensagem.\n",
 		},
 	},
 }
@@ -208,5 +220,5 @@ func renderMail(templates map[string]map[string]mailTemplate, locale, kind strin
 	if err != nil {
 		return Message{}, err
 	}
-	return Message{To: d.Email, Kind: kind, Subject: subject, Text: body, Link: d.Link}, nil
+	return Message{To: d.Email, Kind: kind, Subject: subject, Text: body, Link: d.Link, Code: d.Code}, nil
 }

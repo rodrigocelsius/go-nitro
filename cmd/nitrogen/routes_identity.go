@@ -7,11 +7,12 @@ import (
 
 // identityRoutes are the routes identity's Mount registers (relative to its
 // prefix); identityAdminRoutes are MountAdmin's. TestIdentityRouteTables
-// keeps both in step with identity/http.go and identity/admin.go.
+// keeps both in step with identity/http.go and identity/admin.go. Routes
+// behind a Config switch (/login/email*) are listed: the scan cannot see it.
 var identityRoutes = [][2]string{
 	{"POST", "/register"}, {"POST", "/verify-email"}, {"POST", "/verify-email/resend"},
 	{"POST", "/login"}, {"POST", "/refresh"}, {"POST", "/password/forgot"}, {"POST", "/password/reset"},
-	{"POST", "/email/confirm"}, {"POST", "/login/mfa"},
+	{"POST", "/email/confirm"}, {"POST", "/login/mfa"}, {"POST", "/login/email"}, {"POST", "/login/email/verify"},
 	{"POST", "/logout"}, {"POST", "/logout-all"},
 	{"GET", "/me"}, {"PATCH", "/me"}, {"DELETE", "/me"},
 	{"POST", "/password/change"}, {"POST", "/email/change"}, {"POST", "/confirm-password"},
