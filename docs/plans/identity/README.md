@@ -31,3 +31,5 @@ checklist da fase marcado aqui e no arquivo da fase, e **um commit + push na `ma
 | F7 — Release | [`F7-release.md`](F7-release.md) | ⬜ pendente | — |
 
 Legenda: ⬜ pendente · ⏳ em andamento · ✅ concluída
+
+Depois da F7: `webhooks` → `notify` → `billing` → segurança → release `v2.5.0` ([índice de planos](../README.md)).
