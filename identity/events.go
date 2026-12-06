@@ -1,0 +1,57 @@
+package identity
+
+import (
+	"context"
+	"time"
+)
+
+// EventType names something that happened to an account.
+type EventType string
+
+const (
+	EventRegistered       EventType = "registered"
+	EventEmailVerified    EventType = "email_verified"
+	EventLoginSucceeded   EventType = "login_succeeded"
+	EventLoginFailed      EventType = "login_failed"
+	EventLogout           EventType = "logout"
+	EventLogoutAll        EventType = "logout_all"
+	EventSessionRevoked   EventType = "session_revoked"
+	EventRefreshReused    EventType = "refresh_reused"
+	EventPasswordReset    EventType = "password_reset"
+	EventPasswordChanged  EventType = "password_changed"
+	EventSudoConfirmed    EventType = "sudo_confirmed"
+	EventEmailChangeAsked EventType = "email_change_requested"
+	EventEmailChanged     EventType = "email_changed"
+	EventProfileUpdated   EventType = "profile_updated"
+	EventAccountDeleted   EventType = "account_deleted"
+	EventAccountDisabled  EventType = "account_disabled"
+	EventAccountEnabled   EventType = "account_enabled"
+)
+
+// Event is published after the change commits (see Hooks.OnEvent). It never
+// carries passwords, tokens or other secrets.
+type Event struct {
+	Type      EventType
+	AccountID string // empty for a failed login on an unknown address
+	SessionID string
+	Email     string
+	IP        string
+	UserAgent string
+	At        time.Time
+	// Reason details some events: why a login failed or a session ended.
+	Reason string
+}
+
+// Hooks let the app take part in the account lifecycle.
+type Hooks struct {
+	// OnRegister runs inside the registration transaction, after the account
+	// row exists: create the app's profile row here. An error rolls the
+	// registration back and is returned to the caller.
+	OnRegister func(ctx context.Context, a *Account) error
+	// OnDeleteAccount runs inside the deletion transaction, before the
+	// account row goes: delete or anonymize the app's data. An error aborts.
+	OnDeleteAccount func(ctx context.Context, a *Account) error
+	// OnEvent receives every event after its transaction commits (audit log,
+	// metrics, queue). It runs synchronously: keep it fast.
+	OnEvent func(ctx context.Context, e Event)
+}

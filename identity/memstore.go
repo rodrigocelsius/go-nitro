@@ -1,0 +1,374 @@
+package identity
+
+import (
+	"context"
+	"slices"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/rodrigocelsius/go-nitro/domain/v2"
+)
+
+// MemoryStore is a Store kept in process memory, for development and tests.
+// Its transactions roll back by undoing the writes made through the
+// transaction ctx; they do not isolate concurrent transactions.
+type MemoryStore struct {
+	mu       sync.Mutex
+	accounts map[string]*Account
+	byEmail  map[string]string // email → account id
+	tokens   map[string]*Token // id → token
+	sessions map[string]*Session
+	roles    map[roleKey]struct{}
+}
+
+type roleKey struct{ account, role, tenant string }
+
+// NewMemoryStore returns an empty MemoryStore.
+func NewMemoryStore() *MemoryStore {
+	return &MemoryStore{
+		accounts: map[string]*Account{},
+		byEmail:  map[string]string{},
+		tokens:   map[string]*Token{},
+		sessions: map[string]*Session{},
+		roles:    map[roleKey]struct{}{},
+	}
+}
+
+var _ Store = (*MemoryStore)(nil)
+
+type memTxKey struct{}
+
+type memTx struct {
+	store *MemoryStore
+	undo  []func() // run under m.mu, newest first
+}
+
+func (m *MemoryStore) txOf(ctx context.Context) *memTx {
+	if tx, ok := ctx.Value(memTxKey{}).(*memTx); ok && tx.store == m {
+		return tx
+	}
+	return nil
+}
+
+// record registers an undo step when ctx is inside a transaction (m.mu held).
+func (m *MemoryStore) record(ctx context.Context, fn func()) {
+	if tx := m.txOf(ctx); tx != nil {
+		tx.undo = append(tx.undo, fn)
+	}
+}
+
+// InTx implements Store. A nested call joins the outer transaction.
+func (m *MemoryStore) InTx(ctx context.Context, fn func(ctx context.Context) error) (err error) {
+	if m.txOf(ctx) != nil {
+		return fn(ctx)
+	}
+	outer := ctx
+	ctx, scope, owner := domain.BeginTxScope(ctx)
+	tx := &memTx{store: m}
+	ctx = context.WithValue(ctx, memTxKey{}, tx)
+	defer func() {
+		if p := recover(); p != nil {
+			m.rollback(tx)
+			if owner {
+				scope.Rollback(outer)
+			}
+			panic(p)
+		}
+	}()
+	if err = fn(ctx); err != nil {
+		m.rollback(tx)
+		if owner {
+			scope.Rollback(outer)
+		}
+		return err
+	}
+	if owner {
+		scope.Commit(outer)
+	}
+	return nil
+}
+
+func (m *MemoryStore) rollback(tx *memTx) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := len(tx.undo) - 1; i >= 0; i-- {
+		tx.undo[i]()
+	}
+	tx.undo = nil
+}
+
+// putAccount stores a (m.mu held) and records how to restore the old state.
+func (m *MemoryStore) putAccount(ctx context.Context, a *Account) {
+	prev, had := m.accounts[a.ID]
+	m.accounts[a.ID] = a
+	if had && prev.Email != a.Email {
+		delete(m.byEmail, prev.Email)
+	}
+	m.byEmail[a.Email] = a.ID
+	m.record(ctx, func() {
+		delete(m.byEmail, a.Email)
+		if had {
+			m.accounts[a.ID] = prev
+			m.byEmail[prev.Email] = prev.ID
+		} else {
+			delete(m.accounts, a.ID)
+		}
+	})
+}
+
+func (m *MemoryStore) putSession(ctx context.Context, s *Session) {
+	prev, had := m.sessions[s.ID]
+	m.sessions[s.ID] = s
+	m.record(ctx, func() {
+		if had {
+			m.sessions[s.ID] = prev
+		} else {
+			delete(m.sessions, s.ID)
+		}
+	})
+}
+
+func (m *MemoryStore) putToken(ctx context.Context, t *Token) {
+	prev, had := m.tokens[t.ID]
+	m.tokens[t.ID] = t
+	m.record(ctx, func() {
+		if had {
+			m.tokens[t.ID] = prev
+		} else {
+			delete(m.tokens, t.ID)
+		}
+	})
+}
+
+func (m *MemoryStore) CreateAccount(ctx context.Context, a *Account) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, taken := m.byEmail[a.Email]; taken {
+		return ErrDuplicateEmail
+	}
+	m.putAccount(ctx, a.clone())
+	return nil
+}
+
+func (m *MemoryStore) AccountByID(_ context.Context, id string) (*Account, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a, ok := m.accounts[id]
+	if !ok {
+		return nil, ErrRecordNotFound
+	}
+	return a.clone(), nil
+}
+
+func (m *MemoryStore) AccountByEmail(_ context.Context, email string) (*Account, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	id, ok := m.byEmail[email]
+	if !ok {
+		return nil, ErrRecordNotFound
+	}
+	return m.accounts[id].clone(), nil
+}
+
+func (m *MemoryStore) UpdateAccount(ctx context.Context, a *Account) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.accounts[a.ID]; !ok {
+		return ErrRecordNotFound
+	}
+	if owner, taken := m.byEmail[a.Email]; taken && owner != a.ID {
+		return ErrDuplicateEmail
+	}
+	m.putAccount(ctx, a.clone())
+	return nil
+}
+
+func (m *MemoryStore) DeleteAccount(ctx context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a, ok := m.accounts[id]
+	if !ok {
+		return ErrRecordNotFound
+	}
+	delete(m.accounts, id)
+	delete(m.byEmail, a.Email)
+	m.record(ctx, func() { m.accounts[id] = a; m.byEmail[a.Email] = id })
+	for tid, t := range m.tokens {
+		if t.AccountID == id {
+			delete(m.tokens, tid)
+			m.record(ctx, func() { m.tokens[tid] = t })
+		}
+	}
+	for sid, s := range m.sessions {
+		if s.AccountID == id {
+			delete(m.sessions, sid)
+			m.record(ctx, func() { m.sessions[sid] = s })
+		}
+	}
+	for k := range m.roles {
+		if k.account == id {
+			delete(m.roles, k)
+			m.record(ctx, func() { m.roles[k] = struct{}{} })
+		}
+	}
+	return nil
+}
+
+func (m *MemoryStore) CreateToken(ctx context.Context, t *Token) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, old := range m.tokens {
+		if old.AccountID == t.AccountID && old.Purpose == t.Purpose && old.UsedAt == nil {
+			used := old.clone()
+			now := t.CreatedAt
+			used.UsedAt = &now
+			m.putToken(ctx, used)
+		}
+	}
+	m.putToken(ctx, t.clone())
+	return nil
+}
+
+func (m *MemoryStore) ConsumeToken(ctx context.Context, purpose TokenPurpose, hash string, now time.Time) (*Token, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, t := range m.tokens {
+		if t.Purpose != purpose || t.Hash != hash {
+			continue
+		}
+		if t.UsedAt != nil || !now.Before(t.ExpiresAt) {
+			return nil, ErrRecordNotFound
+		}
+		used := t.clone()
+		used.UsedAt = &now
+		m.putToken(ctx, used)
+		return used.clone(), nil
+	}
+	return nil, ErrRecordNotFound
+}
+
+func (m *MemoryStore) DeleteTokens(ctx context.Context, accountID string, purpose TokenPurpose) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for id, t := range m.tokens {
+		if t.AccountID == accountID && (purpose == "" || t.Purpose == purpose) {
+			delete(m.tokens, id)
+			m.record(ctx, func() { m.tokens[id] = t })
+		}
+	}
+	return nil
+}
+
+func (m *MemoryStore) CreateSession(ctx context.Context, s *Session) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c := s.clone()
+	c.Version = 1
+	s.Version = 1
+	m.putSession(ctx, c)
+	return nil
+}
+
+func (m *MemoryStore) SessionByID(_ context.Context, id string) (*Session, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, ok := m.sessions[id]
+	if !ok {
+		return nil, ErrRecordNotFound
+	}
+	return s.clone(), nil
+}
+
+func (m *MemoryStore) UpdateSession(ctx context.Context, s *Session) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cur, ok := m.sessions[s.ID]
+	if !ok {
+		return ErrRecordNotFound
+	}
+	if cur.Version != s.Version {
+		return ErrStaleSession
+	}
+	s.Version++
+	m.putSession(ctx, s.clone())
+	return nil
+}
+
+func (m *MemoryStore) ListSessions(_ context.Context, accountID string) ([]*Session, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []*Session
+	for _, s := range m.sessions {
+		if s.AccountID == accountID && s.RevokedAt == nil {
+			out = append(out, s.clone())
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	return out, nil
+}
+
+func (m *MemoryStore) RevokeSessions(ctx context.Context, accountID, exceptID, reason string, now time.Time) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, s := range m.sessions {
+		if s.AccountID != accountID || s.ID == exceptID || s.RevokedAt != nil {
+			continue
+		}
+		r := s.clone()
+		at := now
+		r.RevokedAt, r.RevokeReason = &at, reason
+		r.Version++
+		m.putSession(ctx, r)
+		n++
+	}
+	return n, nil
+}
+
+func (m *MemoryStore) RolesOf(_ context.Context, accountID, tenantID string) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []string
+	for k := range m.roles {
+		if k.account == accountID && (k.tenant == "" || (tenantID != "" && k.tenant == tenantID)) {
+			out = append(out, k.role)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out), nil
+}
+
+func (m *MemoryStore) AssignRole(ctx context.Context, accountID, role, tenantID string) error {
+	return m.changeRole(ctx, roleKey{accountID, role, tenantID}, true)
+}
+
+func (m *MemoryStore) UnassignRole(ctx context.Context, accountID, role, tenantID string) error {
+	return m.changeRole(ctx, roleKey{accountID, role, tenantID}, false)
+}
+
+// changeRole adds or removes an assignment and bumps the account's
+// AuthzVersion so cached permissions and tokens notice.
+func (m *MemoryStore) changeRole(ctx context.Context, k roleKey, add bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a, ok := m.accounts[k.account]
+	if !ok {
+		return ErrRecordNotFound
+	}
+	_, has := m.roles[k]
+	if has == add {
+		return nil
+	}
+	if add {
+		m.roles[k] = struct{}{}
+		m.record(ctx, func() { delete(m.roles, k) })
+	} else {
+		delete(m.roles, k)
+		m.record(ctx, func() { m.roles[k] = struct{}{} })
+	}
+	bumped := a.clone()
+	bumped.AuthzVersion++
+	m.putAccount(ctx, bumped)
+	return nil
+}

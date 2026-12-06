@@ -1,0 +1,185 @@
+package identity
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"log/slog"
+	"strings"
+	"text/template"
+)
+
+// Mail kinds, one template each.
+const (
+	MailVerifyEmail        = "verify_email"
+	MailAccountExists      = "account_exists"
+	MailResetPassword      = "reset_password"
+	MailPasswordChanged    = "password_changed"
+	MailConfirmEmailChange = "confirm_email_change"
+	MailEmailChanged       = "email_changed"
+	MailAccountDeleted     = "account_deleted"
+)
+
+// Message is one transactional e-mail.
+type Message struct {
+	To      string
+	Kind    string // Mail* constant
+	Subject string
+	Text    string
+	// Link is the action link inside Text, when the kind has one.
+	Link string
+}
+
+// Mailer delivers messages. Identity sends after the transaction commits, in
+// the background, so delivery time never reveals whether an account exists.
+type Mailer interface {
+	Send(ctx context.Context, m Message) error
+}
+
+// MailerFunc adapts a function to Mailer.
+type MailerFunc func(ctx context.Context, m Message) error
+
+func (f MailerFunc) Send(ctx context.Context, m Message) error { return f(ctx, m) }
+
+// LogMailer writes messages to a slog.Logger instead of sending them: the
+// development default, so verification and reset links show up in the log.
+type LogMailer struct {
+	Logger *slog.Logger // nil = slog.Default()
+}
+
+func (l LogMailer) Send(_ context.Context, m Message) error {
+	lg := l.Logger
+	if lg == nil {
+		lg = slog.Default()
+	}
+	lg.Info("identity: mail (not sent: LogMailer)", "to", m.To, "kind", m.Kind, "subject", m.Subject, "link", m.Link)
+	return nil
+}
+
+// mailData feeds the templates.
+type mailData struct {
+	App      string
+	Name     string
+	Email    string
+	NewEmail string
+	Link     string
+}
+
+type mailTemplate struct {
+	subject string
+	body    string
+}
+
+// mailTemplates[locale][kind]. Override with WithMailTemplate.
+var mailTemplates = map[string]map[string]mailTemplate{
+	"en": {
+		MailVerifyEmail: {
+			"Confirm your email address",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nConfirm your email address for {{.App}}:\n\n{{.Link}}\n\nIf you did not create an account, ignore this message.\n",
+		},
+		MailAccountExists: {
+			"You already have an account",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nSomeone tried to create a {{.App}} account with this email address, which already has one.\nIf it was you, sign in or reset your password. Otherwise, ignore this message.\n",
+		},
+		MailResetPassword: {
+			"Reset your password",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nReset your {{.App}} password:\n\n{{.Link}}\n\nIf you did not ask for it, ignore this message; your password stays the same.\n",
+		},
+		MailPasswordChanged: {
+			"Your password was changed",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nThe password of your {{.App}} account was changed and your other sessions were signed out.\nIf it was not you, reset your password now.\n",
+		},
+		MailConfirmEmailChange: {
+			"Confirm your new email address",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nConfirm {{.NewEmail}} as the new email address of your {{.App}} account:\n\n{{.Link}}\n",
+		},
+		MailEmailChanged: {
+			"Your email address was changed",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nThe email address of your {{.App}} account was changed to {{.NewEmail}}.\nIf it was not you, contact support now.\n",
+		},
+		MailAccountDeleted: {
+			"Your account was deleted",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nYour {{.App}} account and its sessions were deleted.\n",
+		},
+	},
+	"pt-BR": {
+		MailVerifyEmail: {
+			"Confirme seu e-mail",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nConfirme seu endereço de e-mail no {{.App}}:\n\n{{.Link}}\n\nSe você não criou uma conta, ignore esta mensagem.\n",
+		},
+		MailAccountExists: {
+			"Você já tem uma conta",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nAlguém tentou criar uma conta no {{.App}} com este e-mail, que já tem conta.\nSe foi você, entre ou redefina sua senha. Caso contrário, ignore esta mensagem.\n",
+		},
+		MailResetPassword: {
+			"Redefina sua senha",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nRedefina sua senha do {{.App}}:\n\n{{.Link}}\n\nSe você não pediu, ignore esta mensagem; sua senha continua a mesma.\n",
+		},
+		MailPasswordChanged: {
+			"Sua senha foi alterada",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nA senha da sua conta no {{.App}} foi alterada e suas outras sessões foram encerradas.\nSe não foi você, redefina sua senha agora.\n",
+		},
+		MailConfirmEmailChange: {
+			"Confirme seu novo e-mail",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nConfirme {{.NewEmail}} como o novo e-mail da sua conta no {{.App}}:\n\n{{.Link}}\n",
+		},
+		MailEmailChanged: {
+			"Seu e-mail foi alterado",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nO e-mail da sua conta no {{.App}} foi alterado para {{.NewEmail}}.\nSe não foi você, fale com o suporte agora.\n",
+		},
+		MailAccountDeleted: {
+			"Sua conta foi excluída",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nSua conta no {{.App}} e as sessões dela foram excluídas.\n",
+		},
+	},
+}
+
+// renderMail builds the message of kind in locale (falling back to "en").
+func renderMail(templates map[string]map[string]mailTemplate, locale, kind string, d mailData) (Message, error) {
+	set, ok := templates[locale]
+	if !ok {
+		// "pt-PT" → "pt" → any "pt-…"; else English.
+		lang := locale
+		if i := strings.IndexByte(locale, '-'); i > 0 {
+			lang = locale[:i]
+		}
+		if set, ok = templates[lang]; !ok {
+			for k, v := range templates {
+				if strings.HasPrefix(k, lang+"-") {
+					set, ok = v, true
+					break
+				}
+			}
+		}
+		if !ok {
+			set = templates["en"]
+		}
+	}
+	tpl, ok := set[kind]
+	if !ok {
+		tpl, ok = templates["en"][kind]
+		if !ok {
+			return Message{}, fmt.Errorf("identity: no mail template %q", kind)
+		}
+	}
+	render := func(name, src string) (string, error) {
+		t, err := template.New(name).Option("missingkey=error").Parse(src)
+		if err != nil {
+			return "", err
+		}
+		var buf bytes.Buffer
+		if err := t.Execute(&buf, d); err != nil {
+			return "", err
+		}
+		return buf.String(), nil
+	}
+	subject, err := render(kind+".subject", tpl.subject)
+	if err != nil {
+		return Message{}, err
+	}
+	body, err := render(kind+".body", tpl.body)
+	if err != nil {
+		return Message{}, err
+	}
+	return Message{To: d.Email, Kind: kind, Subject: subject, Text: body, Link: d.Link}, nil
+}

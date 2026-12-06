@@ -1,0 +1,245 @@
+package identity
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/pkg/uuid/v2"
+)
+
+// Clock tells the time; tests swap it (identitytest.Clock).
+type Clock interface {
+	Now() time.Time
+}
+
+type wallClock struct{}
+
+func (wallClock) Now() time.Time { return time.Now() }
+
+// Identity is the module: account flows, sessions, tokens and the HTTP API.
+// Build it once with New and share it.
+type Identity struct {
+	cfg     Config
+	store   Store
+	limiter Limiter
+	mailer  Mailer
+	hasher  Hasher
+	clock   Clock
+	hooks   Hooks
+	log     *slog.Logger
+	signer  *signer
+	verify  *Verifier
+	mails   map[string]map[string]mailTemplate
+	cache   *sessionCache
+
+	dummyOnce sync.Once
+	dummyHash string
+
+	mailWG sync.WaitGroup
+}
+
+// Option customizes New.
+type Option func(*Identity)
+
+// WithStore sets the Store (default NewMemoryStore()).
+func WithStore(s Store) Option { return func(i *Identity) { i.store = s } }
+
+// WithLimiter sets the Limiter (default NewMemoryLimiter()).
+func WithLimiter(l Limiter) Option { return func(i *Identity) { i.limiter = l } }
+
+// WithMailer sets the Mailer (default LogMailer).
+func WithMailer(m Mailer) Option { return func(i *Identity) { i.mailer = m } }
+
+// WithHasher sets the password Hasher (default DefaultArgon2id()).
+func WithHasher(h Hasher) Option { return func(i *Identity) { i.hasher = h } }
+
+// WithClock sets the Clock (tests).
+func WithClock(c Clock) Option { return func(i *Identity) { i.clock = c } }
+
+// WithHooks sets the lifecycle hooks.
+func WithHooks(h Hooks) Option { return func(i *Identity) { i.hooks = h } }
+
+// WithLogger sets the logger for delivery failures and hook panics.
+func WithLogger(l *slog.Logger) Option { return func(i *Identity) { i.log = l } }
+
+// WithMailTemplate overrides the subject and body (text/template, fields
+// .App .Name .Email .NewEmail .Link) of one mail kind in one locale.
+func WithMailTemplate(locale, kind, subject, body string) Option {
+	return func(i *Identity) {
+		if i.mails[locale] == nil {
+			i.mails[locale] = map[string]mailTemplate{}
+		}
+		i.mails[locale][kind] = mailTemplate{subject: subject, body: body}
+	}
+}
+
+// New validates cfg, applies defaults and returns the module.
+func New(cfg Config, opts ...Option) (*Identity, error) {
+	cfg.applyDefaults()
+	if err := cfg.validate(); err != nil {
+		return nil, err
+	}
+	id := &Identity{cfg: cfg, mails: map[string]map[string]mailTemplate{}}
+	for loc, set := range mailTemplates {
+		id.mails[loc] = map[string]mailTemplate{}
+		for k, t := range set {
+			id.mails[loc][k] = t
+		}
+	}
+	for _, o := range opts {
+		o(id)
+	}
+	if id.clock == nil {
+		id.clock = wallClock{}
+	}
+	if id.store == nil {
+		id.store = NewMemoryStore()
+	}
+	if id.limiter == nil {
+		id.limiter = newMemoryLimiter(id.clock.Now)
+	}
+	if id.log == nil {
+		id.log = slog.Default()
+	}
+	if id.mailer == nil {
+		id.mailer = LogMailer{Logger: id.log}
+	}
+	if id.hasher == nil {
+		id.hasher = DefaultArgon2id()
+	}
+	s, err := newSigner(&id.cfg)
+	if err != nil {
+		return nil, err
+	}
+	id.signer = s
+	id.verify = s.verifier()
+	id.verify.now = id.clock.Now
+	id.cache = newSessionCache(id.cfg.SessionCacheTTL)
+	return id, nil
+}
+
+// MustNew is New that panics on error (wiring in main).
+func MustNew(cfg Config, opts ...Option) *Identity {
+	id, err := New(cfg, opts...)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
+// Config returns the effective configuration (defaults applied).
+func (id *Identity) Config() Config { return id.cfg }
+
+// Store returns the Store, e.g. to assign roles.
+func (id *Identity) Store() Store { return id.store }
+
+// Verifier validates this module's access tokens (see NewVerifier for other services).
+func (id *Identity) Verifier() *Verifier { return id.verify }
+
+// JWKS is the public key document served at /.well-known/jwks.json.
+func (id *Identity) JWKS() ([]byte, error) { return id.signer.jwks() }
+
+// Flush waits for e-mails being delivered in the background (tests, shutdown).
+func (id *Identity) Flush() { id.mailWG.Wait() }
+
+func (id *Identity) now() time.Time { return id.clock.Now().UTC() }
+
+func newID() string { return nitrouuid.NewString() }
+
+// dummy returns a valid hash of a random password, verified when the account
+// does not exist so the response time does not reveal it.
+func (id *Identity) dummy() string {
+	id.dummyOnce.Do(func() {
+		h, err := id.hasher.Hash(randomToken())
+		if err != nil {
+			h = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g"
+		}
+		id.dummyHash = h
+	})
+	return id.dummyHash
+}
+
+// Meta describes the request behind a flow.
+type Meta struct {
+	IP        string
+	UserAgent string
+}
+
+func clip(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// emit publishes e after the current transaction commits (now, outside one).
+func (id *Identity) emit(ctx context.Context, e Event) {
+	if id.hooks.OnEvent == nil {
+		return
+	}
+	if e.At.IsZero() {
+		e.At = id.now()
+	}
+	fn := id.hooks.OnEvent
+	domain.AfterCommit(ctx, func(ctx context.Context) {
+		defer func() {
+			if p := recover(); p != nil {
+				id.log.Error("identity: OnEvent panicked", "event", string(e.Type), "panic", p)
+			}
+		}()
+		fn(ctx, e)
+	})
+}
+
+// sendMail renders kind for a and delivers it in the background after the
+// current transaction commits.
+func (id *Identity) sendMail(ctx context.Context, kind, to, name, link, newEmail string) {
+	msg, err := renderMail(id.mails, id.cfg.Locale, kind, mailData{
+		App: id.appName(), Name: name, Email: to, NewEmail: newEmail, Link: link,
+	})
+	if err != nil {
+		id.log.Error("identity: render mail", "kind", kind, "err", err)
+		return
+	}
+	mailer, lg := id.mailer, id.log
+	domain.AfterCommit(ctx, func(ctx context.Context) {
+		id.mailWG.Add(1)
+		go func() {
+			defer id.mailWG.Done()
+			sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+			defer cancel()
+			if err := mailer.Send(sendCtx, msg); err != nil {
+				lg.Error("identity: send mail", "kind", kind, "err", err)
+			}
+		}()
+	})
+}
+
+func (id *Identity) appName() string {
+	if id.cfg.AppName != "" {
+		return id.cfg.AppName
+	}
+	return id.cfg.Issuer
+}
+
+// allowMail reports whether another mail may go to addr now (silently capped).
+func (id *Identity) allowMail(ctx context.Context, addr string) bool {
+	ok, _, err := id.limiter.Allow(ctx, "mail:"+addr, id.cfg.MailPerAddress, id.cfg.MailWindow)
+	return err == nil && ok
+}
+
+// internal wraps unexpected store failures; the HTTP layer answers 500.
+func internal(err error) error {
+	if err == nil {
+		return nil
+	}
+	var ie *Error
+	if errors.As(err, &ie) {
+		return err
+	}
+	return &domain.InternalServerError{Err: err}
+}

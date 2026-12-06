@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`identity` module** (`github.com/rodrigocelsius/go-nitro/identity/v2`): complete, headless
+  account management mounted with `id.Mount(app, "/auth")`. Register (uniform 202, no account
+  enumeration), e-mail verification and resend, login (dummy hash, per-IP and per-account
+  throttling with `Retry-After`, argon2id with bcrypt re-hash), logout and logout-all, rotating
+  refresh tokens with reuse detection, `GET/PATCH/DELETE /me`, forgot/reset/change password,
+  e-mail change with confirmation, a 10-minute sudo window (`/confirm-password`), and per-device
+  sessions (`GET /sessions`, `DELETE /sessions/:id`). Browsers get a `__Host-` cookie with
+  `Sec-Fetch-Site`/`Origin` cross-origin protection; API clients get EdDSA access JWTs
+  (`/.well-known/jwks.json`) checked against the live session. `id.Middleware()` fills the same
+  request values as `nitro.JWTMiddleware`, so `c.Claims()`, `c.UserID()` and `RequireRole` work
+  unchanged; `identity.NewVerifier` lets other services verify tokens with `nitro.JWTMiddleware`.
+  Memory store, limiter and log mailer for development; `identitytest` for tests.
 - `domain/money`: exact arithmetic — `Add`, `Sub`, `Times`, `Ratio` (pro-rata,
   half away from zero, big-int exact), `Neg`, `IsNegative`, `Cmp`, `Sum`,
   `Allocate` (splits without losing a cent); `ErrCurrencyMismatch`,

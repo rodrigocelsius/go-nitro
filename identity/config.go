@@ -1,0 +1,217 @@
+package identity
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+// Config tunes the identity module. Load it with nitro.ConfigOf[identity.Config]()
+// or fill it in code; every zero value means the documented secure default, so
+// identity.Config{Secret: s} is a complete production configuration.
+type Config struct {
+	// Secret is the master secret (at least 32 bytes). Signing keys are derived
+	// from it with HKDF unless SigningKey is set. Required.
+	Secret string `env:"IDENTITY_SECRET"`
+	// Issuer is the JWT "iss" claim. Default "nitro-identity".
+	Issuer string `env:"IDENTITY_ISSUER"`
+	// Audience is the JWT "aud" claim, checked on verification. Default: Issuer.
+	Audience string `env:"IDENTITY_AUDIENCE"`
+	// AppURL is the public URL of the front end, the base of e-mail links.
+	AppURL string `env:"IDENTITY_APP_URL"`
+	// AppName names the product in e-mails. Default: Issuer.
+	AppName string `env:"IDENTITY_APP_NAME"`
+
+	// SigningAlg is "EdDSA" (default; public keys at /.well-known/jwks.json)
+	// or "HS256" (single-service apps).
+	SigningAlg string `env:"IDENTITY_SIGNING_ALG"`
+	// SigningKey is a base64 Ed25519 seed (32 bytes) for EdDSA. Empty derives a
+	// stable key from Secret, so every replica signs with the same key.
+	SigningKey string `env:"IDENTITY_SIGNING_KEY"`
+
+	// SkipEmailVerification lets unverified accounts sign in (internal apps).
+	// The verification e-mail is still sent.
+	SkipEmailVerification bool `env:"IDENTITY_SKIP_EMAIL_VERIFICATION"`
+
+	// AccessTTL is the lifetime of bearer access tokens. Default 15m.
+	AccessTTL time.Duration `env:"IDENTITY_ACCESS_TTL"`
+	// SessionIdle / SessionAbsolute bound a session. Defaults 168h / 720h.
+	SessionIdle     time.Duration `env:"IDENTITY_SESSION_IDLE"`
+	SessionAbsolute time.Duration `env:"IDENTITY_SESSION_ABSOLUTE"`
+	// RememberIdle / RememberAbsolute apply when the client asks "remember me".
+	// Defaults 720h / 2160h.
+	RememberIdle     time.Duration `env:"IDENTITY_REMEMBER_IDLE"`
+	RememberAbsolute time.Duration `env:"IDENTITY_REMEMBER_ABSOLUTE"`
+	// SudoTTL is how long a password confirmation (or a fresh login) unlocks
+	// sensitive actions. Default 10m.
+	SudoTTL time.Duration `env:"IDENTITY_SUDO_TTL"`
+	// RefreshReuseGrace tolerates a previous refresh token presented this soon
+	// after a rotation (two tabs refreshing at once): the request fails but the
+	// session survives. Later reuse revokes the session. Default 10s.
+	RefreshReuseGrace time.Duration `env:"IDENTITY_REFRESH_REUSE_GRACE"`
+
+	// DisableSessionCheck skips the per-request session lookup for bearer
+	// tokens: logout then takes effect only when the access token expires.
+	DisableSessionCheck bool `env:"IDENTITY_DISABLE_SESSION_CHECK"`
+	// SessionCacheTTL caches bearer session lookups. Default 15s.
+	SessionCacheTTL time.Duration `env:"IDENTITY_SESSION_CACHE_TTL"`
+
+	// CookieName is the session cookie name. Default "nitro_session"; outside
+	// development it is sent as "__Host-" + CookieName.
+	CookieName string `env:"IDENTITY_COOKIE_NAME"`
+	// TrustedOrigins may send cookie-authenticated writes cross-origin
+	// (e.g. https://app.example.com when the API lives on api.example.com).
+	TrustedOrigins []string `env:"IDENTITY_TRUSTED_ORIGINS"`
+	// Development relaxes the cookie (no Secure, no __Host- prefix) for plain
+	// HTTP on localhost. Default: NITRO_ENV is development, dev or local.
+	Development bool `env:"IDENTITY_DEVELOPMENT"`
+
+	// IPRateLimit is how many requests one client IP may make to the public
+	// routes per IPRateWindow. Defaults 30 per 1m; negative disables.
+	IPRateLimit  int           `env:"IDENTITY_IP_RATE_LIMIT"`
+	IPRateWindow time.Duration `env:"IDENTITY_IP_RATE_WINDOW"`
+	// LoginMaxFailures failed sign-ins per account within LoginFailureWindow
+	// block that account (only for password attempts, never permanently).
+	// Defaults 10 per 15m.
+	LoginMaxFailures   int           `env:"IDENTITY_LOGIN_MAX_FAILURES"`
+	LoginFailureWindow time.Duration `env:"IDENTITY_LOGIN_FAILURE_WINDOW"`
+	// MailPerAddress caps verification / reset e-mails per address per
+	// MailWindow; extra requests still answer 202. Defaults 3 per 15m.
+	MailPerAddress int           `env:"IDENTITY_MAIL_PER_ADDRESS"`
+	MailWindow     time.Duration `env:"IDENTITY_MAIL_WINDOW"`
+
+	// VerifyEmailTTL, ResetPasswordTTL and ChangeEmailTTL bound one-time
+	// tokens. Defaults 48h, 1h, 24h.
+	VerifyEmailTTL   time.Duration `env:"IDENTITY_VERIFY_EMAIL_TTL"`
+	ResetPasswordTTL time.Duration `env:"IDENTITY_RESET_PASSWORD_TTL"`
+	ChangeEmailTTL   time.Duration `env:"IDENTITY_CHANGE_EMAIL_TTL"`
+
+	// Locale of the e-mails: "en" (default) or "pt-BR".
+	Locale string `env:"IDENTITY_LOCALE"`
+	// Links are the front-end paths (joined to AppURL) that receive tokens.
+	Links Links
+
+	// Password is the password policy.
+	Password PasswordPolicy
+}
+
+// Links are front-end paths that receive a one-time token as ?token=.
+type Links struct {
+	VerifyEmail   string `env:"IDENTITY_LINK_VERIFY_EMAIL"`   // default /verify-email
+	ResetPassword string `env:"IDENTITY_LINK_RESET_PASSWORD"` // default /reset-password
+	ConfirmEmail  string `env:"IDENTITY_LINK_CONFIRM_EMAIL"`  // default /confirm-email
+}
+
+// Signing algorithms.
+const (
+	AlgEdDSA = "EdDSA"
+	AlgHS256 = "HS256"
+)
+
+func (c *Config) applyDefaults() {
+	def := func(d *time.Duration, v time.Duration) {
+		if *d <= 0 {
+			*d = v
+		}
+	}
+	if c.Issuer == "" {
+		c.Issuer = "nitro-identity"
+	}
+	if c.Audience == "" {
+		c.Audience = c.Issuer
+	}
+	if c.SigningAlg == "" {
+		c.SigningAlg = AlgEdDSA
+	}
+	def(&c.AccessTTL, 15*time.Minute)
+	def(&c.SessionIdle, 7*24*time.Hour)
+	def(&c.SessionAbsolute, 30*24*time.Hour)
+	def(&c.RememberIdle, 30*24*time.Hour)
+	def(&c.RememberAbsolute, 90*24*time.Hour)
+	def(&c.SudoTTL, 10*time.Minute)
+	def(&c.RefreshReuseGrace, 10*time.Second)
+	def(&c.SessionCacheTTL, 15*time.Second)
+	if c.CookieName == "" {
+		c.CookieName = "nitro_session"
+	}
+	if !c.Development {
+		switch strings.ToLower(strings.TrimSpace(os.Getenv("NITRO_ENV"))) {
+		case "development", "dev", "local":
+			c.Development = true
+		}
+	}
+	if c.IPRateLimit == 0 {
+		c.IPRateLimit = 30
+	}
+	def(&c.IPRateWindow, time.Minute)
+	if c.LoginMaxFailures <= 0 {
+		c.LoginMaxFailures = 10
+	}
+	def(&c.LoginFailureWindow, 15*time.Minute)
+	if c.MailPerAddress <= 0 {
+		c.MailPerAddress = 3
+	}
+	def(&c.MailWindow, 15*time.Minute)
+	def(&c.VerifyEmailTTL, 48*time.Hour)
+	def(&c.ResetPasswordTTL, time.Hour)
+	def(&c.ChangeEmailTTL, 24*time.Hour)
+	if c.Locale == "" {
+		c.Locale = "en"
+	}
+	if c.Links.VerifyEmail == "" {
+		c.Links.VerifyEmail = "/verify-email"
+	}
+	if c.Links.ResetPassword == "" {
+		c.Links.ResetPassword = "/reset-password"
+	}
+	if c.Links.ConfirmEmail == "" {
+		c.Links.ConfirmEmail = "/confirm-email"
+	}
+	c.Password.applyDefaults()
+}
+
+func (c *Config) validate() error {
+	var errs []error
+	if len(c.Secret) < 32 {
+		errs = append(errs, errors.New("Secret (IDENTITY_SECRET) must have at least 32 bytes"))
+	}
+	if c.SigningAlg != AlgEdDSA && c.SigningAlg != AlgHS256 {
+		errs = append(errs, fmt.Errorf("SigningAlg %q: use %q or %q", c.SigningAlg, AlgEdDSA, AlgHS256))
+	}
+	if c.AppURL != "" {
+		if u, err := url.Parse(c.AppURL); err != nil || u.Scheme == "" || u.Host == "" {
+			errs = append(errs, fmt.Errorf("AppURL %q is not an absolute URL", c.AppURL))
+		}
+	}
+	if c.SessionIdle > c.SessionAbsolute || c.RememberIdle > c.RememberAbsolute {
+		errs = append(errs, errors.New("idle timeouts must not exceed absolute timeouts"))
+	}
+	if c.Password.MinLength > c.Password.MaxLength {
+		errs = append(errs, errors.New("Password.MinLength exceeds Password.MaxLength"))
+	}
+	for _, o := range c.TrustedOrigins {
+		if u, err := url.Parse(o); err != nil || u.Scheme == "" || u.Host == "" || u.Path != "" {
+			errs = append(errs, fmt.Errorf("TrustedOrigins: %q is not an origin (scheme://host[:port])", o))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("identity: invalid config: %w", err)
+	}
+	return nil
+}
+
+// cookieName is the name actually sent: __Host- outside development.
+func (c *Config) cookieName() string {
+	if c.Development {
+		return c.CookieName
+	}
+	return "__Host-" + c.CookieName
+}
+
+// link joins AppURL, path and the token.
+func (c *Config) link(path, token string) string {
+	return strings.TrimRight(c.AppURL, "/") + path + "?token=" + url.QueryEscape(token)
+}

@@ -1,0 +1,52 @@
+package identity
+
+import (
+	"context"
+	"time"
+)
+
+// Store persists accounts, one-time tokens, sessions and role assignments.
+// NewMemoryStore serves development and tests; identity/sqlstore serves
+// production. Methods return ErrRecordNotFound, ErrDuplicateEmail or
+// ErrStaleSession (possibly wrapped) for the documented cases, and must be
+// safe for concurrent use. Returned values are copies the caller may modify.
+type Store interface {
+	// InTx runs fn as one unit of work: every call made with the ctx handed
+	// to fn joins it, an error rolls everything back, and nitro.AfterCommit
+	// callbacks registered inside run after the commit.
+	InTx(ctx context.Context, fn func(ctx context.Context) error) error
+
+	CreateAccount(ctx context.Context, a *Account) error // ErrDuplicateEmail
+	AccountByID(ctx context.Context, id string) (*Account, error)
+	AccountByEmail(ctx context.Context, email string) (*Account, error)
+	UpdateAccount(ctx context.Context, a *Account) error // ErrDuplicateEmail
+	// DeleteAccount removes the account with its tokens, sessions and roles.
+	DeleteAccount(ctx context.Context, id string) error
+
+	// CreateToken stores t and invalidates every unused token of the same
+	// account and purpose: only the newest link works.
+	CreateToken(ctx context.Context, t *Token) error
+	// ConsumeToken atomically marks the unused, unexpired token with this
+	// purpose and hash as used at now and returns it; ErrRecordNotFound when
+	// none qualifies (unknown, expired or already used).
+	ConsumeToken(ctx context.Context, purpose TokenPurpose, hash string, now time.Time) (*Token, error)
+	// DeleteTokens removes the account's tokens of one purpose ("" = all).
+	DeleteTokens(ctx context.Context, accountID string, purpose TokenPurpose) error
+
+	CreateSession(ctx context.Context, s *Session) error
+	SessionByID(ctx context.Context, id string) (*Session, error)
+	// UpdateSession saves s when the stored Version equals s.Version and
+	// increments it (in s too); otherwise ErrStaleSession.
+	UpdateSession(ctx context.Context, s *Session) error
+	// ListSessions returns the account's sessions that are not revoked.
+	ListSessions(ctx context.Context, accountID string) ([]*Session, error)
+	// RevokeSessions revokes every unrevoked session of the account except
+	// exceptID ("" = none) and returns how many it revoked.
+	RevokeSessions(ctx context.Context, accountID, exceptID, reason string, now time.Time) (int, error)
+
+	// RolesOf returns the roles assigned to the account globally (tenant "")
+	// plus those in tenantID when it is not empty.
+	RolesOf(ctx context.Context, accountID, tenantID string) ([]string, error)
+	AssignRole(ctx context.Context, accountID, role, tenantID string) error
+	UnassignRole(ctx context.Context, accountID, role, tenantID string) error
+}
