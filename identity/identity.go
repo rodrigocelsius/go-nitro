@@ -10,6 +10,7 @@ import (
 	"github.com/rodrigocelsius/go-nitro/domain/v2"
 	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
 	nitrouuid "github.com/rodrigocelsius/go-nitro/pkg/uuid/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
 )
 
 // Clock tells the time; tests swap it (identitytest.Clock).
@@ -38,6 +39,7 @@ type Identity struct {
 	cache   *sessionCache
 	az      *authz.Authorizer
 	azCache *azCache
+	oauth   map[string]nitro.OAuthProvider
 
 	dummyOnce sync.Once
 	dummyHash string

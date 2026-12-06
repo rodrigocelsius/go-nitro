@@ -68,6 +68,17 @@ type Store interface {
 	AssignRole(ctx context.Context, accountID, role, tenantID string) error
 	UnassignRole(ctx context.Context, accountID, role, tenantID string) error
 
+	// CreateExternalIdentity links an account to a provider subject;
+	// ErrDuplicateIdentity when the provider subject is linked already.
+	CreateExternalIdentity(ctx context.Context, x *ExternalIdentity) error
+	// ExternalIdentityBySubject finds the link of a provider subject.
+	ExternalIdentityBySubject(ctx context.Context, provider, subject string) (*ExternalIdentity, error)
+	// ExternalIdentitiesOf lists the account's links, oldest first.
+	ExternalIdentitiesOf(ctx context.Context, accountID string) ([]*ExternalIdentity, error)
+	// DeleteExternalIdentity removes one of the account's links
+	// (ErrRecordNotFound when the account has no link with that id).
+	DeleteExternalIdentity(ctx context.Context, accountID, id string) error
+
 	// RecordEvent appends e to the account's audit trail (Config.Audit).
 	RecordEvent(ctx context.Context, e Event) error
 	// ListEvents returns the account's newest events, at most limit.

@@ -69,6 +69,7 @@ Todo valor zero é o padrão seguro: `identity.Config{Secret: s}` é uma configu
 | `IDENTITY_PASSWORD_MIN` / `_MAX` | `12` / `128` | Tamanho em caracteres; senhas comuns são recusadas. |
 | `IDENTITY_HIBP` | `false` | Recusa senhas encontradas no Have I Been Pwned (k-anonymity: só 5 caracteres hex do SHA-1 saem do servidor; falha aberta). `identity.HIBP(…)` para opções. |
 | `IDENTITY_EMAIL_LOGIN` | `false` | Login sem senha por e-mail (link ou código de 6 dígitos, válidos por `IDENTITY_EMAIL_LOGIN_TTL` = `15m`). |
+| `IDENTITY_OAUTH_DISABLE_SIGNUP` | `false` | Login OAuth só para contas que já existem (`WithOAuth`). |
 | `IDENTITY_AUDIT` | `false` | Grava todo evento e serve `GET /auth/me/activity`. |
 | `IDENTITY_LOCALE` | `en` | Idioma dos e-mails: `en` ou `pt-BR`. |
 | `SMTP_URL`, `SMTP_FROM` | — | `smtp://user:pass@host:587` (STARTTLS) ou `smtps://…:465`. Sem ele, os e-mails vão para o log. |
@@ -99,6 +100,9 @@ precisam vir da mesma origem (ou de `TrustedOrigins`).
 | `GET /mfa` | — | `totp`, `enabled_at`, `recovery_codes_left` |
 | `POST /mfa/totp` · `/mfa/totp/confirm` | — (sudo) · `setup_token`, `code` | segredo + URI `otpauth://` · 10 códigos de recuperação |
 | `DELETE /mfa/totp` · `POST /mfa/recovery-codes` | `code` (sudo) | desliga o TOTP · novos códigos |
+| `GET /oauth/:provider` · `/oauth/:provider/callback` | `?redirect=`, `mode`, `remember`, `code_challenge` · `code`, `state` do provedor | `302` para o provedor · `303` para o app (`WithOAuth`) |
+| `POST /oauth/exchange` | `login_code`, `code_verifier` | `200` credenciais (modo token) |
+| `POST /oauth/:provider/link` · `GET /identities` · `DELETE /identities/:id` | `redirect` (sudo) · — · — (sudo) | `{"url"}` · provedores vinculados · `204` |
 | `GET /.well-known/jwks.json` | — | chaves públicas (EdDSA) |
 
 Credenciais: `{"account", "session"}` e, no modo token, `access_token`, `refresh_token`, `token_type`,
@@ -137,6 +141,38 @@ desafio, válidos por 15 minutos. O front-end chama `POST /auth/login/email/veri
 - Usá-lo numa conta não verificada verifica o endereço e **remove a senha** digitada no cadastro: ninguém tinha
   provado o endereço, então ela pode ser de um atacante (pré-sequestro de conta). O dono define uma senha pelo
   `/password/forgot`.
+
+## Login social (OAuth2/OIDC)
+
+```go
+id, _ := identity.New(cfg.Identity, identity.WithOAuth(
+    nitro.GoogleOAuth(nitro.OAuthConfig{ClientID: …, ClientSecret: …, RedirectURL: "https://api.example.com/auth/oauth/google/callback"}),
+    nitro.GitHubOAuth(…), // ou nitro.NewOAuthProvider para qualquer provedor com endpoint de user-info
+))
+```
+
+1. O botão de login aponta para `GET /auth/oauth/google?redirect=/dashboard`. A resposta grava um cookie HttpOnly
+   curto com o `state` e o verificador PKCE (selados) e redireciona para o provedor.
+2. O provedor chama `/auth/oauth/google/callback`. Sem o cookie do navegador que começou (CSRF de login), com
+   outro `state` ou depois de 10 minutos, termina em `{AppURL}/login?error=oauth_state`.
+3. Conta: um usuário do provedor já visto entra na conta dele. Senão, o provedor precisa dizer que o e-mail é
+   verificado (`?error=email_not_verified` se não for): a conta com esse endereço é vinculada (uma não verificada
+   é verificada e perde a senha não comprovada) ou uma nova é criada (`IDENTITY_OAUTH_DISABLE_SIGNUP` desliga).
+   Todo vínculo manda um e-mail ao dono.
+4. O modo cookie grava a sessão e redireciona para `redirect`. O modo token (`?mode=token&code_challenge=…`,
+   para SPAs em outra origem e apps móveis) redireciona para `redirect#login_code=…`; o cliente chama
+   `POST /auth/oauth/exchange {"login_code", "code_verifier"}` em até 2 minutos. Com MFA ativo, a URL de chegada
+   traz `#mfa_challenge=…` para o `POST /auth/login/mfa`. Os segredos vão depois do `#`, então não chegam a log de
+   servidor nem ao `Referer`.
+
+`redirect` é um caminho do `IDENTITY_APP_URL` ou uma URL da origem dele ou de `IDENTITY_TRUSTED_ORIGINS`; qualquer
+outra coisa é `422`. Erros chegam em `redirect?error=` (`oauth_denied`, `oauth_failed`, `email_not_verified`,
+`account_disabled`, `identity_in_use`, `signup_disabled`). O `amr` da sessão é `["fed"]`.
+
+Usuários logados vinculam outros provedores com `POST /auth/oauth/github/link {"redirect"}` (sudo; responde a URL a
+abrir) e removem com `DELETE /auth/identities/:id` (sudo). Uma conta sem senha mantém o último vínculo
+(`409 LAST_SIGN_IN_METHOD`) a menos que o login por e-mail esteja ligado. Os vínculos ficam em `auth_identities`
+(migration `00002`).
 
 ## MFA (TOTP)
 

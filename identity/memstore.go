@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +22,7 @@ type MemoryStore struct {
 	sessions map[string]*Session
 	roles    map[roleKey]struct{}
 	recovery map[string][]memRecovery // account id → codes
+	external map[string]*ExternalIdentity
 	events   []Event
 }
 
@@ -40,6 +42,7 @@ func NewMemoryStore() *MemoryStore {
 		sessions: map[string]*Session{},
 		roles:    map[roleKey]struct{}{},
 		recovery: map[string][]memRecovery{},
+		external: map[string]*ExternalIdentity{},
 	}
 }
 
@@ -286,6 +289,12 @@ func (m *MemoryStore) DeleteAccount(ctx context.Context, id string) error {
 			m.record(ctx, func() { m.tokens[tid] = t })
 		}
 	}
+	for xid, x := range m.external {
+		if x.AccountID == id {
+			delete(m.external, xid)
+			m.record(ctx, func() { m.external[xid] = x })
+		}
+	}
 	for sid, s := range m.sessions {
 		if s.AccountID == id {
 			delete(m.sessions, sid)
@@ -526,4 +535,64 @@ func (m *MemoryStore) PruneEvents(_ context.Context, before time.Time) (int, err
 	n := len(m.events) - len(kept)
 	m.events = kept
 	return n, nil
+}
+
+func (m *MemoryStore) CreateExternalIdentity(ctx context.Context, x *ExternalIdentity) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.accounts[x.AccountID]; !ok {
+		return ErrRecordNotFound
+	}
+	for _, o := range m.external {
+		if o.Provider == x.Provider && o.Subject == x.Subject {
+			return ErrDuplicateIdentity
+		}
+	}
+	c := *x
+	m.external[x.ID] = &c
+	m.record(ctx, func() { delete(m.external, x.ID) })
+	return nil
+}
+
+func (m *MemoryStore) ExternalIdentityBySubject(_ context.Context, provider, subject string) (*ExternalIdentity, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, x := range m.external {
+		if x.Provider == provider && x.Subject == subject {
+			c := *x
+			return &c, nil
+		}
+	}
+	return nil, ErrRecordNotFound
+}
+
+func (m *MemoryStore) ExternalIdentitiesOf(_ context.Context, accountID string) ([]*ExternalIdentity, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []*ExternalIdentity
+	for _, x := range m.external {
+		if x.AccountID == accountID {
+			c := *x
+			out = append(out, &c)
+		}
+	}
+	slices.SortFunc(out, func(a, b *ExternalIdentity) int {
+		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return out, nil
+}
+
+func (m *MemoryStore) DeleteExternalIdentity(ctx context.Context, accountID, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	x, ok := m.external[id]
+	if !ok || x.AccountID != accountID {
+		return ErrRecordNotFound
+	}
+	delete(m.external, id)
+	m.record(ctx, func() { m.external[id] = x })
+	return nil
 }

@@ -28,9 +28,21 @@ login. Testes em memória, HTTP, SQLite e Postgres (20 rodadas sem colisão), co
 
 ## F6.3 — Login social (OAuth2/OIDC)
 
-- [ ] `GET {prefix}/oauth/:provider` e `/callback` reaproveitando `nitro.GoogleOAuth` / `GitHubOAuth` / `NewOAuthProvider`; `state` + PKCE em cookie HttpOnly.
-- [ ] Tabela `auth_identities` (provider, subject) ligada à conta; vínculo a conta existente só com e-mail verificado pelo provedor; `GET/DELETE {prefix}/identities`.
-- [ ] Redirecionamento final apenas para origens confiáveis.
+- [x] `GET {prefix}/oauth/:provider` e `/callback` reaproveitando `nitro.GoogleOAuth` / `GitHubOAuth` / `NewOAuthProvider`; `state` + PKCE em cookie HttpOnly.
+- [x] Tabela `auth_identities` (provider, subject) ligada à conta; vínculo a conta existente só com e-mail verificado pelo provedor; `GET/DELETE {prefix}/identities`.
+- [x] Redirecionamento final apenas para origens confiáveis.
+
+Notas: `WithOAuth(...)` liga as rotas. O cookie de estado (`__Host-nitro_oauth`, 10 min) é selado com AES-GCM e
+leva `state`, verificador PKCE, destino, modo e conta a vincular; qualquer callback o apaga. Dois modos: cookie
+(sessão gravada no callback) e token (`#login_code=` + `POST /oauth/exchange` com o `code_verifier` do cliente,
+PKCE entre o app e a API). MFA respeitado (`#mfa_challenge=`, `amr` `["fed","otp"]`). Conta não verificada com o
+mesmo e-mail perde a senha do cadastro, como no login por e-mail. Vincular e desvincular exigem sudo; e-mail de
+alerta a cada vínculo; `LAST_SIGN_IN_METHOD` protege a última forma de entrar. Store ganhou 4 métodos e a
+migration `00002_identities.sql`; suíte de conformidade cobre memória, SQLite e Postgres. Achado no caminho:
+`c.Param`/`c.Query` do fasthttp reutilizam o buffer — valores guardados agora são clonados (`param`/`query`).
+Testes contra um servidor OAuth falso que confere PKCE: CSRF de login, `state` errado/expirado/repetido, PKCE
+adulterado, e-mail não verificado, open redirect (7 variações), modo token, MFA, vínculo, desvínculo e cadastro
+desligado.
 
 ## F6.4 — Passkeys (WebAuthn)
 

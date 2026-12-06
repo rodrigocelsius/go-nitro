@@ -22,6 +22,7 @@ const (
 	MailMFADisabled        = "mfa_disabled"
 	MailRecoveryCodeUsed   = "recovery_code_used"
 	MailLoginLink          = "login_link"
+	MailIdentityLinked     = "identity_linked"
 )
 
 // Message is one transactional e-mail.
@@ -70,6 +71,7 @@ type mailData struct {
 	NewEmail string
 	Link     string
 	Code     string
+	Provider string
 }
 
 type mailTemplate struct {
@@ -120,6 +122,10 @@ var mailTemplates = map[string]map[string]mailTemplate{
 			"A recovery code was used",
 			"Hello{{if .Name}} {{.Name}}{{end}},\n\nA recovery code was used to sign in to your {{.App}} account.\nIf it was not you, reset your password and generate new recovery codes now.\n",
 		},
+		MailIdentityLinked: {
+			"A sign-in method was added",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nYour {{.App}} account can now be signed in to with {{.Provider}}.\nIf it was not you, remove it from your account and contact support now.\n",
+		},
 		MailLoginLink: {
 			"Your sign-in link",
 			"Hello{{if .Name}} {{.Name}}{{end}},\n\nSign in to {{.App}}:\n\n{{.Link}}\n\nOr enter this code: {{.Code}}\n\nThe link and the code work once and expire soon. If you did not ask for them, ignore this message.\n",
@@ -165,6 +171,10 @@ var mailTemplates = map[string]map[string]mailTemplate{
 		MailRecoveryCodeUsed: {
 			"Um código de recuperação foi usado",
 			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nUm código de recuperação foi usado para entrar na sua conta no {{.App}}.\nSe não foi você, redefina sua senha e gere novos códigos de recuperação agora.\n",
+		},
+		MailIdentityLinked: {
+			"Uma forma de acesso foi adicionada",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nSua conta no {{.App}} agora pode ser acessada com {{.Provider}}.\nSe não foi você, remova esse acesso da sua conta e fale com o suporte agora.\n",
 		},
 		MailLoginLink: {
 			"Seu link de acesso",

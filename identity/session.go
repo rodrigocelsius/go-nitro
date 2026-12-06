@@ -30,6 +30,17 @@ type Token struct {
 	CreatedAt time.Time
 }
 
+// ExternalIdentity links an account to its user at an OAuth2/OIDC provider
+// (Subject is the provider's stable user id).
+type ExternalIdentity struct {
+	ID        string    `json:"id"`
+	AccountID string    `json:"-"`
+	Provider  string    `json:"provider"`
+	Subject   string    `json:"-"`
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 func (t *Token) clone() *Token {
 	if t == nil {
 		return nil

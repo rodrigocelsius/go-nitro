@@ -403,6 +403,67 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		newAccount(t, s, "ana@example.com")
 	})
 
+	t.Run("ExternalIdentities", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		b := newAccount(t, s, "bia@example.com")
+		x1 := &identity.ExternalIdentity{ID: nitrouuid.NewString(), AccountID: a.ID, Provider: "google", Subject: "g-1", Email: "ana@gmail.com", CreatedAt: now}
+		x2 := &identity.ExternalIdentity{ID: nitrouuid.NewString(), AccountID: a.ID, Provider: "github", Subject: "1", CreatedAt: now.Add(time.Second)}
+		for _, x := range []*identity.ExternalIdentity{x2, x1} {
+			if err := s.CreateExternalIdentity(ctx, x); err != nil {
+				t.Fatalf("CreateExternalIdentity: %v", err)
+			}
+		}
+		dup := &identity.ExternalIdentity{ID: nitrouuid.NewString(), AccountID: b.ID, Provider: "google", Subject: "g-1", CreatedAt: now}
+		if err := s.CreateExternalIdentity(ctx, dup); !errors.Is(err, identity.ErrDuplicateIdentity) {
+			t.Fatalf("same subject twice: %v", err)
+		}
+		// The same subject at another provider is another identity.
+		if err := s.CreateExternalIdentity(ctx, &identity.ExternalIdentity{ID: nitrouuid.NewString(), AccountID: b.ID, Provider: "gitlab", Subject: "g-1", CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.CreateExternalIdentity(ctx, &identity.ExternalIdentity{ID: nitrouuid.NewString(), AccountID: nitrouuid.NewString(), Provider: "google", Subject: "g-2", CreatedAt: now}); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("unknown account: %v", err)
+		}
+		got, err := s.ExternalIdentityBySubject(ctx, "google", "g-1")
+		if err != nil || got.ID != x1.ID || got.AccountID != a.ID || got.Email != "ana@gmail.com" || !got.CreatedAt.Equal(now) {
+			t.Fatalf("BySubject = %+v, %v", got, err)
+		}
+		if _, err := s.ExternalIdentityBySubject(ctx, "google", "G-1"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("subjects are case-sensitive: %v", err)
+		}
+		list, err := s.ExternalIdentitiesOf(ctx, a.ID)
+		if err != nil || len(list) != 2 || list[0].ID != x1.ID || list[1].ID != x2.ID {
+			t.Fatalf("IdentitiesOf = %+v, %v", list, err)
+		}
+		if err := s.DeleteExternalIdentity(ctx, b.ID, x1.ID); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("delete another account's link: %v", err)
+		}
+		if err := s.DeleteExternalIdentity(ctx, a.ID, x1.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.ExternalIdentityBySubject(ctx, "google", "g-1"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("after delete: %v", err)
+		}
+		if err := s.DeleteAccount(ctx, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.ExternalIdentityBySubject(ctx, "github", "1"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("link survived the account: %v", err)
+		}
+		// Rolled back with the transaction.
+		boom := errors.New("boom")
+		_ = s.InTx(ctx, func(ctx context.Context) error {
+			if err := s.CreateExternalIdentity(ctx, &identity.ExternalIdentity{ID: nitrouuid.NewString(), AccountID: b.ID, Provider: "google", Subject: "g-9", CreatedAt: now}); err != nil {
+				return err
+			}
+			return boom
+		})
+		if _, err := s.ExternalIdentityBySubject(ctx, "google", "g-9"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("link survived rollback: %v", err)
+		}
+	})
+
 	t.Run("Transactions", func(t *testing.T) {
 		s := newStore(t)
 		keep := newAccount(t, s, "keep@example.com")

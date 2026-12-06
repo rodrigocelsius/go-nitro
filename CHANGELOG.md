@@ -40,6 +40,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   matters), with alerts by e-mail and other sessions signed out. Wrong codes are throttled per account.
   `Config.MFARequiredRoles` and `authz.MFARoles` keep roles out of sessions without a second factor.
   `identitytest.TOTPCode` for tests.
+- **`identity` social sign-in**: `identity.WithOAuth(nitro.GoogleOAuth(…), …)` mounts `/oauth/:provider`,
+  its callback, `/oauth/exchange`, `/oauth/:provider/link` and `/identities` (state + PKCE in a sealed HttpOnly
+  cookie, cookie or token mode, links only by provider-verified e-mail, MFA kept, redirects only to the app or
+  trusted origins). New Store methods for `ExternalIdentity` and migration `00002_identities.sql`.
 - **`identity` sign-in by e-mail**: `IDENTITY_EMAIL_LOGIN=true` mounts `POST /login/email` and
   `/login/email/verify` (magic link or 6-digit code for the same challenge, single use, 5 code attempts,
   `amr` `email`, MFA still required when on; redeeming it for an unverified account drops the unproven password).

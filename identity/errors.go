@@ -82,6 +82,8 @@ var (
 	ErrRecordNotFound = errors.New("identity: record not found")
 	// ErrDuplicateEmail: another account already uses the normalized email.
 	ErrDuplicateEmail = errors.New("identity: duplicate email")
+	// ErrDuplicateIdentity: the provider subject is linked to an account.
+	ErrDuplicateIdentity = errors.New("identity: duplicate external identity")
 	// ErrStaleSession: the session changed since it was read (optimistic lock).
 	ErrStaleSession = errors.New("identity: stale session")
 )

@@ -105,6 +105,9 @@ type Config struct {
 	EmailLogin bool `env:"IDENTITY_EMAIL_LOGIN"`
 	// EmailLoginTTL bounds the link and the code. Default 15m.
 	EmailLoginTTL time.Duration `env:"IDENTITY_EMAIL_LOGIN_TTL"`
+	// OAuthDisableSignUp keeps OAuth sign-in (WithOAuth) to accounts that
+	// exist already: unknown provider users get ?error=signup_disabled.
+	OAuthDisableSignUp bool `env:"IDENTITY_OAUTH_DISABLE_SIGNUP"`
 
 	// SMTPURL configures the SMTP mailer: smtp://user:pass@host:587 (STARTTLS)
 	// or smtps://user:pass@host:465 (TLS). Without it, mails go to the log.
@@ -139,6 +142,8 @@ type Links struct {
 	ResetPassword string `env:"IDENTITY_LINK_RESET_PASSWORD"` // default /reset-password
 	ConfirmEmail  string `env:"IDENTITY_LINK_CONFIRM_EMAIL"`  // default /confirm-email
 	EmailLogin    string `env:"IDENTITY_LINK_EMAIL_LOGIN"`    // default /login/email
+	// OAuthError receives ?error= when an OAuth callback has no valid state.
+	OAuthError string `env:"IDENTITY_LINK_OAUTH_ERROR"` // default /login
 }
 
 // Signing algorithms.
@@ -213,6 +218,9 @@ func (c *Config) applyDefaults() {
 	}
 	if c.Links.EmailLogin == "" {
 		c.Links.EmailLogin = "/login/email"
+	}
+	if c.Links.OAuthError == "" {
+		c.Links.OAuthError = "/login"
 	}
 	c.Password.applyDefaults()
 	if c.HIBP && c.Password.Breached == nil {

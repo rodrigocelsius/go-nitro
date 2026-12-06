@@ -20,6 +20,8 @@ import (
 //	GET    /mfa                      POST /mfa/totp          POST /mfa/totp/confirm
 //	DELETE /mfa/totp                 POST /mfa/recovery-codes
 //	POST   /login/email              POST /login/email/verify   (Config.EmailLogin)
+//	GET    /oauth/:provider          GET /oauth/:provider/callback   POST /oauth/exchange
+//	POST   /oauth/:provider/link     GET /identities   DELETE /identities/:id   (WithOAuth)
 func (id *Identity) Mount(app *nitro.App, prefix string) {
 	prefix = "/" + strings.Trim(prefix, "/")
 	if prefix == "/" {
@@ -41,6 +43,14 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 	if id.cfg.EmailLogin {
 		g.Post("/login/email", id.handle(id.hLoginEmail), pub)
 		g.Post("/login/email/verify", id.handle(id.hLoginEmailVerify), pub)
+	}
+	if len(id.oauth) > 0 {
+		g.Get("/oauth/:provider", id.handle(id.hOAuthStart), pub)
+		g.Get("/oauth/:provider/callback", id.handle(id.hOAuthCallback), pub)
+		g.Post("/oauth/exchange", id.handle(id.hOAuthExchange), pub)
+		g.Post("/oauth/:provider/link", id.handle(id.hOAuthLink), auth)
+		g.Get("/identities", id.handle(id.hIdentities), auth)
+		g.Delete("/identities/:id", id.handle(id.hUnlinkIdentity), auth)
 	}
 
 	g.Post("/logout", id.handle(id.hLogout), auth)

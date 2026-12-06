@@ -69,6 +69,7 @@ Every zero value is the secure default: `identity.Config{Secret: s}` is a comple
 | `IDENTITY_PASSWORD_MIN` / `_MAX` | `12` / `128` | Length in characters; common passwords are refused. |
 | `IDENTITY_HIBP` | `false` | Refuse passwords found in Have I Been Pwned (k-anonymity: only 5 hex characters of the SHA-1 leave the server; fails open). `identity.HIBP(…)` for options. |
 | `IDENTITY_EMAIL_LOGIN` | `false` | Passwordless sign-in by e-mail (link or 6-digit code, valid `IDENTITY_EMAIL_LOGIN_TTL` = `15m`). |
+| `IDENTITY_OAUTH_DISABLE_SIGNUP` | `false` | OAuth sign-in only for existing accounts (`WithOAuth`). |
 | `IDENTITY_AUDIT` | `false` | Store every event and serve `GET /auth/me/activity`. |
 | `IDENTITY_LOCALE` | `en` | E-mail language: `en` or `pt-BR`. |
 | `SMTP_URL`, `SMTP_FROM` | — | `smtp://user:pass@host:587` (STARTTLS) or `smtps://…:465`. Without it, e-mails go to the log. |
@@ -99,6 +100,9 @@ come from the same origin (or `TrustedOrigins`).
 | `GET /mfa` | — | `totp`, `enabled_at`, `recovery_codes_left` |
 | `POST /mfa/totp` · `/mfa/totp/confirm` | — (sudo) · `setup_token`, `code` | secret + `otpauth://` URI · 10 recovery codes |
 | `DELETE /mfa/totp` · `POST /mfa/recovery-codes` | `code` (sudo) | TOTP off · new recovery codes |
+| `GET /oauth/:provider` · `/oauth/:provider/callback` | `?redirect=`, `mode`, `remember`, `code_challenge` · provider's `code`, `state` | `302` to the provider · `303` to the app (`WithOAuth`) |
+| `POST /oauth/exchange` | `login_code`, `code_verifier` | `200` credentials (token mode) |
+| `POST /oauth/:provider/link` · `GET /identities` · `DELETE /identities/:id` | `redirect` (sudo) · — · — (sudo) | `{"url"}` · linked providers · `204` |
 | `GET /.well-known/jwks.json` | — | public keys (EdDSA) |
 
 Credentials: `{"account", "session"}` plus, in token mode, `access_token`, `refresh_token`, `token_type`,
@@ -136,6 +140,37 @@ link, or `{"email", "code"}` when the user types the code.
 - Redeeming it for an unverified account verifies the address and **removes the password** typed at
   registration: nobody had proved that address, so it may be an attacker's (account pre-hijacking). The owner sets
   a password with `/password/forgot`.
+
+## Social sign-in (OAuth2/OIDC)
+
+```go
+id, _ := identity.New(cfg.Identity, identity.WithOAuth(
+    nitro.GoogleOAuth(nitro.OAuthConfig{ClientID: …, ClientSecret: …, RedirectURL: "https://api.example.com/auth/oauth/google/callback"}),
+    nitro.GitHubOAuth(…), // or nitro.NewOAuthProvider for any provider with a user-info endpoint
+))
+```
+
+1. A sign-in button links to `GET /auth/oauth/google?redirect=/dashboard`. The answer sets a short HttpOnly
+   cookie with the `state` and the PKCE verifier (sealed) and redirects to the provider.
+2. The provider calls `/auth/oauth/google/callback`. Without the cookie of the browser that started (login CSRF),
+   with another `state` or after 10 minutes, it ends at `{AppURL}/login?error=oauth_state`.
+3. Account: a provider user seen before signs in its account. Otherwise the provider must say the e-mail is
+   verified (`?error=email_not_verified` if not): the account with that address is linked (an unverified one is
+   verified and loses its unproven password), or a new one is created (`IDENTITY_OAUTH_DISABLE_SIGNUP` turns this
+   off). Every link sends the owner an e-mail.
+4. Cookie mode sets the session and redirects to `redirect`. Token mode (`?mode=token&code_challenge=…`, for
+   SPAs on another origin and mobile apps) redirects to `redirect#login_code=…`; the client sends
+   `POST /auth/oauth/exchange {"login_code", "code_verifier"}` within 2 minutes. With MFA on, the landing URL has
+   `#mfa_challenge=…` for `POST /auth/login/mfa`. Secrets go after `#`, so they reach no server log or `Referer`.
+
+`redirect` is a path of `IDENTITY_APP_URL` or a URL of its origin or of `IDENTITY_TRUSTED_ORIGINS`; anything else
+is `422`. Errors land on `redirect?error=` (`oauth_denied`, `oauth_failed`, `email_not_verified`,
+`account_disabled`, `identity_in_use`, `signup_disabled`). The session's `amr` is `["fed"]`.
+
+Signed-in users link more providers with `POST /auth/oauth/github/link {"redirect"}` (sudo; answers the URL to
+open) and remove them with `DELETE /auth/identities/:id` (sudo). An account without a password keeps its last
+link (`409 LAST_SIGN_IN_METHOD`) unless e-mail sign-in is on. Linked identities live in `auth_identities`
+(migration `00002`).
 
 ## MFA (TOTP)
 

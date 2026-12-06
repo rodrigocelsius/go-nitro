@@ -40,7 +40,9 @@ type Store struct {
 	roles    *sqladapter.Store[roleRow]
 	audit    *sqladapter.Store[auditRow]
 	recovery *sqladapter.Store[recoveryRow]
+	external *sqladapter.Store[externalRow]
 	a        accountCols
+	x        externalCols
 	c        recoveryCols
 	t        tokenCols
 	s        sessionCols
@@ -66,6 +68,8 @@ func New(db *sqladapter.DB, opts ...Option) *Store {
 		audit:    sqladapter.StoreOf[auditRow](db, p+"audit"),
 		recovery: sqladapter.StoreOf[recoveryRow](db, p+"recovery_codes"),
 		c:        newRecoveryCols(p + "recovery_codes"),
+		external: sqladapter.StoreOf[externalRow](db, p+"identities"),
+		x:        newExternalCols(p + "identities"),
 		a:        newAccountCols(p + "accounts"),
 		t:        newTokenCols(p + "tokens"),
 		s:        newSessionCols(p + "sessions"),
@@ -249,6 +253,9 @@ func (s *Store) DeleteAccount(ctx context.Context, id string) error {
 			return err
 		}
 		if _, err := s.recovery.DeleteWhere(ctx, s.recovery.Query().Where(s.c.AccountID.Eq(id))); err != nil {
+			return err
+		}
+		if _, err := s.external.DeleteWhere(ctx, s.external.Query().Where(s.x.AccountID.Eq(id))); err != nil {
 			return err
 		}
 		n, err := s.accounts.DeleteWhere(ctx, s.accounts.Query().Where(s.a.ID.Eq(id)))
@@ -710,4 +717,97 @@ func (s *Store) ListEvents(ctx context.Context, accountID string, limit int) ([]
 func (s *Store) PruneEvents(ctx context.Context, before time.Time) (int, error) {
 	n, err := s.audit.DeleteWhere(ctx, s.audit.Query().Where(s.e.CreatedAt.Lt(utc(before))))
 	return int(n), err
+}
+
+// --- external identities ---
+
+type externalRow struct {
+	ID        nitrouuid.UUID `db:"id"`
+	AccountID nitrouuid.UUID `db:"account_id"`
+	Provider  string         `db:"provider"`
+	Subject   string         `db:"subject"`
+	Email     string         `db:"email"`
+	CreatedAt time.Time      `db:"created_at"`
+}
+
+func (r *externalRow) identity() *identity.ExternalIdentity {
+	return &identity.ExternalIdentity{
+		ID: r.ID.String(), AccountID: r.AccountID.String(), Provider: r.Provider, Subject: r.Subject,
+		Email: r.Email, CreatedAt: r.CreatedAt.UTC(),
+	}
+}
+
+type externalCols struct {
+	ID, AccountID, Provider, Subject field.Field[string]
+	CreatedAt                        field.Field[time.Time]
+}
+
+func newExternalCols(t string) externalCols {
+	return externalCols{
+		ID: field.Col[string](t, "id"), AccountID: field.Col[string](t, "account_id"),
+		Provider: field.Col[string](t, "provider"), Subject: field.Col[string](t, "subject"),
+		CreatedAt: field.Col[time.Time](t, "created_at"),
+	}
+}
+
+func (s *Store) CreateExternalIdentity(ctx context.Context, x *identity.ExternalIdentity) error {
+	if _, err := nitrouuid.Parse(x.AccountID); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	return s.InTx(ctx, func(ctx context.Context) error {
+		if n, err := s.accounts.Count(ctx, s.accounts.Query().Where(s.a.ID.Eq(x.AccountID))); err != nil {
+			return err
+		} else if n == 0 {
+			return identity.ErrRecordNotFound
+		}
+		_, err := s.external.Insert(ctx, &externalRow{
+			ID: uid(x.ID), AccountID: uid(x.AccountID), Provider: x.Provider, Subject: x.Subject,
+			Email: x.Email, CreatedAt: utc(x.CreatedAt),
+		})
+		if uniqueViolation(err) {
+			return identity.ErrDuplicateIdentity
+		}
+		return err
+	})
+}
+
+func (s *Store) ExternalIdentityBySubject(ctx context.Context, provider, subject string) (*identity.ExternalIdentity, error) {
+	r, err := s.external.FindOne(ctx, s.external.Query().Where(s.x.Provider.Eq(provider)).Where(s.x.Subject.Eq(subject)))
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return r.identity(), nil
+}
+
+func (s *Store) ExternalIdentitiesOf(ctx context.Context, accountID string) ([]*identity.ExternalIdentity, error) {
+	if _, err := nitrouuid.Parse(accountID); err != nil {
+		return nil, nil
+	}
+	rows, err := s.external.Find(ctx, s.external.Query().Where(s.x.AccountID.Eq(accountID)).
+		OrderBy(s.x.CreatedAt.OrderAsc(), s.x.ID.OrderAsc()))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*identity.ExternalIdentity, 0, len(rows))
+	for i := range rows {
+		out = append(out, rows[i].identity())
+	}
+	return out, nil
+}
+
+func (s *Store) DeleteExternalIdentity(ctx context.Context, accountID, id string) error {
+	if _, err := nitrouuid.Parse(accountID); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	if _, err := nitrouuid.Parse(id); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	n, err := s.external.DeleteWhere(ctx, s.external.Query().Where(s.x.ID.Eq(id)).Where(s.x.AccountID.Eq(accountID)))
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return identity.ErrRecordNotFound
+	}
+	return nil
 }

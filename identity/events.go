@@ -33,6 +33,8 @@ const (
 	EventMFADisabled      EventType = "mfa_disabled"
 	EventRecoveryCodeUsed EventType = "recovery_code_used"
 	EventRecoveryCodesNew EventType = "recovery_codes_regenerated"
+	EventIdentityLinked   EventType = "identity_linked"
+	EventIdentityUnlinked EventType = "identity_unlinked"
 )
 
 // Event is published after the change commits (see Hooks.OnEvent). It never
