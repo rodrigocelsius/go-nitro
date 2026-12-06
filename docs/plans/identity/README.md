@@ -25,7 +25,7 @@ checklist da fase marcado aqui e no arquivo da fase, e **um commit + push na `ma
 | F1 — Núcleo de autenticação | [`F1-nucleo-autenticacao.md`](F1-nucleo-autenticacao.md) | ✅ concluída | `f42bbc1` |
 | F2 — Persistência e produção | [`F2-persistencia-producao.md`](F2-persistencia-producao.md) | ✅ concluída | `481fd9f` |
 | F3 — Autorização | [`F3-autorizacao.md`](F3-autorizacao.md) | ✅ concluída | `bbd1e7e` |
-| F4 — MFA | [`F4-mfa.md`](F4-mfa.md) | ✅ concluída | (este commit) |
+| F4 — MFA | [`F4-mfa.md`](F4-mfa.md) | ✅ concluída | `a5b46c0` |
 | F5 — CLI, exemplo e docs | [`F5-cli-exemplo-docs.md`](F5-cli-exemplo-docs.md) | ⬜ pendente | — |
 | F6 — Extras | [`F6-extras.md`](F6-extras.md) | ⬜ pendente | — |
 | F7 — Release | [`F7-release.md`](F7-release.md) | ⬜ pendente | — |
