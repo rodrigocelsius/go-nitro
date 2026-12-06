@@ -499,6 +499,24 @@ func (s *Store) RolesOf(ctx context.Context, accountID, tenantID string) ([]stri
 	return out, nil
 }
 
+func (s *Store) TenantsOf(ctx context.Context, accountID string) ([]string, error) {
+	if _, err := nitrouuid.Parse(accountID); err != nil {
+		return nil, nil
+	}
+	rows, err := s.roles.Find(ctx, s.roles.Query().
+		Where(s.r.AccountID.Eq(accountID)).Where(s.r.TenantID.Neq("")).OrderBy(s.r.TenantID.OrderAsc()))
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, r := range rows {
+		if len(out) == 0 || out[len(out)-1] != r.TenantID {
+			out = append(out, r.TenantID)
+		}
+	}
+	return out, nil
+}
+
 func (s *Store) AssignRole(ctx context.Context, accountID, role, tenantID string) error {
 	return s.changeRole(ctx, accountID, role, tenantID, true)
 }
@@ -551,6 +569,7 @@ type auditRow struct {
 	IP        string         `db:"ip"`
 	UserAgent string         `db:"user_agent"`
 	Reason    string         `db:"reason"`
+	TenantID  string         `db:"tenant_id"`
 	CreatedAt time.Time      `db:"created_at"`
 }
 
@@ -569,7 +588,7 @@ func (s *Store) RecordEvent(ctx context.Context, e identity.Event) error {
 	}
 	_, err := s.audit.Insert(ctx, &auditRow{
 		ID: nitrouuid.New(), AccountID: uid(e.AccountID), Type: string(e.Type), SessionID: e.SessionID, Email: e.Email,
-		IP: e.IP, UserAgent: e.UserAgent, Reason: e.Reason, CreatedAt: utc(e.At),
+		IP: e.IP, UserAgent: e.UserAgent, Reason: e.Reason, TenantID: e.TenantID, CreatedAt: utc(e.At),
 	})
 	return err
 }
@@ -589,7 +608,7 @@ func (s *Store) ListEvents(ctx context.Context, accountID string, limit int) ([]
 	for _, r := range rows {
 		out = append(out, identity.Event{
 			Type: identity.EventType(r.Type), AccountID: r.AccountID.String(), SessionID: r.SessionID, Email: r.Email,
-			IP: r.IP, UserAgent: r.UserAgent, Reason: r.Reason, At: utc(r.CreatedAt),
+			IP: r.IP, UserAgent: r.UserAgent, Reason: r.Reason, TenantID: r.TenantID, At: utc(r.CreatedAt),
 		})
 	}
 	return out, nil

@@ -16,6 +16,7 @@ import (
 //	POST   /password/forgot          POST /password/reset    POST /password/change
 //	POST   /email/change             POST /email/confirm     POST /confirm-password
 //	GET    /sessions                 DELETE /sessions/:id    GET /me/activity
+//	POST   /tenant
 func (id *Identity) Mount(app *nitro.App, prefix string) {
 	prefix = "/" + strings.Trim(prefix, "/")
 	if prefix == "/" {
@@ -43,6 +44,7 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 	g.Post("/email/change", id.handle(id.hChangeEmail), auth)
 	g.Post("/confirm-password", id.handle(id.hConfirmPassword), auth)
 	g.Get("/me/activity", id.handle(id.hActivity), auth)
+	g.Post("/tenant", id.handle(id.hSwitchTenant), auth)
 	g.Get("/sessions", id.handle(id.hSessions), auth)
 	g.Delete("/sessions/:id", id.handle(id.hRevokeSession), auth)
 
@@ -96,6 +98,7 @@ type SessionView struct {
 	Kind       string    `json:"kind"`
 	Current    bool      `json:"current"`
 	AMR        []string  `json:"amr,omitempty"`
+	TenantID   string    `json:"tenant_id,omitempty"`
 	IP         string    `json:"ip,omitempty"`
 	UserAgent  string    `json:"user_agent,omitempty"`
 	Remember   bool      `json:"remember"`
@@ -111,7 +114,7 @@ func sessionView(s *Session, currentID string) SessionView {
 		exp = s.AbsExpiresAt
 	}
 	v := SessionView{
-		ID: s.ID, Kind: string(s.Kind), Current: s.ID == currentID, AMR: s.AMR,
+		ID: s.ID, Kind: string(s.Kind), Current: s.ID == currentID, AMR: s.AMR, TenantID: s.TenantID,
 		IP: s.IP, UserAgent: s.UserAgent, Remember: s.Remember,
 		CreatedAt: s.CreatedAt, LastUsedAt: s.LastUsedAt, ExpiresAt: exp,
 	}
@@ -271,7 +274,32 @@ func (id *Identity) hMe(c *nitro.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.OK(nitro.Map{"account": accountView(a, roles), "session": sessionView(s, s.ID)})
+	out := nitro.Map{"account": accountView(a, roles), "session": sessionView(s, s.ID), "tenant_id": p.TenantID}
+	if id.az != nil {
+		out["permissions"] = id.az.Subject(a.ID, a.Email, p.TenantID, roles, p.AMR).Permissions()
+	}
+	return c.OK(out)
+}
+
+func (id *Identity) hSwitchTenant(c *nitro.Ctx) error {
+	in, err := bind[struct {
+		TenantID string `json:"tenant_id"`
+	}](c)
+	if err != nil {
+		return err
+	}
+	cr, err := id.SwitchTenant(c.Context(), PrincipalFrom(c), in.TenantID, meta(c))
+	if err != nil {
+		return err
+	}
+	out := nitro.Map{"tenant_id": cr.Session.TenantID, "session": sessionView(cr.Session, cr.Session.ID)}
+	if cr.AccessToken != "" {
+		out["access_token"] = cr.AccessToken
+		out["token_type"] = "Bearer"
+		out["expires_in"] = cr.ExpiresIn
+	}
+	c.SetHeader("Cache-Control", "no-store")
+	return c.OK(out)
 }
 
 func (id *Identity) hUpdateMe(c *nitro.Ctx) error {
@@ -420,6 +448,7 @@ type EventView struct {
 	IP        string    `json:"ip,omitempty"`
 	UserAgent string    `json:"user_agent,omitempty"`
 	Reason    string    `json:"reason,omitempty"`
+	TenantID  string    `json:"tenant_id,omitempty"`
 }
 
 func (id *Identity) hActivity(c *nitro.Ctx) error {
@@ -429,7 +458,7 @@ func (id *Identity) hActivity(c *nitro.Ctx) error {
 	}
 	out := make([]EventView, 0, len(ev))
 	for _, e := range ev {
-		out = append(out, EventView{Type: string(e.Type), At: e.At, SessionID: e.SessionID, IP: e.IP, UserAgent: e.UserAgent, Reason: e.Reason})
+		out = append(out, EventView{Type: string(e.Type), At: e.At, SessionID: e.SessionID, IP: e.IP, UserAgent: e.UserAgent, Reason: e.Reason, TenantID: e.TenantID})
 	}
 	return c.OK(nitro.Map{"events": out})
 }

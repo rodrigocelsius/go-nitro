@@ -50,7 +50,7 @@ func (id *Identity) Me(ctx context.Context, p *Principal) (*Account, []string, e
 	if err != nil {
 		return nil, nil, err
 	}
-	roles, err := id.store.RolesOf(ctx, a.ID, p.TenantID)
+	roles, err := id.sessionRoles(ctx, a.ID, p.TenantID, p.AMR)
 	if err != nil {
 		return nil, nil, internal(err)
 	}
@@ -380,6 +380,7 @@ func (id *Identity) setStatus(ctx context.Context, accountID string, st AccountS
 		return nil
 	})
 	id.cache.forgetAccount(accountID)
+	id.azCache.forget(accountID)
 	return internal(err)
 }
 

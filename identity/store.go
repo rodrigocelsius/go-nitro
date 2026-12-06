@@ -47,6 +47,8 @@ type Store interface {
 	// RolesOf returns the roles assigned to the account globally (tenant "")
 	// plus those in tenantID when it is not empty.
 	RolesOf(ctx context.Context, accountID, tenantID string) ([]string, error)
+	// TenantsOf returns the tenants where the account has a role, sorted.
+	TenantsOf(ctx context.Context, accountID string) ([]string, error)
 	AssignRole(ctx context.Context, accountID, role, tenantID string) error
 	UnassignRole(ctx context.Context, accountID, role, tenantID string) error
 

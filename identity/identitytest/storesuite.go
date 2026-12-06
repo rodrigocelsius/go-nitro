@@ -238,6 +238,14 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 			t.Fatal(err)
 		}
 		check("t1", "viewer")
+		if ts, err := s.TenantsOf(ctx, a.ID); err != nil || !slices.Equal(ts, []string{"t2"}) {
+			t.Fatalf("TenantsOf = %v, %v", ts, err)
+		}
+		_ = s.AssignRole(ctx, a.ID, "viewer", "t0")
+		_ = s.AssignRole(ctx, a.ID, "admin", "t2")
+		if ts, _ := s.TenantsOf(ctx, a.ID); !slices.Equal(ts, []string{"t0", "t2"}) {
+			t.Fatalf("TenantsOf = %v (sorted, distinct)", ts)
+		}
 		if err := s.AssignRole(ctx, nitrouuid.NewString(), "admin", ""); !errors.Is(err, identity.ErrRecordNotFound) {
 			t.Fatalf("role for a missing account: %v", err)
 		}
@@ -247,7 +255,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		s := newStore(t)
 		a := newAccount(t, s, "ana@example.com")
 		for i := range 5 {
-			e := identity.Event{Type: identity.EventLoginSucceeded, AccountID: a.ID, SessionID: "s", IP: "1.2.3.4", UserAgent: "ua", At: now.Add(time.Duration(i) * time.Hour), Reason: "r"}
+			e := identity.Event{Type: identity.EventLoginSucceeded, AccountID: a.ID, SessionID: "s", IP: "1.2.3.4", UserAgent: "ua", At: now.Add(time.Duration(i) * time.Hour), Reason: "r", TenantID: "t1"}
 			if err := s.RecordEvent(ctx, e); err != nil {
 				t.Fatal(err)
 			}
@@ -255,7 +263,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		other := newAccount(t, s, "bob@example.com")
 		_ = s.RecordEvent(ctx, identity.Event{Type: identity.EventLogout, AccountID: other.ID, At: now})
 		ev, err := s.ListEvents(ctx, a.ID, 3)
-		if err != nil || len(ev) != 3 || !ev[0].At.Equal(now.Add(4*time.Hour)) || ev[0].Type != identity.EventLoginSucceeded || ev[0].IP != "1.2.3.4" || ev[0].Reason != "r" {
+		if err != nil || len(ev) != 3 || !ev[0].At.Equal(now.Add(4*time.Hour)) || ev[0].Type != identity.EventLoginSucceeded || ev[0].IP != "1.2.3.4" || ev[0].Reason != "r" || ev[0].TenantID != "t1" {
 			t.Fatalf("ListEvents = %+v, %v", ev, err)
 		}
 		n, err := s.PruneEvents(ctx, now.Add(2*time.Hour))

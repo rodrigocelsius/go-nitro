@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
 )
 
 // Credentials are what a client receives when a session starts or renews.
@@ -84,7 +86,7 @@ func (id *Identity) credentials(ctx context.Context, a *Account, s *Session, sec
 		}
 		return c, nil
 	}
-	roles, err := id.store.RolesOf(ctx, a.ID, s.TenantID)
+	roles, err := id.sessionRoles(ctx, a.ID, s.TenantID, s.AMR)
 	if err != nil {
 		return nil, internal(err)
 	}
@@ -177,7 +179,7 @@ func (id *Identity) AuthenticateCookie(ctx context.Context, value string) (*Prin
 	if !a.Active() || s.CreatedAt.Before(a.SessionsSince) {
 		return nil, ErrSessionRevoked
 	}
-	roles, err := id.store.RolesOf(ctx, a.ID, s.TenantID)
+	roles, err := id.sessionRoles(ctx, a.ID, s.TenantID, s.AMR)
 	if err != nil {
 		return nil, internal(err)
 	}
@@ -211,11 +213,135 @@ func (id *Identity) AuthenticateBearer(ctx context.Context, token string) (*Prin
 		if !s.Active(now) || s.AccountID != c.Subject {
 			return nil, ErrSessionRevoked
 		}
+		e, err := id.accountState(ctx, c.Subject, now)
+		if err != nil {
+			return nil, err
+		}
+		if !e.active || s.CreatedAt.Before(e.sessionsSince) {
+			return nil, ErrSessionRevoked
+		}
+		if e.azv != c.AZV {
+			// Roles changed since the token was issued: use the current ones.
+			roles, err := id.azCache.roles(e, c.TID, authz.MFA(c.AMR), func() ([]string, error) {
+				return id.sessionRoles(ctx, c.Subject, c.TID, c.AMR)
+			})
+			if err != nil {
+				return nil, internal(err)
+			}
+			c.Roles, c.AZV = roles, e.azv
+		}
 	}
 	return &Principal{
 		AccountID: c.Subject, Email: c.Email, Roles: c.Roles, TenantID: c.TID,
 		SessionID: c.SID, Kind: KindToken, AMR: c.AMR, AuthzVersion: c.AZV,
 	}, nil
+}
+
+// sessionRoles returns the account's roles in tenantID that count for a
+// session authenticated with amr: roles marked authz.MFARoles need a
+// second factor.
+func (id *Identity) sessionRoles(ctx context.Context, accountID, tenantID string, amr []string) ([]string, error) {
+	roles, err := id.store.RolesOf(ctx, accountID, tenantID)
+	if err != nil || id.az == nil || authz.MFA(amr) {
+		return roles, err
+	}
+	return slices.DeleteFunc(roles, id.az.RequiresMFA), nil
+}
+
+// accountState returns the account's status and authz version, cached
+// like bearer sessions (SessionCacheTTL).
+func (id *Identity) accountState(ctx context.Context, accountID string, now time.Time) (*azEntry, error) {
+	if e, ok := id.azCache.get(accountID, now); ok {
+		return e, nil
+	}
+	a, err := id.store.AccountByID(ctx, accountID)
+	if errors.Is(err, ErrRecordNotFound) {
+		return nil, ErrSessionRevoked
+	}
+	if err != nil {
+		return nil, internal(err)
+	}
+	e := &azEntry{azv: a.AuthzVersion, active: a.Active(), sessionsSince: a.SessionsSince, fetched: now}
+	id.azCache.put(accountID, e, now)
+	return e, nil
+}
+
+// azCache holds, per account, what bearer authentication needs besides the
+// token: status, sessions cutoff, authz version and the current roles per
+// tenant when the token's are stale.
+type azCache struct {
+	mu   sync.Mutex
+	ttl  time.Duration
+	m    map[string]*azEntry
+	next time.Time
+}
+
+type azEntry struct {
+	azv           int64
+	active        bool
+	sessionsSince time.Time
+	fetched       time.Time
+	mu            sync.Mutex
+	byTenant      map[string][]string
+}
+
+func newAZCache(ttl time.Duration) *azCache { return &azCache{ttl: ttl, m: map[string]*azEntry{}} }
+
+func (c *azCache) get(accountID string, now time.Time) (*azEntry, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.m[accountID]
+	if !ok || now.Sub(e.fetched) >= c.ttl || now.Before(e.fetched) {
+		return nil, false
+	}
+	return e, true
+}
+
+func (c *azCache) put(accountID string, e *azEntry, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if now.After(c.next) || len(c.m) >= sessionCacheMax {
+		for k, x := range c.m {
+			if now.Sub(x.fetched) >= c.ttl {
+				delete(c.m, k)
+			}
+		}
+		if len(c.m) >= sessionCacheMax {
+			clear(c.m)
+		}
+		c.next = now.Add(c.ttl)
+	}
+	c.m[accountID] = e
+}
+
+// roles returns the entry's roles for tenant (and second-factor state),
+// loading them once.
+func (c *azCache) roles(e *azEntry, tenant string, mfa bool, load func() ([]string, error)) ([]string, error) {
+	key := tenant
+	if mfa {
+		key += "\x00mfa"
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if r, ok := e.byTenant[key]; ok {
+		return r, nil
+	}
+	r, err := load()
+	if err != nil {
+		return nil, err
+	}
+	if e.byTenant == nil {
+		e.byTenant = map[string][]string{}
+	}
+	e.byTenant[key] = r
+	return r, nil
+}
+
+// forget drops the account so changes made here apply at once.
+func (c *azCache) forget(accountID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.m, accountID)
 }
 
 // sessionCache remembers bearer session lookups for a short TTL.

@@ -25,6 +25,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   fixed-window limits on Redis/Valkey, memory fallback when Redis is down) and `SMTPMailer`
   (`SMTP_URL`, STARTTLS or implicit TLS). Audit trail with `GET /me/activity` (`IDENTITY_AUDIT`),
   `identity.ConfigFromEnv`, OTEL spans per flow, and `identitytest.StoreSuite` to check any Store.
+- **`identity/authz`**: permissions declared once (`authz.Define`, `authz.Roles` with `res.*` and `*`
+  wildcards, validated at boot), route checks (`authz.Can`, `CanAny`, `CanAll`, `RequireMFA`),
+  `authz.ResourceGuard` for Resources (CRUD and Commands), per-record policies (`authz.Policy`,
+  `authz.Authorize`, `AuthorizeContext` in Resource hooks), bypass roles and a pluggable `Engine`. It reads
+  `c.Claims()`, so it works with `nitro.JWTMiddleware` too. With `identity.WithAuthorizer`: roles per tenant,
+  `POST /auth/tenant` to switch the active tenant, role changes applied to live tokens (`azv`), roles that
+  need a second factor, effective permissions in `GET /auth/me`, and `id.MountAdmin` (tenant-scoped role
+  administration without privilege escalation). Guide: `docs/guide/authorization.md`.
 - `domain/money`: exact arithmetic — `Add`, `Sub`, `Times`, `Ratio` (pro-rata,
   half away from zero, big-int exact), `Neg`, `IsNegative`, `Cmp`, `Sum`,
   `Allocate` (splits without losing a cent); `ErrCurrencyMismatch`,

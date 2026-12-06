@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
 	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
 	"github.com/valyala/fasthttp"
 )
@@ -110,6 +111,10 @@ func (id *Identity) setPrincipal(c *nitro.Ctx, p *Principal) {
 	c.Set("user_id", p.AccountID)
 	c.Set("email", p.Email)
 	c.Set("roles", p.Roles)
+	c.Set("amr", p.AMR)
+	if id.az != nil {
+		authz.Attach(c, id.az)
+	}
 	if p.TenantID != "" {
 		c.Set("tenant_id", p.TenantID)
 	}

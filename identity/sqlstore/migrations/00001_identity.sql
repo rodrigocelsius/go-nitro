@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS {{.P}}audit (
     ip         TEXT      NOT NULL DEFAULT '',
     user_agent TEXT      NOT NULL DEFAULT '',
     reason     TEXT      NOT NULL DEFAULT '',
+    tenant_id  TEXT      NOT NULL DEFAULT '',
     created_at {{.TS}}   NOT NULL
 );
 CREATE INDEX IF NOT EXISTS {{.P}}audit_account_idx ON {{.P}}audit (account_id, created_at);

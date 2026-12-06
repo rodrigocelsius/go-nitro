@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
 	nitrouuid "github.com/rodrigocelsius/go-nitro/pkg/uuid/v2"
 )
 
@@ -35,6 +36,8 @@ type Identity struct {
 	verify  *Verifier
 	mails   map[string]map[string]mailTemplate
 	cache   *sessionCache
+	az      *authz.Authorizer
+	azCache *azCache
 
 	dummyOnce sync.Once
 	dummyHash string
@@ -62,6 +65,16 @@ func WithClock(c Clock) Option { return func(i *Identity) { i.clock = c } }
 
 // WithHooks sets the lifecycle hooks.
 func WithHooks(h Hooks) Option { return func(i *Identity) { i.hooks = h } }
+
+// WithAuthorizer plugs role checks into identity: the middleware attaches
+// az to each request (authz.Can, authz.From, ResourceGuard), roles marked
+// authz.MFARoles only count in second-factor sessions, AssignRole refuses
+// undefined roles, GET /me lists the effective permissions and MountAdmin
+// becomes available.
+func WithAuthorizer(az *authz.Authorizer) Option { return func(i *Identity) { i.az = az } }
+
+// Authorizer returns the Authorizer given to WithAuthorizer (or nil).
+func (id *Identity) Authorizer() *authz.Authorizer { return id.az }
 
 // WithLogger sets the logger for delivery failures and hook panics.
 func WithLogger(l *slog.Logger) Option { return func(i *Identity) { i.log = l } }
@@ -130,6 +143,7 @@ func New(cfg Config, opts ...Option) (*Identity, error) {
 	id.verify = s.verifier()
 	id.verify.now = id.clock.Now
 	id.cache = newSessionCache(id.cfg.SessionCacheTTL)
+	id.azCache = newAZCache(id.cfg.SessionCacheTTL)
 	return id, nil
 }
 

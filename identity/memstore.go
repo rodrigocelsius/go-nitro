@@ -349,6 +349,19 @@ func (m *MemoryStore) RolesOf(_ context.Context, accountID, tenantID string) ([]
 	return slices.Compact(out), nil
 }
 
+func (m *MemoryStore) TenantsOf(_ context.Context, accountID string) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []string
+	for k := range m.roles {
+		if k.account == accountID && k.tenant != "" {
+			out = append(out, k.tenant)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out), nil
+}
+
 func (m *MemoryStore) AssignRole(ctx context.Context, accountID, role, tenantID string) error {
 	return m.changeRole(ctx, roleKey{accountID, role, tenantID}, true)
 }

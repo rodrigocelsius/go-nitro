@@ -25,6 +25,9 @@ const (
 	EventProfileUpdated   EventType = "profile_updated"
 	EventAccountDeleted   EventType = "account_deleted"
 	EventAccountDisabled  EventType = "account_disabled"
+	EventRoleAssigned     EventType = "role_assigned"
+	EventRoleUnassigned   EventType = "role_unassigned"
+	EventTenantSwitched   EventType = "tenant_switched"
 	EventAccountEnabled   EventType = "account_enabled"
 )
 
@@ -38,8 +41,11 @@ type Event struct {
 	IP        string
 	UserAgent string
 	At        time.Time
-	// Reason details some events: why a login failed or a session ended.
+	// Reason details some events: why a login failed or a session ended,
+	// the role assigned or unassigned.
 	Reason string
+	// TenantID is the tenant of a role change or tenant switch.
+	TenantID string
 }
 
 // Hooks let the app take part in the account lifecycle.
@@ -54,4 +60,9 @@ type Hooks struct {
 	// OnEvent receives every event after its transaction commits (audit log,
 	// metrics, queue). It runs synchronously: keep it fast.
 	OnEvent func(ctx context.Context, e Event)
+	// TenantMember decides whether the account belongs to tenantID (POST
+	// {prefix}/tenant, MountAdmin scoping) when the app keeps memberships
+	// itself (organizations). By default an account belongs to its own
+	// TenantID and to every tenant where it has a role.
+	TenantMember func(ctx context.Context, accountID, tenantID string) (bool, error)
 }

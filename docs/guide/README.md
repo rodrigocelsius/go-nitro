@@ -38,6 +38,7 @@ Human docs for Nitro v1. For agents: [PLAYBOOK (EN)](../ai/PLAYBOOK.en.md) · [P
 | [Validation](validation.md) | Tags, Parse, registry, BR plugin |
 | [Config (env)](config.md) | Nested `ConfigOf`, CSV, aliases |
 | [Authentication](authentication.md) | JWT, sessions, OAuth2 |
+| [Authorization](authorization.md) | `identity/authz`: permissions, roles per tenant, policies, `ResourceGuard` |
 | [BFF](bff.md) | Backend-for-frontend |
 | [Data layer](data-layer.md) | **BLinq default**: Store, Gateway, Resource |
 | [BLinq](blinq.md) | Typed DSL (`modelgen`), migrate, codegen — **default with Postgres** |
