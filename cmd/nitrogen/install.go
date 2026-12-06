@@ -12,7 +12,7 @@ import (
 
 func cmdInstall(args []string) {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, "usage: nitrogen install <postgresql|mariadb|mysql|sqlserver|sqlite|valkey|redis|rabbitmq|nats|kafka|minio|auth-jwt|auth-keycloak>")
+		fmt.Fprintln(os.Stderr, "usage: nitrogen install <postgresql|mariadb|mysql|sqlserver|sqlite|valkey|redis|rabbitmq|nats|kafka|minio|identity|auth-jwt|auth-keycloak>")
 		os.Exit(1)
 	}
 	driver := strings.ToLower(args[0])
@@ -41,6 +41,9 @@ func cmdInstall(args []string) {
 		driver = "minio"
 	case "auth-jwt", "jwt", "auth", "auth-keycloak", "keycloak":
 		cmdInstallAuth(driver)
+		return
+	case "identity":
+		installIdentity()
 		return
 	default:
 		fmt.Fprintf(os.Stderr, "nitrogen: unknown driver %q\n", args[0])
@@ -80,6 +83,9 @@ func cmdInstall(args []string) {
 		goGetPackages("github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2")
 		patchSQLMain()
 		fmt.Println("nitrogen: wired cmd/server (sqladapter.OpenEnv + optional VALKEY_ADDR / REDIS_ADDR)")
+		if b, err := os.ReadFile("internal/auth/identity.go"); err == nil && !strings.Contains(string(b), "sqlstore.New(") {
+			fmt.Println("nitrogen: identity keeps accounts in memory — move them to the database: rm internal/auth/identity.go && nitrogen install identity")
+		}
 	}
 	switch driver {
 	case "redis", "valkey":

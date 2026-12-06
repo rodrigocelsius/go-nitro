@@ -96,7 +96,7 @@ nitrogen make:scaffold Product name:string price:float64 active:bool --resource
 nitrogen up                      # MigrateUp + server (compose when present)
 ```
 
-Plain CA usecases (omit `--resource`), then `nitrogen up`. Auth: `nitrogen install auth-jwt`. Spec: `nitrogen openapi --bearer`.
+Plain CA usecases (omit `--resource`), then `nitrogen up`. Users (accounts, sessions, MFA, roles): `nitrogen install identity`. Spec: `nitrogen openapi --bearer`.
 
 ---
 
@@ -108,6 +108,7 @@ Plain CA usecases (omit `--resource`), then `nitrogen up`. Auth: `nitrogen insta
 | CRUD in memory | [`examples/v1/crud`](examples/v1/crud/) or `cleanarch` |
 | Resource + SQL filters | `nitrogen new …` → `install sqlite\|postgresql` → `make:scaffold … --resource` → `up` · live: [`db-blinq`](examples/v1/db-blinq/) |
 | Clean Arch + BLinq | [`cleanarch-blinq`](examples/v1/cleanarch-blinq/) · CLI: `make:scaffold` (no `--resource`) |
+| Users, sessions, MFA, roles | `nitrogen install identity` · [`identity`](examples/v1/identity/) · [guide](docs/guide/identity.md) |
 | JWT / Keycloak | `nitrogen install auth-jwt\|auth-keycloak` · [`auth`](examples/v1/auth/) · [`auth-keycloak`](examples/v1/auth-keycloak/) |
 | AMQP worker | `nitrogen new … --worker` · [`worker-amqp`](examples/v1/worker-amqp/) |
 
@@ -204,7 +205,25 @@ default; the others are when the requirement asks.
 
 ### Auth that looks like a product, not a spike
 
-Register, login, refresh, JWT middleware, roles — minutes, not a new service.
+Sign-up with e-mail verification, login by cookie or bearer, refresh rotation,
+device sessions, password reset, TOTP MFA, roles per tenant and per-record
+policies — one command, one call:
+
+```bash
+nitrogen install identity
+```
+
+```go
+id, _ := identity.New(cfg.Identity, identity.WithStore(sqlstore.New(db)), identity.WithAuthorizer(az))
+id.Mount(app, "/auth")
+app.SetDefaultResourceMiddleware(id.Middleware())
+api.Post("/reports/export", h.Export, authz.Can("reports.export"))
+```
+
+Guides: [identity](docs/guide/identity.md) · [authorization](docs/guide/authorization.md) ·
+example [identity](examples/v1/identity/).
+
+Just a JWT for a small service:
 
 ```go
 auth := nitro.NewAuth(nitro.AuthConfig{

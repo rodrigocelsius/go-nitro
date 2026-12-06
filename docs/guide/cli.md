@@ -49,6 +49,7 @@ nitrogen install valkey        # BSD-3 fork of Redis 7.2 (recommended)
 nitrogen install redis
 nitrogen install rabbitmq
 nitrogen install minio
+nitrogen install identity      # accounts, sessions, MFA, roles (after the database)
 nitrogen install auth-jwt       # aliases: jwt, auth
 nitrogen install auth-keycloak  # alias: keycloak
 ```
@@ -62,6 +63,7 @@ Effects:
 5. Local `go.mod` `replace`s for adapters when `--nitro-path` / existing pkg replace is present
 6. `cmd/server/main.go` wired with `MigrateUp` + health ping (SQL)
 7. **Auth:** `internal/auth/{jwt,keycloak}.go` + protected sample route (`/profile` or `/api/me`) wired in `main`
+8. **Identity:** `IDENTITY_SECRET` (random, `.env` only), `IDENTITY_APP_URL`, `SMTP_URL`; `Identity identity.Config` in the config; `internal/auth/identity.go` (SQL store migrated at boot when a SQL engine is installed, memory otherwise) and `internal/auth/roles.go`; `auth.SetupIdentity` before the routes in `main`. Every Resource then needs a session. `nitrogen routes` / `openapi` list the `/auth` and `/admin/accounts` routes. Guide: [identity.md](identity.md)
 
 ### Engine switch (SQL)
 

@@ -3,9 +3,12 @@
 // recovery and change, e-mail change, re-authentication ("sudo"), per-device
 // sessions, MFA, and roles/permissions/policies — mounted with one call.
 //
-//	id, err := identity.New(cfg, identity.WithRoles(roles))
+//	az := authz.MustNew(perms, roles)
+//	id, err := identity.New(cfg, identity.WithAuthorizer(az))
 //	id.Mount(app, "/auth")
 //	app.SetDefaultResourceMiddleware(id.Middleware())
+//
+// Guides: docs/guide/identity.md and docs/guide/authorization.md.
 //
 // The module owns the auth_* tables (accounts, tokens, sessions, recovery
 // codes, linked identities, role assignments). The app links its own profile
@@ -29,10 +32,8 @@
 //
 // Optional submodules keep heavy dependencies out of this module:
 //
-//	identity/sqlstore            BLinq store + goose migrations
+//	identity/sqlstore            SQL store (BLinq) + migrations
 //	identity/redislimiter        Redis/Valkey limiter
-//	identity/passkey             WebAuthn passkeys
-//	identity/authz/casbinauthz   Authorizer backed by Casbin
 //
 // Design decisions are recorded in ADR.md next to this file.
 package identity

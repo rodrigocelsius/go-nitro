@@ -32,6 +32,7 @@ You are generating or changing code in **Nitro v2** (`github.com/rodrigocelsius/
 | `store.CountAll` / `CountWhere` / `SumInt64` / `FindOrdered` / `CountBy` / `CountBuckets` | `StdDB().Query` / raw `COUNT(*)` / N+1 counts |
 | `field.InRange` / `field.EqValue` / `query.Take(n int)` / `query.MonthBuckets` | `Limit(uint64(n))` + manual `&ptr` for nullable FKs |
 | `app.SetDefaultResourceMiddleware(JWT…)` then Resource | `Public: true` on every Resource “to silence warnings” |
+| App with users: `nitrogen install identity` (accounts, sessions, MFA, roles) + `authz.Can` / `ResourceGuard` / `Policy` | hand-rolled users table, password hashing, reset tokens or role checks |
 | `BeforeWrite` + `computed:"true"` + `FillStringFrom` | client-writable denorm fields / duplicated BeforeCreate+BeforeUpdate |
 | `Commands` / `nitro.Cmd("enrich", …)` for `POST /:id/action` | loose `app.Post("/resource/:id/enrich")` outside Resource |
 | one FilterRule `artist_id` (AcceptCamelQuery) | duplicate FilterRules for `artistId` + `artist_id` |
@@ -39,7 +40,7 @@ You are generating or changing code in **Nitro v2** (`github.com/rodrigocelsius/
 
 ### Resource security + DX (STOP)
 
-1. After `AuthRoutes`, call **`app.SetDefaultResourceMiddleware(nitro.JWTMiddleware(auth.Provider()))`** so every Resource inherits JWT unless `Public: true`.
+1. Apps with their own users: **`nitrogen install identity`** (it calls `app.SetDefaultResourceMiddleware(id.Middleware())`). With `AuthRoutes`, call **`app.SetDefaultResourceMiddleware(nitro.JWTMiddleware(auth.Provider()))`**. Either way every Resource requires a session unless `Public: true`. Guides: [`docs/guide/identity.md`](docs/guide/identity.md), [`docs/guide/authorization.md`](docs/guide/authorization.md).
 2. **`Public: true` only** for intentionally open CRUD. In `EnvProduction`, unprotected Resources **panic** at register (V-04) unless `Config.Security.AllowUnauthenticatedResources`.
 3. Denormalized names: tag **`computed:"true"`** (mass-assignment blocked like `readonly`) and fill in **`BeforeWrite`** via **`nitro.FillStringFrom`**.
 4. Business actions (`enrich`, `publish`, …): **`ResourceConfig.Commands`**, not ad-hoc routes.
@@ -120,7 +121,7 @@ Canonical layout: [`examples/v1/cleanarch`](examples/v1/cleanarch/) (memory) · 
 12. **Config:** `nitro.ConfigOf[T]` — no homemade `.env` parser. Guide: [`docs/guide/config.md`](docs/guide/config.md).
 13. **Case/sanitize:** `transform:"trim,titlecase=pt,digits,…"`. Helpers: `nitro.Digits` / `IsDigits` / `SplitName` / `RandomDigits` / `IsEmail` / `NormalizeEmail` — do not reimplement in the app.
 14. **JSONB:** `nitro.StringSlice` / `JSONSlice[T]` / `JSON[T]`.
-15. **Auth:** `RequireRoles` + `WithBypassRoles`. Resource: hooks (`AfterCreate`, …) / `OnMutate` / `ExtraRoutes` / **Commands·Queries·Rules** (v2) / **`sqladapter.Related`** for header+items (see `docs/guide/business-resource.md`).
+15. **Auth:** with `identity`, permissions via `identity/authz` (`authz.Can`, `ResourceGuard("products")`, `authz.Policy` for ownership); otherwise `RequireRoles` + `WithBypassRoles`. Resource: hooks (`AfterCreate`, …) / `OnMutate` / `ExtraRoutes` / **Commands·Queries·Rules** (v2) / **`sqladapter.Related`** for header+items (see `docs/guide/business-resource.md`).
 16. **BR validators:** `nitro.RegisterBRValidators(v)` — opt-in (`usecases/validator/br`, never builtins). Company rules: `v.Register` in the app.
 17. **DB pool:** `OpenEnv` / `Ready` (or `OpenWithPool` + `EnsureSchema`). Health: `Ping` / `NamedHealth`.
 18. **Loose body:** `c.Bind` / `c.BindMap()`. Structs: `Parse` / `BodyParser` / `BodyJSON`.
@@ -160,7 +161,8 @@ Removed in 2.0.0 (do not use): `nitro.CORS/Compress/Timeout`, `nitro.OK/Created/
 | New system / CA (non-CRUD rules) | `make:scaffold` without `--resource` → `cleanarch-blinq` |
 | Minimal HTTP | `examples/v1/basic` or `nitrogen new --basic` |
 | Handlers + `WhereIf` | `examples/v1/db-blinq-handlers` |
-| JWT / Keycloak auth | `examples/v1/auth` / `auth-keycloak` |
+| Users: sign-up, login, sessions, MFA, roles | `nitrogen install identity` → `examples/v1/identity` |
+| Minimal JWT / Keycloak auth | `examples/v1/auth` / `auth-keycloak` |
 | Validation / transform | `examples/v1/validation` / `transform` |
 | Resource DX | `examples/v1/resource-dx` |
 | Business commands | `examples/v1/order-business` |

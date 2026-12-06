@@ -107,7 +107,8 @@ app.Resource(&model.Order{}, store) // tenant_id column ⇒ auto-scoped
 
 ### R4 — Auth
 
-- Prefer CLI: `nitrogen install auth-jwt` or `nitrogen install auth-keycloak` (env + `internal/auth` stub + protected sample route).
+- **Apps with their own users (default):** `nitrogen install identity` (after `install postgresql|sqlite`): sign-up, e-mail verification, login (cookie or bearer), refresh rotation, sessions, password reset, TOTP MFA, roles per tenant, `/admin/accounts`. Permissions in `internal/auth/roles.go`; routes `authz.Can("reports.read")`; Resources `Middleware: []nitro.Handler{authz.ResourceGuard("products")}`; ownership `authz.Policy` + `authz.AuthorizeContext` in `BeforeUpdate`. Guides: `docs/guide/identity.md`, `docs/guide/authorization.md`. Example: `examples/v1/identity`.
+- Minimal JWT or an external IdP: `nitrogen install auth-jwt` or `nitrogen install auth-keycloak` (env + `internal/auth` stub + protected sample route).
 - Local: `NewAuth` + `AuthRoutes` + `JWTMiddleware` / `RequireRole` (`examples/v1/auth`).
 - Keycloak/OIDC: `nitro.NewKeycloak` / `nitro.OIDCProvider` + `JWTMiddleware` (`examples/v1/auth-keycloak`).
 - Cache L2: `nitro.RedisCache(rdb)` (`adapters/cache`).

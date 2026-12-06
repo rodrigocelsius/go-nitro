@@ -32,7 +32,9 @@ Validação (EN + PT): [English](../../guide/validation.md) · [Português](vali
 |------|----------|
 | [Validation](validation.md) | Tags, Parse, registry ([EN](../../guide/validation.md) · [PT](validation.md)) |
 | [Config (env)](config.md) | `ConfigOf` nested, CSV, aliases |
+| [Identity](identity.md) | `identity`: contas, sessões, MFA, papéis — o padrão para apps com usuários |
 | [Authentication](authentication.md) | JWT, sessions, OAuth2 |
+| [Autorização](authorization.md) | `identity/authz`: permissões, papéis por tenant, políticas, `ResourceGuard` |
 | [BFF](bff.md) | Backend-for-frontend |
 | [Data layer](data-layer.md) | **Padrão BLinq**: Store, Gateway, Resource |
 | [Transações](transactions.md) | `InTx` ambiente, hooks atômicos no Resource, `AfterCommit`, retentativas |

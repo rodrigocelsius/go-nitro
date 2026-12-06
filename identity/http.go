@@ -298,6 +298,10 @@ func (id *Identity) hLoginMFA(c *nitro.Ctx) error {
 	if err != nil {
 		return err
 	}
+	// A cookie sign-in finishes here: same login-CSRF rule as /login.
+	if ch, err := id.readChallenge(in.Challenge); err == nil && ch.Kind == KindCookie && !id.sameOrigin(c) {
+		return ErrCrossOrigin
+	}
 	cr, err := id.LoginMFA(c.Context(), in.Challenge, in.Code, meta(c))
 	if err != nil {
 		return err

@@ -37,6 +37,7 @@ Human docs for Nitro v1. For agents: [PLAYBOOK (EN)](../ai/PLAYBOOK.en.md) · [P
 | [Model field tags](models.md) | Optional `json`/`db` tags, default snake_case naming |
 | [Validation](validation.md) | Tags, Parse, registry, BR plugin |
 | [Config (env)](config.md) | Nested `ConfigOf`, CSV, aliases |
+| [Identity](identity.md) | `identity`: accounts, sessions, MFA, roles — the default for apps with users |
 | [Authentication](authentication.md) | JWT, sessions, OAuth2 |
 | [Authorization](authorization.md) | `identity/authz`: permissions, roles per tenant, policies, `ResourceGuard` |
 | [BFF](bff.md) | Backend-for-frontend |

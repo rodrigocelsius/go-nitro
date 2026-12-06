@@ -4,6 +4,10 @@
 
 JWT, sessions, OAuth2, and RBAC. Canonical example: [`examples/v1/auth`](../../examples/v1/auth/).
 
+> **Apps with their own users** (sign-up, e-mail verification, password reset, device sessions, MFA, roles):
+> use [`identity`](identity.md) — `nitrogen install identity`. This page covers the lower-level building blocks:
+> a minimal JWT setup, Keycloak/OIDC and custom providers.
+
 ## JWT (recommended default)
 
 ```go

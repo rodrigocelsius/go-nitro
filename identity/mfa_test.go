@@ -316,3 +316,30 @@ func TestMFARequiredRoles(t *testing.T) {
 		}
 	}
 }
+
+func TestMFACookieLoginIsSameOrigin(t *testing.T) {
+	s := newServer(t, identity.Config{Development: true})
+	c := identitytest.NewClient(t, s.url)
+	s.signUp(t, c, "ana@example.com")
+	auth := bearerOf(c.Do("POST", "/auth/login", map[string]any{"email": "ana@example.com", "password": pw, "mode": "token"}))
+	secret, _ := enableTOTP(t, s, c, auth)
+
+	r := c.Do("POST", "/auth/login", map[string]any{"email": "ana@example.com", "password": pw}, "Sec-Fetch-Site", "same-origin")
+	if r.Status != 401 || r.Code() != "MFA_REQUIRED" {
+		t.Fatalf("cookie login: %d %s", r.Status, r.Raw)
+	}
+	ch := r.Str("challenge")
+	code := identitytest.TOTPCode(t, secret, s.k.Clock.Now())
+	// A cross-site page cannot finish it in the victim's browser (login CSRF).
+	r = c.Do("POST", "/auth/login/mfa", map[string]any{"challenge": ch, "code": code}, "Sec-Fetch-Site", "cross-site", "Origin", "https://evil.example")
+	if r.Status != 403 || r.Code() != "CROSS_ORIGIN_REJECTED" {
+		t.Fatalf("cross-site login/mfa: %d %s", r.Status, r.Raw)
+	}
+	r = c.Do("POST", "/auth/login/mfa", map[string]any{"challenge": ch, "code": code}, "Sec-Fetch-Site", "same-origin")
+	if r.Status != 200 || r.Str("access_token") != "" || !strings.Contains(r.Header.Get("Set-Cookie"), "nitro_session=") {
+		t.Fatalf("same-origin login/mfa: %d %s %v", r.Status, r.Raw, r.Header)
+	}
+	if r := c.Do("GET", "/auth/me", nil); r.Status != 200 || !strings.Contains(string(r.Raw), `"otp"`) {
+		t.Fatalf("cookie session after MFA: %d %s", r.Status, r.Raw)
+	}
+}

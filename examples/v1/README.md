@@ -8,6 +8,7 @@ Index: [`../README.md`](../README.md). Postgres comparison: [`README-db.md`](REA
 |---------|----------------|
 | [`cli-shop`](cli-shop/) | A project generated **100% by `nitrogen`** (`new` + `make:scaffold … --resource [--tenant]`), with generated tests |
 | [`conventions`](conventions/) | Zero-config tour: typed handlers, `app.CORS().ETag().Compress()`, `BasicAuth`/`APIKeyAuth`/`Skip`, Resource defaults |
+| [`identity`](identity/) | `identity` + `authz`: sign-up, login, sessions, TOTP MFA, roles, owner policy on a Resource (memory or SQLite) |
 
 ## Business Resource (v2)
 

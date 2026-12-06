@@ -40,6 +40,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   matters), with alerts by e-mail and other sessions signed out. Wrong codes are throttled per account.
   `Config.MFARequiredRoles` and `authz.MFARoles` keep roles out of sessions without a second factor.
   `identitytest.TOTPCode` for tests.
+- **`nitrogen install identity`**: env (`IDENTITY_SECRET` only in `.env`), `Identity identity.Config`
+  in the config, `internal/auth/identity.go` (SQL store migrated at boot after `install postgresql|sqlite`,
+  memory otherwise) and `internal/auth/roles.go`, wired before the routes with every Resource behind a
+  session. `nitrogen routes` and `nitrogen openapi` list the routes of `id.Mount` and `id.MountAdmin`.
+  Example `examples/v1/identity`; guides `docs/guide/identity.md` (with an OWASP ASVS checklist) and
+  `authorization.md`, in English and Portuguese.
 - `domain/money`: exact arithmetic — `Add`, `Sub`, `Times`, `Ratio` (pro-rata,
   half away from zero, big-int exact), `Neg`, `IsNegative`, `Cmp`, `Sum`,
   `Allocate` (splits without losing a cent); `ErrCurrencyMismatch`,
@@ -55,6 +61,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   recorded as a configuration error (`app.Err()`, refused at `Listen`).
 
 ### Fixed
+- **Resource commands and queries see the request.** Their handlers got a context without the HTTP request,
+  so `nitro.RequestFrom`, `authz.AuthorizeContext` and `authz.FromContext` failed there while they worked in
+  the CRUD hooks. They now carry it like the hooks.
+- **`identity`: `POST /auth/login/mfa` enforces the same-origin rule of cookie sign-ins**, so a cross-site page
+  cannot finish an MFA sign-in in the victim's browser (login CSRF).
 - **Validation of embedded structs.** Fields promoted from an embedded struct without a JSON name were reported under the struct's name (`embedded_base.name` instead of `name`, the key the client sent), and the `validate` tags of an *unexported* embedded struct were never checked although `encoding/json` decodes its fields. Both now follow `encoding/json`: promoted fields use the parent's path and are validated; an embedded struct with a JSON name (`json:"base"`) keeps its prefix.
 
 ## [2.3.0] - 2026-11-12

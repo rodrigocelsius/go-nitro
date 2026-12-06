@@ -35,7 +35,8 @@ func collectGoFiles(root string) []string {
 	return files
 }
 
-// scanProjectRoutes statically finds Get/Post/…, Resource, AuthRoutes, KeycloakAuthRoutes.
+// scanProjectRoutes statically finds Get/Post/…, Resource, AuthRoutes, KeycloakAuthRoutes
+// and identity's Mount/MountAdmin.
 func scanProjectRoutes(root string) []scannedRoute {
 	files := collectGoFiles(root)
 	if len(files) == 0 {
@@ -143,6 +144,11 @@ func scanProjectRoutes(root string) []scannedRoute {
 						}
 					}
 				}
+			}
+
+			for _, r := range identityMountRoutes(string(data), trimmed, routerVars) {
+				r.file, r.line = f, i+1
+				routes = append(routes, r)
 			}
 
 			// nitro.Resource(app, "/items", …) package helper

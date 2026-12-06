@@ -1,0 +1,205 @@
+# Identity (`identity`)
+
+**Idioma:** [Português](identity.md) · [English](../../guide/identity.md)
+
+Contas, sessões, MFA e papéis para apps go-nitro: cadastro, verificação de e-mail, login e logout, recuperação e
+troca de senha, troca de e-mail, reautenticação ("sudo"), sessões por dispositivo, TOTP com códigos de recuperação
+e papéis/permissões/políticas. É headless (só JSON), montado com uma chamada e seguro por padrão.
+Exemplo: [`examples/v1/identity`](../../../examples/v1/identity/). Autorização: [authorization.md](authorization.md).
+
+Use em qualquer app com usuários próprios. `nitro.NewAuth` ([authentication.md](authentication.md)) continua para
+setups mínimos de JWT, e Keycloak/OIDC para um provedor de identidade externo.
+
+## Instalação
+
+```bash
+nitrogen new shop --module github.com/acme/shop
+nitrogen install postgresql   # ou sqlite; sem banco, as contas ficam em memória
+nitrogen install identity
+```
+
+O `install identity` acrescenta `IDENTITY_SECRET` (aleatório, só no `.env`), `IDENTITY_APP_URL` e `SMTP_URL` aos
+arquivos de env, um campo `Identity identity.Config` no config, `internal/auth/identity.go` (setup) e
+`internal/auth/roles.go` (catálogo de exemplo), e chama `auth.SetupIdentity` no `cmd/server/main.go` antes das
+rotas. Com engine SQL, as tabelas `auth_*` são criadas no boot (idempotente). Instale o banco antes; para levar um
+app de memória para SQL depois, apague `internal/auth/identity.go` e rode `install identity` de novo.
+
+## Wiring
+
+```go
+az := authz.MustNew(Perms, Roles)               // veja authorization.md
+id, err := identity.New(cfg.Identity,           // nitro.ConfigOf lê IDENTITY_*
+    identity.WithStore(sqlstore.New(db)),       // padrão: memória
+    identity.WithAuthorizer(az),
+    identity.WithHooks(identity.Hooks{OnRegister: createProfile}),
+)
+if err := sqlstore.Migrate(ctx, db); err != nil { … } // tabelas auth_*
+
+id.Mount(app, "/auth")                          // rotas abaixo
+id.MountAdmin(app, "/admin", "users.manage")    // opcional
+app.SetDefaultResourceMiddleware(id.Middleware()) // todo Resource exige sessão
+```
+
+- `id.Middleware()` aceita o cookie de sessão ou `Authorization: Bearer`. Preenche `c.Claims()` (então
+  `c.UserID()`, `nitro.RequireRole` e `authz` funcionam) e `identity.PrincipalFrom(c)`.
+- `Resource` com `Public: true` pula o middleware padrão.
+- Outros serviços verificam os access tokens com `identity.NewVerifier` e o JWKS em `/.well-known/jwks.json`
+  (EdDSA, o padrão).
+
+## Configuração
+
+Todo valor zero é o padrão seguro: `identity.Config{Secret: s}` é uma configuração de produção completa.
+
+| Variável | Padrão | Significado |
+|----------|--------|-------------|
+| `IDENTITY_SECRET` | — (obrigatório, ≥ 32 bytes) | Segredo mestre: chave de assinatura, hash de tokens, cifra do TOTP. Trocá-lo desloga todos e invalida os segredos TOTP. |
+| `IDENTITY_APP_URL` | — | URL do front-end, base dos links de e-mail. |
+| `IDENTITY_APP_NAME` | issuer | Nome do produto nos e-mails e nos apps autenticadores. |
+| `IDENTITY_ISSUER` / `IDENTITY_AUDIENCE` | `nitro-identity` | `iss` / `aud` do JWT. |
+| `IDENTITY_SIGNING_ALG` | `EdDSA` | Ou `HS256` para um serviço só. |
+| `IDENTITY_ACCESS_TTL` | `15m` | Validade do access token. |
+| `IDENTITY_SESSION_IDLE` / `_ABSOLUTE` | `168h` / `720h` | Limites da sessão (`IDENTITY_REMEMBER_*`: `720h` / `2160h` com "lembrar de mim"). |
+| `IDENTITY_SUDO_TTL` | `10m` | Quanto tempo uma confirmação de senha libera ações sensíveis. |
+| `IDENTITY_SKIP_EMAIL_VERIFICATION` | `false` | Deixa contas não verificadas entrarem (apps internos). |
+| `IDENTITY_TRUSTED_ORIGINS` | — | Origens que podem escrever com o cookie (SPA em outro subdomínio). |
+| `IDENTITY_IP_RATE_LIMIT` | `30` por `1m` | Requisições por IP às rotas públicas. |
+| `IDENTITY_LOGIN_MAX_FAILURES` | `10` por `15m` | Senhas erradas por conta antes do `429`. |
+| `IDENTITY_MFA_MAX_FAILURES` | `5` | Códigos errados por conta por janela de login. |
+| `IDENTITY_MFA_REQUIRED_ROLES` | — | Papéis que só valem depois de um segundo fator. |
+| `IDENTITY_PASSWORD_MIN` / `_MAX` | `12` / `128` | Tamanho em caracteres; senhas comuns são recusadas. |
+| `IDENTITY_AUDIT` | `false` | Grava todo evento e serve `GET /auth/me/activity`. |
+| `IDENTITY_LOCALE` | `en` | Idioma dos e-mails: `en` ou `pt-BR`. |
+| `SMTP_URL`, `SMTP_FROM` | — | `smtp://user:pass@host:587` (STARTTLS) ou `smtps://…:465`. Sem ele, os e-mails vão para o log. |
+| `IDENTITY_DEVELOPMENT` | a partir de `NITRO_ENV` | Cookie sem `Secure`/`__Host-` para `http://localhost`. |
+
+## Rotas
+
+As rotas públicas são limitadas por IP. As autenticadas aceitam o cookie ou um bearer token; escritas com cookie
+precisam vir da mesma origem (ou de `TrustedOrigins`).
+
+| Rota | Corpo | Resposta |
+|------|-------|----------|
+| `POST /register` | `email`, `password`, `name` | sempre `202` (sem enumeração de contas) |
+| `POST /verify-email` · `/verify-email/resend` | `token` · `email` | `200` · `202` |
+| `POST /login` | `email`, `password`, `remember`, `mode` (`cookie`/`token`) | `200` credenciais, ou `401 MFA_REQUIRED` com um `challenge` |
+| `POST /login/mfa` | `challenge`, `code` (TOTP ou código de recuperação) | `200` credenciais |
+| `POST /refresh` | `refresh_token` | `200` novo par (rotação) |
+| `POST /logout` · `/logout-all` | — · `keep_current` | `204` · `{"revoked": n}` |
+| `POST /password/forgot` · `/password/reset` | `email` · `token`, `password` | `202` · `200` (encerra todas as sessões) |
+| `POST /password/change` | `current_password`, `new_password` | `200` credenciais novas (as outras sessões acabam) |
+| `POST /confirm-password` | `password` | `200` com `sudo_until` |
+| `POST /email/change` · `/email/confirm` | `email` (sudo) · `token` | `202` · `200` |
+| `GET` · `PATCH` · `DELETE /me` | — · `name` · `email` (sudo, confirma o endereço) | conta, sessão, papéis, `permissions` |
+| `GET /me/activity` | `?limit=` | eventos recentes (`IDENTITY_AUDIT`) |
+| `GET /sessions` · `DELETE /sessions/:id` | — | lista de dispositivos · revoga um |
+| `POST /tenant` | `tenant_id` | troca o tenant ativo ([authorization.md](authorization.md)) |
+| `GET /mfa` | — | `totp`, `enabled_at`, `recovery_codes_left` |
+| `POST /mfa/totp` · `/mfa/totp/confirm` | — (sudo) · `setup_token`, `code` | segredo + URI `otpauth://` · 10 códigos de recuperação |
+| `DELETE /mfa/totp` · `POST /mfa/recovery-codes` | `code` (sudo) | desliga o TOTP · novos códigos |
+| `GET /.well-known/jwks.json` | — | chaves públicas (EdDSA) |
+
+Credenciais: `{"account", "session"}` e, no modo token, `access_token`, `refresh_token`, `token_type`,
+`expires_in`. No modo cookie a sessão vai num cookie `HttpOnly`, `SameSite=Lax`, `__Host-`. Sem `mode`,
+navegadores (que mandam `Sec-Fetch-Site`) recebem o cookie e os demais clientes, os tokens.
+
+Os erros usam o JSON de erro do framework com um `code`: `INVALID_CREDENTIALS`, `EMAIL_NOT_VERIFIED`,
+`TOO_MANY_ATTEMPTS` (com `Retry-After`), `TOKEN_INVALID`, `WEAK_PASSWORD`, `REAUTH_REQUIRED`, `SESSION_REVOKED`,
+`UNAUTHENTICATED`, `CROSS_ORIGIN_REJECTED`, `MFA_REQUIRED`, `MFA_INVALID_CODE`, `MFA_ALREADY_ENABLED`,
+`MFA_NOT_ENABLED`, `EMAIL_TAKEN`, `INVALID_INPUT`.
+
+## Sessões
+
+- Uma tabela para os dois tipos: lista de dispositivos, logout e revogação funcionam igual para cookie e token.
+- O refresh token gira a cada uso. Apresentar um antigo depois de `IDENTITY_REFRESH_REUSE_GRACE` (10 s) revoga a
+  sessão (evento `refresh_reused`): um token roubado para de funcionar para todos.
+- Uma sessão revogada derruba o bearer token em até `IDENTITY_SESSION_CACHE_TTL` (15 s) nas outras réplicas, e na
+  hora na réplica que revogou.
+- Ações sensíveis (troca de e-mail, exclusão da conta, MFA) exigem a senha confirmada nos últimos
+  `IDENTITY_SUDO_TTL`, ou um login recente: senão `403 REAUTH_REQUIRED`.
+- Reset de senha, desativação da conta e reuso de refresh encerram todas as sessões. A troca de senha também, e
+  dá uma nova ao dispositivo atual; ligar ou desligar o MFA encerra as outras sessões.
+
+## MFA (TOTP)
+
+1. `POST /auth/mfa/totp` (sudo) devolve `secret`, `uri` (mostre como QR code) e `setup_token`.
+2. `POST /auth/mfa/totp/confirm {"setup_token", "code"}` liga o TOTP e devolve 10 códigos de recuperação, exibidos
+   uma vez. As outras sessões são encerradas e o usuário recebe um e-mail.
+3. A partir daí `POST /auth/login` responde `401 MFA_REQUIRED` com `challenge` (válido por 5 min); o cliente envia
+   `POST /auth/login/mfa {"challenge", "code"}`.
+
+Um código vale uma vez, também entre réplicas; aceita ±30 s de diferença de relógio. Os códigos de recuperação
+(`xxxxx-xxxxx`, sem diferenciar maiúsculas e espaços) são de uso único e avisam o usuário por e-mail. Desligar o TOTP
+ou gerar novos códigos exige sudo e um código atual. O segredo é guardado cifrado (AES-256-GCM, preso à conta). O
+`amr` da sessão é `["pwd","otp"]` (ou `"mfa"` com código de recuperação): papéis em `IDENTITY_MFA_REQUIRED_ROLES`
+ou `authz.MFARoles` só valem aí, e `authz.RequireMFA()` verifica isso.
+
+## Hooks e eventos
+
+```go
+identity.Hooks{
+    OnRegister:      func(ctx, a) error { return profiles.Create(ctx, a.ID) }, // mesma transação
+    OnDeleteAccount: func(ctx, a) error { return profiles.Delete(ctx, a.ID) },
+    OnEvent:         func(ctx, e identity.Event) { metrics.Inc(string(e.Type)) }, // depois do commit
+    TenantMember:    func(ctx, accountID, tenantID) (bool, error) { … },
+}
+```
+
+Eventos: `registered`, `email_verified`, `login_succeeded`, `login_failed` (com `reason`), `logout`,
+`logout_all`, `session_revoked`, `refresh_reused`, `password_reset`, `password_changed`, `sudo_confirmed`,
+`email_change_requested`, `email_changed`, `profile_updated`, `account_deleted`, `account_disabled`,
+`account_enabled`, `role_assigned`, `role_unassigned`, `tenant_switched`, `mfa_enabled`, `mfa_disabled`,
+`recovery_code_used`, `recovery_codes_regenerated`. Os templates de e-mail (en, pt-BR) são trocados com
+`identity.WithMailTemplate(locale, kind, subject, body)`.
+
+## Produção
+
+- **Store:** `identity/sqlstore` (Postgres, SQLite; BLinq). `sqlstore.WithPrefix("acme_")` renomeia as tabelas;
+  o `Migrate` mantém a própria tabela de versões, separada das migrations do app.
+- **Várias réplicas:** `identity/redislimiter` compartilha os limites via Redis/Valkey
+  (`identity.WithLimiter(redislimiter.New(rdb))`); cai para memória enquanto o Redis estiver fora.
+- **Segredo:** gere com `openssl rand -hex 32`, guarde num gerenciador de segredos e mantenha estável.
+- **Origens:** um SPA em outro subdomínio precisa de `IDENTITY_TRUSTED_ORIGINS` e CORS com credenciais.
+- **Administração de contas:** `MountAdmin`, ou `id.DisableAccount`, `id.AssignRole`, … no seu código.
+
+## Testes
+
+```go
+k := identitytest.New(t, identity.Config{SkipEmailVerification: true}) // memória, relógio e mailer falsos
+app := nitro.New(); k.ID.Mount(app, "/auth")
+c := identitytest.NewClient(t, identitytest.Serve(t, app))
+r := c.Do("POST", "/auth/login", map[string]any{"email": e, "password": pw, "mode": "token"})
+k.Clock.Advance(16 * time.Minute)               // expira o access token
+link := k.Mailer.Token(e, identity.MailVerifyEmail)
+code := identitytest.TOTPCode(t, secret, k.Clock.Now())
+```
+
+`identitytest.StoreSuite(t, newStore)` verifica um `identity.Store` próprio contra o contrato.
+
+## Checklist de segurança (OWASP ASVS 5.0)
+
+Cada item aponta o teste que o cobre (em `identity/`, salvo indicação), agrupado pelos capítulos do ASVS: V6
+(Autenticação), V7 (Gestão de sessão) e V8 (Autorização).
+
+| ASVS | Requisito | Coberto por |
+|------|-----------|-------------|
+| V6 | Senhas de 12 a 128 caracteres, qualquer caractere; senhas comuns e de contexto recusadas | `TestPasswordPolicy`, `TestRegisterValidation` |
+| V6 | Senhas guardadas com argon2id; bcrypt legado verificado e atualizado | `TestArgon2idHashVerify`, `TestLegacyBcryptVerifiesAndNeedsRehash`, `TestLegacyHashIsUpgradedOnLogin` |
+| V6 | Sem enumeração de contas no cadastro, login, recuperação e reenvio | `TestHTTPNoEnumeration`, `TestRegisterExistingIsUniform`, `TestLoginFailuresAreUniformAndThrottled` |
+| V6 | Força bruta limitada por conta e por IP, com `Retry-After`, sem bloqueio permanente | `TestLoginFailuresAreUniformAndThrottled`, `TestHTTPRateLimitRetryAfter`, `TestHTTPAccountThrottleRetryAfter`, `redislimiter: TestLoginLockout` |
+| V6 | Tokens de recuperação aleatórios, de uso único, curtos, com hash em repouso; o reset encerra todas as sessões | `TestForgotAndResetPassword`, `TestHTTPRecoveryFlows`, `TestTokensAndSessionTokens` |
+| V6 | Limite de e-mails por endereço para verificação e reset | `TestMailCapPerAddress` |
+| V6 | Usuário avisado de troca de senha, de e-mail e de MFA | `TestChangePassword`, `TestSudoAndEmailChange`, `TestMFAFlow` |
+| V6 | TOTP conforme a RFC 6238, uso único (também concorrente), ±1 passo, limitado | `otp: TestRFC6238Vectors`, `TestVerifyWindowAndReplay`; `TestMFAFlow`, `TestMFAConcurrentCode`, `TestMFABruteForceAndDrift` |
+| V6 | Segredos de MFA cifrados e presos à conta; códigos de recuperação com hash e de uso único | `TestSealBindsAccountAndPurpose`, `TestMFAChallengeIntegrity`, `TestMFAFlow`, `sqlstore: TestMFAOnPostgres` |
+| V6 | Reautenticação antes de ações sensíveis | `TestHTTPSudoAndSessions`, `TestSudoAndEmailChange`, `TestPasswordConfirmThrottle` |
+| V7 | Tokens de sessão aleatórios, com hash em repouso; cookie `HttpOnly`, `Secure`, `SameSite`, `__Host-` | `TestTokensAndSessionTokens`, `TestHTTPProductionCookieAttributes` |
+| V7 | Timeouts de inatividade e absoluto; logout e logout em todos os dispositivos | `TestSessionTimeouts`, `TestLogoutAndLogoutAll` |
+| V7 | Usuário lista e revoga suas sessões; a revogação alcança bearer tokens | `TestSessionsListAndRevoke`, `TestHTTPTokenFlow` |
+| V7 | Rotação do refresh token com detecção de reuso, um vencedor sob concorrência | `TestRefreshRotationAndReuse`, `TestConcurrentRefreshHasOneWinner` |
+| V7 | Sessões encerradas no reset de senha, na desativação da conta e em mudanças de MFA | `TestForgotAndResetPassword`, `TestDisableRevokesSessions`, `TestMFAFlow` |
+| V7 | Requisições cross-site não fazem login nem escrevem com o cookie (também depois do MFA) | `TestHTTPCrossOriginProtection`, `TestMFACookieLoginIsSameOrigin` |
+| V8 | Negar por padrão; permissões não declaradas falham no boot ou fecham | `authz: TestBootValidation`, `TestNotInstalledFailsClosed` |
+| V8 | Políticas por registro (dono) em rotas e Resources | `authz: TestPolicies`, `TestResourceGuard`; `examples/v1/identity` |
+| V8 | Isolamento de tenant; papéis por tenant; admins de tenant confinados | `TestTenantRolesAndSwitch`, `TestTenantIsolationOnResource`, `TestMountAdmin` |
+| V8 | Mudanças de papel chegam aos tokens vivos; admins não escalam privilégio | `TestRoleChangesReachLiveTokens`, `authz: TestCoversPreventsEscalation` |
+| V8 | Papéis sensíveis exigem MFA | `TestMFARoles`, `TestMFARequiredRoles`, `authz: TestBypassAndMFA` |

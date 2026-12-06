@@ -1,5 +1,7 @@
 # Authorization (`identity/authz`)
 
+**Language:** [English](authorization.md) · [Português](../pt/guide/authorization.md)
+
 Declare permissions and roles once; check them on routes, on Resources and on single records.
 The package lives in the `identity` module (`github.com/rodrigocelsius/go-nitro/identity/v2/authz`) but does not
 depend on it: it reads the caller from `c.Claims()`, so it works behind `identity`, `nitro.JWTMiddleware` or any
@@ -94,7 +96,7 @@ if err := authz.Authorize(c, "products.update", product); err != nil {
     return err // 403
 }
 
-// in Resource hooks (the request is reachable from ctx)
+// in Resource hooks and commands (the request is reachable from ctx)
 nitro.ResourceConfig{
     BeforeUpdate: func(ctx context.Context, e any) error { return authz.AuthorizeContext(ctx, "products.update", e) },
     BeforeCreate: func(ctx context.Context, e any) error {
@@ -134,8 +136,9 @@ id.AssignRole(ctx, accountID, "seller", "")        // seller everywhere
 - `nitro.TenantModel` Resources are scoped by the token's tenant, so a record of another tenant answers 404.
 - Changing roles bumps `azv`. A token issued before the change uses the new roles at its next request: at once
   in the process that made the change, within `SessionCacheTTL` (15 s by default) in the others.
-- Roles marked `authz.MFARoles` count only in sessions authenticated with a second factor (`amr` with `otp`,
-  `webauthn`, …): elsewhere they are left out of the token, of `/auth/me` and of the checks.
+- Roles marked `authz.MFARoles` (or listed in `IDENTITY_MFA_REQUIRED_ROLES`) count only in sessions authenticated
+  with a second factor (`amr` with `otp`, `mfa`, `webauthn`, …): elsewhere they are left out of the token, of
+  `/auth/me` and of the checks. Users turn TOTP on at `POST /auth/mfa/totp` ([identity.md](identity.md#mfa-totp)).
 
 `GET /auth/me` returns the active `tenant_id`, the roles and, with an Authorizer, the effective `permissions`.
 

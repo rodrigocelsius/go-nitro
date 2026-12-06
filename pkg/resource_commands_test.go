@@ -190,3 +190,48 @@ func TestResourceCommands_RolesWhenPredicate(t *testing.T) {
 		t.Fatalf("anonymous = %d, want 401", resp.StatusCode())
 	}
 }
+
+// Commands and queries reach the request through their context, like the
+// CRUD hooks (authorization per record, tenant, audit).
+func TestResourceCommandsSeeRequest(t *testing.T) {
+	repo := nitro.NewMemoryRepo[bizOrder]()
+	seen := map[string]string{}
+	who := func(ctx context.Context) string {
+		c, ok := nitro.RequestFrom(ctx)
+		if !ok {
+			return "<none>"
+		}
+		return c.Header("X-Who")
+	}
+	app := nitro.New(nitro.Config{DisableDefaults: true})
+	app.Resource("/orders", &bizOrder{}, nitro.AdaptRepo(repo), &nitro.ResourceConfig{
+		NoCache: true,
+		Public:  true,
+		Commands: nitro.Commands(
+			nitro.Cmd("touch", func(ctx context.Context, id string) (*bizOrder, error) {
+				seen["item"] = who(ctx)
+				return repo.FindByID(ctx, id)
+			}),
+			nitro.Cmd("batch", func(ctx context.Context, in struct {
+				N int `json:"n"`
+			}) (*bizOrder, error) {
+				seen["collection"] = who(ctx)
+				return &bizOrder{}, nil
+			}),
+		),
+		Queries: nitro.Queries(nitro.Q("mine", func(ctx context.Context, _ nitro.Page) ([]bizOrder, error) {
+			seen["query"] = who(ctx)
+			return nil, nil
+		})),
+	})
+	tc := nitro.NewTestClient(app).WithHeader("X-Who", "ana")
+	id := jsonField(t, tc.PostJSON(t, "/orders", map[string]any{"customer_id": "c1"}).Body(), "id")
+	tc.AssertStatus(t, tc.Post(t, "/orders/"+id+"/touch", ""), 200)
+	tc.AssertStatus(t, tc.PostJSON(t, "/orders/batch", map[string]int{"n": 1}), 201)
+	tc.AssertStatus(t, tc.Get(t, "/orders/queries/mine"), 200)
+	for _, k := range []string{"item", "collection", "query"} {
+		if seen[k] != "ana" {
+			t.Errorf("%s handler: request = %q", k, seen[k])
+		}
+	}
+}

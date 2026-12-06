@@ -49,8 +49,10 @@ func makeQueryHandler(q ResourceQuery, cfg *ResourceConfig) Handler {
 			maxPer, maxPage = cfg.MaxPerPage, cfg.MaxPage
 		}
 		page := pageFrom(c, defaultPerPage(cfg), maxPer, maxPage)
+		// Like the CRUD hooks, the handler can reach the request
+		// (nitro.RequestFrom: caller, tenant) through its context.
 		results, err := callHandler(c, q.fn, []reflect.Value{
-			reflect.ValueOf(c.Context()),
+			reflect.ValueOf(domain.WithRequest(c.Context(), &c.Ctx)),
 			reflect.ValueOf(page),
 		})
 		if err != nil {
@@ -75,7 +77,8 @@ func makeCommandHandler(
 		// one transaction when the repository supports it (ResourceConfig.NoTx
 		// opts out). The response is written only after COMMIT.
 		var results []reflect.Value
-		err := domain.RunInTx(c.Context(), resourceTransactor(repo, cfg), func(ctx context.Context) error {
+		reqCtx := domain.WithRequest(c.Context(), &c.Ctx) // nitro.RequestFrom in the handler
+		err := domain.RunInTx(reqCtx, resourceTransactor(repo, cfg), func(ctx context.Context) error {
 			var entity any
 			var id string
 			if kind == commandItem {
