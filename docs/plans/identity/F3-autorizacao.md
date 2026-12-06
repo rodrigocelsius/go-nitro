@@ -44,4 +44,4 @@ Objetivo: o app declara permissões, papéis e políticas uma vez; o módulo apl
 ## Conclusão
 
 - Status: ✅
-- Commit: (este commit)
+- Commit: `bbd1e7e`
