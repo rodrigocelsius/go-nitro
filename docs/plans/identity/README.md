@@ -21,7 +21,7 @@ checklist da fase marcado aqui e no arquivo da fase, e **um commit + push na `ma
 
 | Fase | Arquivo | Status | Commit |
 |------|---------|--------|--------|
-| F0 — Preparação | [`F0-preparacao.md`](F0-preparacao.md) | ✅ concluída | — |
+| F0 — Preparação | [`F0-preparacao.md`](F0-preparacao.md) | ✅ concluída | `aa734fc` |
 | F1 — Núcleo de autenticação | [`F1-nucleo-autenticacao.md`](F1-nucleo-autenticacao.md) | ⬜ pendente | — |
 | F2 — Persistência e produção | [`F2-persistencia-producao.md`](F2-persistencia-producao.md) | ⬜ pendente | — |
 | F3 — Autorização | [`F3-autorizacao.md`](F3-autorizacao.md) | ⬜ pendente | — |

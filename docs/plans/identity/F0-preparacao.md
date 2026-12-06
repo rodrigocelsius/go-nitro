@@ -27,4 +27,4 @@ Objetivo: o módulo existe, compila, entra no CI e tem as decisões registradas.
 ## Conclusão
 
 - Status: ✅
-- Commit: —
+- Commit: `aa734fc`
