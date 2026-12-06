@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS {{.P}}accounts (
     sessions_since    {{.TS}},
     authz_version     BIGINT    NOT NULL DEFAULT 0,
     tenant_id         TEXT      NOT NULL DEFAULT '',
+    mfa_secret        TEXT      NOT NULL DEFAULT '',
+    mfa_enabled_at    {{.TS}},
+    mfa_last_step     BIGINT    NOT NULL DEFAULT 0,
     last_sign_in_at   {{.TS}},
     created_at        {{.TS}}   NOT NULL,
     updated_at        {{.TS}}   NOT NULL
@@ -65,6 +68,15 @@ CREATE TABLE IF NOT EXISTS {{.P}}role_assignments (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS {{.P}}role_assignments_key ON {{.P}}role_assignments (account_id, role, tenant_id);
 
+CREATE TABLE IF NOT EXISTS {{.P}}recovery_codes (
+    id         {{.UUID}} PRIMARY KEY,
+    account_id {{.UUID}} NOT NULL REFERENCES {{.P}}accounts (id) ON DELETE CASCADE,
+    code_hash  TEXT      NOT NULL,
+    used_at    {{.TS}},
+    created_at {{.TS}}   NOT NULL
+);
+CREATE INDEX IF NOT EXISTS {{.P}}recovery_codes_account_idx ON {{.P}}recovery_codes (account_id);
+
 CREATE TABLE IF NOT EXISTS {{.P}}audit (
     id         {{.UUID}} PRIMARY KEY,
     account_id {{.UUID}} NOT NULL REFERENCES {{.P}}accounts (id) ON DELETE CASCADE,
@@ -83,6 +95,7 @@ CREATE INDEX IF NOT EXISTS {{.P}}audit_created_idx ON {{.P}}audit (created_at);
 -- +goose Down
 
 DROP TABLE IF EXISTS {{.P}}audit;
+DROP TABLE IF EXISTS {{.P}}recovery_codes;
 DROP TABLE IF EXISTS {{.P}}role_assignments;
 DROP TABLE IF EXISTS {{.P}}sessions;
 DROP TABLE IF EXISTS {{.P}}tokens;

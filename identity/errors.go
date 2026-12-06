@@ -47,7 +47,13 @@ var (
 	ErrCrossOrigin        = newError(http.StatusForbidden, "CROSS_ORIGIN_REJECTED", "cross-origin request rejected")
 	ErrInvalidInput       = newError(http.StatusUnprocessableEntity, "INVALID_INPUT", "invalid input")
 	ErrNotFound           = newError(http.StatusNotFound, "NOT_FOUND", "not found")
-	ErrEmailTaken         = newError(http.StatusConflict, "EMAIL_TAKEN", "the email address is already in use")
+	// ErrMFARequired: the password was right; finish with POST /login/mfa.
+	// Login returns it as *MFAChallenge, which carries the challenge.
+	ErrMFARequired       = newError(http.StatusUnauthorized, "MFA_REQUIRED", "two-factor authentication required")
+	ErrMFAInvalidCode    = newError(http.StatusUnauthorized, "MFA_INVALID_CODE", "invalid or already used code")
+	ErrMFAAlreadyEnabled = newError(http.StatusConflict, "MFA_ALREADY_ENABLED", "two-factor authentication is already on")
+	ErrMFANotEnabled     = newError(http.StatusConflict, "MFA_NOT_ENABLED", "two-factor authentication is off")
+	ErrEmailTaken        = newError(http.StatusConflict, "EMAIL_TAKEN", "the email address is already in use")
 )
 
 // invalidInput is ErrInvalidInput with a specific message.
@@ -79,3 +85,24 @@ var (
 	// ErrStaleSession: the session changed since it was read (optimistic lock).
 	ErrStaleSession = errors.New("identity: stale session")
 )
+
+// MFAChallenge is the error Login returns when the account has a second
+// factor: send Challenge with a code to LoginMFA (POST /login/mfa). It
+// matches ErrMFARequired with errors.Is.
+type MFAChallenge struct {
+	Challenge string
+	Methods   []string // "totp", "recovery_code"
+	ExpiresIn int      // seconds
+}
+
+func (e *MFAChallenge) Error() string   { return ErrMFARequired.Message }
+func (e *MFAChallenge) StatusCode() int { return ErrMFARequired.Status }
+func (e *MFAChallenge) Body() any {
+	return map[string]any{
+		"error": ErrMFARequired.Message, "code": ErrMFARequired.Code, "mfa_required": true,
+		"challenge": e.Challenge, "methods": e.Methods, "expires_in": e.ExpiresIn,
+	}
+}
+
+// Is matches ErrMFARequired.
+func (e *MFAChallenge) Is(target error) bool { return errors.Is(ErrMFARequired, target) }

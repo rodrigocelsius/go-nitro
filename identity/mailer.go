@@ -18,6 +18,9 @@ const (
 	MailConfirmEmailChange = "confirm_email_change"
 	MailEmailChanged       = "email_changed"
 	MailAccountDeleted     = "account_deleted"
+	MailMFAEnabled         = "mfa_enabled"
+	MailMFADisabled        = "mfa_disabled"
+	MailRecoveryCodeUsed   = "recovery_code_used"
 )
 
 // Message is one transactional e-mail.
@@ -101,6 +104,18 @@ var mailTemplates = map[string]map[string]mailTemplate{
 			"Your account was deleted",
 			"Hello{{if .Name}} {{.Name}}{{end}},\n\nYour {{.App}} account and its sessions were deleted.\n",
 		},
+		MailMFAEnabled: {
+			"Two-factor authentication is on",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nTwo-factor authentication was turned on for your {{.App}} account and your other sessions were signed out.\nIf it was not you, reset your password and contact support now.\n",
+		},
+		MailMFADisabled: {
+			"Two-factor authentication is off",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nTwo-factor authentication was turned off for your {{.App}} account and your other sessions were signed out.\nIf it was not you, reset your password and contact support now.\n",
+		},
+		MailRecoveryCodeUsed: {
+			"A recovery code was used",
+			"Hello{{if .Name}} {{.Name}}{{end}},\n\nA recovery code was used to sign in to your {{.App}} account.\nIf it was not you, reset your password and generate new recovery codes now.\n",
+		},
 	},
 	"pt-BR": {
 		MailVerifyEmail: {
@@ -130,6 +145,18 @@ var mailTemplates = map[string]map[string]mailTemplate{
 		MailAccountDeleted: {
 			"Sua conta foi excluída",
 			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nSua conta no {{.App}} e as sessões dela foram excluídas.\n",
+		},
+		MailMFAEnabled: {
+			"Verificação em duas etapas ativada",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nA verificação em duas etapas foi ativada na sua conta no {{.App}} e as suas outras sessões foram encerradas.\nSe não foi você, redefina sua senha e fale com o suporte agora.\n",
+		},
+		MailMFADisabled: {
+			"Verificação em duas etapas desativada",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nA verificação em duas etapas foi desativada na sua conta no {{.App}} e as suas outras sessões foram encerradas.\nSe não foi você, redefina sua senha e fale com o suporte agora.\n",
+		},
+		MailRecoveryCodeUsed: {
+			"Um código de recuperação foi usado",
+			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nUm código de recuperação foi usado para entrar na sua conta no {{.App}}.\nSe não foi você, redefina sua senha e gere novos códigos de recuperação agora.\n",
 		},
 	},
 }

@@ -20,7 +20,13 @@ type MemoryStore struct {
 	tokens   map[string]*Token // id → token
 	sessions map[string]*Session
 	roles    map[roleKey]struct{}
+	recovery map[string][]memRecovery // account id → codes
 	events   []Event
+}
+
+type memRecovery struct {
+	hash string
+	used bool
 }
 
 type roleKey struct{ account, role, tenant string }
@@ -33,6 +39,7 @@ func NewMemoryStore() *MemoryStore {
 		tokens:   map[string]*Token{},
 		sessions: map[string]*Session{},
 		roles:    map[roleKey]struct{}{},
+		recovery: map[string][]memRecovery{},
 	}
 }
 
@@ -175,14 +182,91 @@ func (m *MemoryStore) AccountByEmail(_ context.Context, email string) (*Account,
 func (m *MemoryStore) UpdateAccount(ctx context.Context, a *Account) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.accounts[a.ID]; !ok {
+	cur, ok := m.accounts[a.ID]
+	if !ok {
 		return ErrRecordNotFound
 	}
 	if owner, taken := m.byEmail[a.Email]; taken && owner != a.ID {
 		return ErrDuplicateEmail
 	}
-	m.putAccount(ctx, a.clone())
+	c := a.clone()
+	c.AuthzVersion, c.MFALastStep = cur.AuthzVersion, cur.MFALastStep
+	m.putAccount(ctx, c)
 	return nil
+}
+
+func (m *MemoryStore) AdvanceMFAStep(ctx context.Context, accountID string, step int64) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a, ok := m.accounts[accountID]
+	if !ok {
+		return false, ErrRecordNotFound
+	}
+	if step <= a.MFALastStep {
+		return false, nil
+	}
+	c := a.clone()
+	c.MFALastStep = step
+	m.putAccount(ctx, c)
+	return true, nil
+}
+
+// setRecovery swaps the account's codes (copy on write, undoable).
+func (m *MemoryStore) setRecovery(ctx context.Context, accountID string, codes []memRecovery) {
+	prev, had := m.recovery[accountID]
+	if len(codes) == 0 {
+		delete(m.recovery, accountID)
+	} else {
+		m.recovery[accountID] = codes
+	}
+	m.record(ctx, func() {
+		if had {
+			m.recovery[accountID] = prev
+		} else {
+			delete(m.recovery, accountID)
+		}
+	})
+}
+
+func (m *MemoryStore) ReplaceRecoveryCodes(ctx context.Context, accountID string, hashes []string, _ time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.accounts[accountID]; !ok {
+		return ErrRecordNotFound
+	}
+	codes := make([]memRecovery, 0, len(hashes))
+	for _, h := range hashes {
+		codes = append(codes, memRecovery{hash: h})
+	}
+	m.setRecovery(ctx, accountID, codes)
+	return nil
+}
+
+func (m *MemoryStore) UseRecoveryCode(ctx context.Context, accountID, hash string, _ time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cur := m.recovery[accountID]
+	for i, c := range cur {
+		if !c.used && c.hash == hash {
+			next := slices.Clone(cur)
+			next[i].used = true
+			m.setRecovery(ctx, accountID, next)
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (m *MemoryStore) RecoveryCodesLeft(_ context.Context, accountID string) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, c := range m.recovery[accountID] {
+		if !c.used {
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (m *MemoryStore) DeleteAccount(ctx context.Context, id string) error {
@@ -195,6 +279,7 @@ func (m *MemoryStore) DeleteAccount(ctx context.Context, id string) error {
 	delete(m.accounts, id)
 	delete(m.byEmail, a.Email)
 	m.record(ctx, func() { m.accounts[id] = a; m.byEmail[a.Email] = id })
+	m.setRecovery(ctx, id, nil)
 	for tid, t := range m.tokens {
 		if t.AccountID == id {
 			delete(m.tokens, tid)

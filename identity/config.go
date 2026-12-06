@@ -80,6 +80,15 @@ type Config struct {
 	// Defaults 10 per 15m.
 	LoginMaxFailures   int           `env:"IDENTITY_LOGIN_MAX_FAILURES"`
 	LoginFailureWindow time.Duration `env:"IDENTITY_LOGIN_FAILURE_WINDOW"`
+	// MFAMaxFailures wrong second-factor codes per account within
+	// LoginFailureWindow block further codes (429). Default 5.
+	MFAMaxFailures int `env:"IDENTITY_MFA_MAX_FAILURES"`
+	// MFAChallengeTTL bounds the step between the password and the code.
+	// Default 5m.
+	MFAChallengeTTL time.Duration `env:"IDENTITY_MFA_CHALLENGE_TTL"`
+	// MFARequiredRoles only count in sessions that passed a second factor
+	// (like authz.MFARoles, without an Authorizer).
+	MFARequiredRoles []string `env:"IDENTITY_MFA_REQUIRED_ROLES"`
 	// MailPerAddress caps verification / reset e-mails per address per
 	// MailWindow; extra requests still answer 202. Defaults 3 per 15m.
 	MailPerAddress int           `env:"IDENTITY_MAIL_PER_ADDRESS"`
@@ -168,6 +177,10 @@ func (c *Config) applyDefaults() {
 		c.LoginMaxFailures = 10
 	}
 	def(&c.LoginFailureWindow, 15*time.Minute)
+	if c.MFAMaxFailures <= 0 {
+		c.MFAMaxFailures = 5
+	}
+	def(&c.MFAChallengeTTL, 5*time.Minute)
 	if c.MailPerAddress <= 0 {
 		c.MailPerAddress = 3
 	}

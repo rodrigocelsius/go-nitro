@@ -249,19 +249,37 @@ func (id *Identity) Login(ctx context.Context, in LoginInput, m Meta) (*Credenti
 	}
 	_ = id.limiter.Reset(ctx, key)
 
-	var creds *Credentials
-	err = id.store.InTx(ctx, func(ctx context.Context) error {
-		now := id.now()
-		if rehash {
-			if h, err := id.hasher.Hash(pw); err == nil {
-				a.PasswordHash = h
+	newHash := ""
+	if rehash {
+		if h, err := id.hasher.Hash(pw); err == nil {
+			newHash = h
+		}
+	}
+	if a.MFAEnabled() {
+		if newHash != "" {
+			a.PasswordHash = newHash
+			if err := id.store.UpdateAccount(ctx, a); err != nil {
+				return nil, internal(err)
 			}
+		}
+		return nil, id.challenge(a, in.Kind, in.Remember)
+	}
+	return id.finishLogin(ctx, a, in.Kind, in.Remember, []string{AMRPassword}, newHash, m)
+}
+
+// finishLogin records the sign-in and starts the session.
+func (id *Identity) finishLogin(ctx context.Context, a *Account, kind SessionKind, remember bool, amr []string, newHash string, m Meta) (*Credentials, error) {
+	var creds *Credentials
+	err := id.store.InTx(ctx, func(ctx context.Context) error {
+		now := id.now()
+		if newHash != "" {
+			a.PasswordHash = newHash
 		}
 		a.LastSignInAt, a.UpdatedAt = &now, now
 		if err := id.store.UpdateAccount(ctx, a); err != nil {
 			return err
 		}
-		c, err := id.startSession(ctx, a, in.Kind, in.Remember, []string{AMRPassword}, m)
+		c, err := id.startSession(ctx, a, kind, remember, amr, m)
 		if err != nil {
 			return err
 		}

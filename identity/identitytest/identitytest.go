@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/rodrigocelsius/go-nitro/identity/v2"
+	"github.com/rodrigocelsius/go-nitro/identity/v2/otp"
 	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
 )
 
@@ -235,4 +236,15 @@ func (c *Client) Do(method, path string, body any, headers ...string) *Response 
 		_ = json.Unmarshal(raw, &out.Body)
 	}
 	return out
+}
+
+// TOTPCode returns the current code for a base32 secret (TOTPSetup.Secret)
+// at the kit clock's time, as an authenticator app would show it.
+func TOTPCode(t testing.TB, secret string, at time.Time) string {
+	t.Helper()
+	s, err := otp.DecodeSecret(secret)
+	if err != nil {
+		t.Fatalf("identitytest: %v", err)
+	}
+	return otp.Code(s, otp.Step(at))
 }

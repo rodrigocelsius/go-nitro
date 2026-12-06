@@ -2,8 +2,10 @@ package sqlstore_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -43,7 +45,7 @@ func openPostgres(t *testing.T) (*sqladapter.DB, string) {
 	t.Cleanup(db.Close)
 	prefix := fmt.Sprintf("t%d_%d_", time.Now().UnixNano()%1_000_000, pgSeq.Add(1))
 	t.Cleanup(func() {
-		for _, tbl := range []string{"audit", "role_assignments", "sessions", "tokens", "accounts", "schema_migrations"} {
+		for _, tbl := range []string{"audit", "recovery_codes", "role_assignments", "sessions", "tokens", "accounts", "schema_migrations"} {
 			_, _ = sqlstore.StdDB(db).ExecContext(context.Background(), "DROP TABLE IF EXISTS "+prefix+tbl+" CASCADE")
 		}
 	})
@@ -154,5 +156,77 @@ func flows(t *testing.T, store identity.Store) {
 	}
 	if len(profiles) != 1 {
 		t.Fatalf("OnRegister calls: %d", len(profiles))
+	}
+}
+
+func TestMFAOnSQL(t *testing.T) {
+	db := openSQLite(t)
+	if err := sqlstore.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	mfaFlow(t, sqlstore.New(db))
+}
+
+func TestMFAOnPostgres(t *testing.T) {
+	db, prefix := openPostgres(t)
+	if err := sqlstore.Migrate(ctx, db, sqlstore.WithPrefix(prefix)); err != nil {
+		t.Fatal(err)
+	}
+	mfaFlow(t, sqlstore.New(db, sqlstore.WithPrefix(prefix)))
+}
+
+func mfaFlow(t *testing.T, store identity.Store) {
+	t.Helper()
+	k := identitytest.New(t, identity.Config{SkipEmailVerification: true}, identity.WithStore(store))
+	const pw = "correct horse battery"
+	m := identity.Meta{}
+	if err := k.ID.Register(ctx, identity.RegisterInput{Email: "ana@example.com", Password: pw}, m); err != nil {
+		t.Fatal(err)
+	}
+	cr, err := k.ID.Login(ctx, identity.LoginInput{Email: "ana@example.com", Password: pw}, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := k.ID.AuthenticateBearer(ctx, cr.AccessToken)
+	setup, err := k.ID.StartTOTP(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	codes, err := k.ID.ConfirmTOTP(ctx, p, setup.SetupToken, identitytest.TOTPCode(t, setup.Secret, k.Clock.Now()), m)
+	if err != nil || len(codes) != identity.RecoveryCodeCount {
+		t.Fatalf("confirm: %v %v", codes, err)
+	}
+	k.Clock.Advance(30 * time.Second)
+	challenge := func() string {
+		t.Helper()
+		_, err := k.ID.Login(ctx, identity.LoginInput{Email: "ana@example.com", Password: pw}, m)
+		var ch *identity.MFAChallenge
+		if !errors.As(err, &ch) {
+			t.Fatalf("login: %v", err)
+		}
+		return ch.Challenge
+	}
+	code := identitytest.TOTPCode(t, setup.Secret, k.Clock.Now())
+	cr, err = k.ID.LoginMFA(ctx, challenge(), code, m)
+	if err != nil || !slices.Contains(cr.Session.AMR, identity.AMROTP) {
+		t.Fatalf("login/mfa: %v %v", cr, err)
+	}
+	if _, err := k.ID.LoginMFA(ctx, challenge(), code, m); !errors.Is(err, identity.ErrMFAInvalidCode) {
+		t.Fatalf("replay: %v", err)
+	}
+	if _, err := k.ID.LoginMFA(ctx, challenge(), codes[0], m); err != nil {
+		t.Fatalf("recovery code: %v", err)
+	}
+	if _, err := k.ID.LoginMFA(ctx, challenge(), codes[0], m); !errors.Is(err, identity.ErrMFAInvalidCode) {
+		t.Fatalf("recovery code reused: %v", err)
+	}
+	p2, _ := k.ID.AuthenticateBearer(ctx, cr.AccessToken)
+	k.Clock.Advance(30 * time.Second)
+	if err := k.ID.DisableTOTP(ctx, p2, identitytest.TOTPCode(t, setup.Secret, k.Clock.Now()), m); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := k.ID.MFA(ctx, p2)
+	if st.TOTP || st.RecoveryCodesLeft != 0 {
+		t.Fatalf("after disable: %+v", st)
 	}
 }

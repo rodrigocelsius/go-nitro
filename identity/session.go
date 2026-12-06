@@ -59,6 +59,8 @@ const (
 	AMRPasskey  = "hwk"
 	AMROAuth    = "fed"
 	AMREmail    = "email"
+	// AMRRecovery marks a second factor given with a recovery code.
+	AMRRecovery = "mfa"
 )
 
 // Session is one signed-in device (row of auth_sessions). Cookie and token
@@ -100,6 +102,7 @@ const (
 	RevokeRefreshReuse  = "refresh_reuse"
 	RevokeRenewed       = "renewed"
 	RevokeDisabled      = "account_disabled"
+	RevokeMFAChanged    = "mfa_changed"
 )
 
 // Active reports whether the session can still authenticate at now.

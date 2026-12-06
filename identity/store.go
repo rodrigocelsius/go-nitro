@@ -19,7 +19,10 @@ type Store interface {
 	CreateAccount(ctx context.Context, a *Account) error // ErrDuplicateEmail
 	AccountByID(ctx context.Context, id string) (*Account, error)
 	AccountByEmail(ctx context.Context, email string) (*Account, error)
-	UpdateAccount(ctx context.Context, a *Account) error // ErrDuplicateEmail
+	// UpdateAccount writes the account (ErrDuplicateEmail) except
+	// AuthzVersion and MFALastStep, which only role changes and
+	// AdvanceMFAStep move: a stale copy never rewinds them.
+	UpdateAccount(ctx context.Context, a *Account) error
 	// DeleteAccount removes the account with its tokens, sessions and roles.
 	DeleteAccount(ctx context.Context, id string) error
 
@@ -47,6 +50,19 @@ type Store interface {
 	// RolesOf returns the roles assigned to the account globally (tenant "")
 	// plus those in tenantID when it is not empty.
 	RolesOf(ctx context.Context, accountID, tenantID string) ([]string, error)
+	// AdvanceMFAStep sets the account's MFALastStep to step if step is
+	// greater (compare-and-set), reporting whether it did: a TOTP code is
+	// accepted once even across replicas. ErrRecordNotFound for no account.
+	AdvanceMFAStep(ctx context.Context, accountID string, step int64) (bool, error)
+	// ReplaceRecoveryCodes replaces the account's recovery codes (hashes);
+	// none removes them.
+	ReplaceRecoveryCodes(ctx context.Context, accountID string, hashes []string, now time.Time) error
+	// UseRecoveryCode marks the unused code with hash used, reporting
+	// whether one was (one winner under concurrency).
+	UseRecoveryCode(ctx context.Context, accountID, hash string, now time.Time) (bool, error)
+	// RecoveryCodesLeft counts the account's unused recovery codes.
+	RecoveryCodesLeft(ctx context.Context, accountID string) (int, error)
+
 	// TenantsOf returns the tenants where the account has a role, sorted.
 	TenantsOf(ctx context.Context, accountID string) ([]string, error)
 	AssignRole(ctx context.Context, accountID, role, tenantID string) error

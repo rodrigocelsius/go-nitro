@@ -67,6 +67,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 			t.Fatalf("duplicate email: %v", err)
 		}
 		verified := now.Add(time.Minute)
+		// AuthzVersion is ignored: only role changes move it.
 		got.Name, got.EmailVerifiedAt, got.SessionsSince, got.AuthzVersion = "Ana Maria", &verified, verified, 7
 		got.LastSignInAt, got.TenantID, got.Status, got.Email = &verified, "t1", identity.StatusDisabled, "ana2@example.com"
 		if err := s.UpdateAccount(ctx, got); err != nil {
@@ -74,7 +75,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		}
 		re, _ := s.AccountByID(ctx, a.ID)
 		if re.Name != "Ana Maria" || re.EmailVerifiedAt == nil || !re.EmailVerifiedAt.Equal(verified) || !re.SessionsSince.Equal(verified) ||
-			re.AuthzVersion != 7 || re.TenantID != "t1" || re.Status != identity.StatusDisabled || re.Email != "ana2@example.com" ||
+			re.AuthzVersion != 0 || re.TenantID != "t1" || re.Status != identity.StatusDisabled || re.Email != "ana2@example.com" ||
 			re.LastSignInAt == nil {
 			t.Fatalf("after update: %+v", re)
 		}
@@ -275,6 +276,97 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		}
 	})
 
+	t.Run("MFA", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		stale, _ := s.AccountByID(ctx, a.ID)
+		for _, c := range []struct {
+			step int64
+			want bool
+		}{{100, true}, {100, false}, {99, false}, {101, true}} {
+			if ok, err := s.AdvanceMFAStep(ctx, a.ID, c.step); err != nil || ok != c.want {
+				t.Fatalf("AdvanceMFAStep(%d) = %v, %v", c.step, ok, err)
+			}
+		}
+		var wins sync.WaitGroup
+		var mu sync.Mutex
+		won := 0
+		for range 16 {
+			wins.Add(1)
+			go func() {
+				defer wins.Done()
+				if ok, _ := s.AdvanceMFAStep(ctx, a.ID, 200); ok {
+					mu.Lock()
+					won++
+					mu.Unlock()
+				}
+			}()
+		}
+		wins.Wait()
+		if won != 1 {
+			t.Fatalf("%d goroutines advanced to the same step", won)
+		}
+		if _, err := s.AdvanceMFAStep(ctx, nitrouuid.NewString(), 1); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("missing account: %v", err)
+		}
+		// A stale copy written back keeps the anti-replay step and the authz version.
+		_ = s.AssignRole(ctx, a.ID, "admin", "")
+		enabled := now
+		stale.MFASecret, stale.MFAEnabledAt, stale.Name = "sealed", &enabled, "Ana"
+		if err := s.UpdateAccount(ctx, stale); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := s.AccountByID(ctx, a.ID)
+		if got.MFALastStep != 200 || got.AuthzVersion != 1 || got.MFASecret != "sealed" || got.MFAEnabledAt == nil || !got.MFAEnabledAt.Equal(now) || got.Name != "Ana" {
+			t.Fatalf("after a stale UpdateAccount: %+v", got)
+		}
+
+		if err := s.ReplaceRecoveryCodes(ctx, a.ID, []string{"h1", "h2", "h3"}, now); err != nil {
+			t.Fatal(err)
+		}
+		use := func(h string, want bool) {
+			t.Helper()
+			if ok, err := s.UseRecoveryCode(ctx, a.ID, h, now); err != nil || ok != want {
+				t.Fatalf("UseRecoveryCode(%s) = %v, %v; want %v", h, ok, err, want)
+			}
+		}
+		use("h2", true)
+		use("h2", false)
+		use("nope", false)
+		if n, _ := s.RecoveryCodesLeft(ctx, a.ID); n != 2 {
+			t.Fatalf("left = %d", n)
+		}
+		other := newAccount(t, s, "bob@example.com")
+		if ok, _ := s.UseRecoveryCode(ctx, other.ID, "h1", now); ok {
+			t.Fatal("another account used ana's code")
+		}
+		_ = s.ReplaceRecoveryCodes(ctx, a.ID, []string{"h9"}, now)
+		won = 0
+		for range 16 {
+			wins.Add(1)
+			go func() {
+				defer wins.Done()
+				if ok, _ := s.UseRecoveryCode(ctx, a.ID, "h9", now); ok {
+					mu.Lock()
+					won++
+					mu.Unlock()
+				}
+			}()
+		}
+		wins.Wait()
+		if won != 1 {
+			t.Fatalf("a recovery code was used %d times", won)
+		}
+		use("h1", false) // replaced
+		_ = s.ReplaceRecoveryCodes(ctx, a.ID, nil, now)
+		if n, _ := s.RecoveryCodesLeft(ctx, a.ID); n != 0 {
+			t.Fatalf("left after removal = %d", n)
+		}
+		if err := s.ReplaceRecoveryCodes(ctx, nitrouuid.NewString(), []string{"x"}, now); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("codes for a missing account: %v", err)
+		}
+	})
+
 	t.Run("DeleteAccountCascades", func(t *testing.T) {
 		s := newStore(t)
 		a := newAccount(t, s, "ana@example.com")
@@ -282,6 +374,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		_ = s.CreateToken(ctx, &identity.Token{ID: nitrouuid.NewString(), AccountID: a.ID, Purpose: identity.PurposeVerifyEmail, Hash: "x", ExpiresAt: now.Add(time.Hour), CreatedAt: now})
 		_ = s.AssignRole(ctx, a.ID, "admin", "")
 		_ = s.RecordEvent(ctx, identity.Event{Type: identity.EventLogout, AccountID: a.ID, At: now})
+		_ = s.ReplaceRecoveryCodes(ctx, a.ID, []string{"rc"}, now)
 		if err := s.DeleteAccount(ctx, a.ID); err != nil {
 			t.Fatal(err)
 		}
@@ -299,6 +392,9 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		}
 		if ev, _ := s.ListEvents(ctx, a.ID, 10); len(ev) != 0 {
 			t.Fatal("events survived")
+		}
+		if n, _ := s.RecoveryCodesLeft(ctx, a.ID); n != 0 {
+			t.Fatal("recovery codes survived")
 		}
 		if err := s.DeleteAccount(ctx, a.ID); !errors.Is(err, identity.ErrRecordNotFound) {
 			t.Fatalf("second delete: %v", err)

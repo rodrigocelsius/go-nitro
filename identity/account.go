@@ -29,12 +29,21 @@ type Account struct {
 	// SessionsSince invalidates every session created before it.
 	SessionsSince time.Time `json:"-"`
 	// AuthzVersion changes whenever roles change; tokens carry it as "azv".
-	AuthzVersion int64      `json:"-"`
-	TenantID     string     `json:"tenant_id,omitempty"`
+	AuthzVersion int64  `json:"-"`
+	TenantID     string `json:"tenant_id,omitempty"`
+	// MFASecret is the TOTP secret, sealed with AES-256-GCM ("" = no TOTP).
+	MFASecret    string     `json:"-"`
+	MFAEnabledAt *time.Time `json:"mfa_enabled_at,omitempty"`
+	// MFALastStep is the last accepted TOTP step (anti-replay); only
+	// Store.AdvanceMFAStep changes it.
+	MFALastStep  int64      `json:"-"`
 	LastSignInAt *time.Time `json:"last_sign_in_at,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
+
+// MFAEnabled reports whether the account signs in with a second factor.
+func (a *Account) MFAEnabled() bool { return a.MFAEnabledAt != nil && a.MFASecret != "" }
 
 // EmailVerified reports whether the account confirmed its e-mail address.
 func (a *Account) EmailVerified() bool { return a.EmailVerifiedAt != nil }
@@ -54,6 +63,10 @@ func (a *Account) clone() *Account {
 	if a.LastSignInAt != nil {
 		t := *a.LastSignInAt
 		c.LastSignInAt = &t
+	}
+	if a.MFAEnabledAt != nil {
+		t := *a.MFAEnabledAt
+		c.MFAEnabledAt = &t
 	}
 	return &c
 }

@@ -39,7 +39,9 @@ type Store struct {
 	sessions *sqladapter.Store[sessionRow]
 	roles    *sqladapter.Store[roleRow]
 	audit    *sqladapter.Store[auditRow]
+	recovery *sqladapter.Store[recoveryRow]
 	a        accountCols
+	c        recoveryCols
 	t        tokenCols
 	s        sessionCols
 	r        roleCols
@@ -62,6 +64,8 @@ func New(db *sqladapter.DB, opts ...Option) *Store {
 		sessions: sqladapter.StoreOf[sessionRow](db, p+"sessions"),
 		roles:    sqladapter.StoreOf[roleRow](db, p+"role_assignments"),
 		audit:    sqladapter.StoreOf[auditRow](db, p+"audit"),
+		recovery: sqladapter.StoreOf[recoveryRow](db, p+"recovery_codes"),
+		c:        newRecoveryCols(p + "recovery_codes"),
 		a:        newAccountCols(p + "accounts"),
 		t:        newTokenCols(p + "tokens"),
 		s:        newSessionCols(p + "sessions"),
@@ -134,16 +138,19 @@ type accountRow struct {
 	SessionsSince   *time.Time     `db:"sessions_since"`
 	AuthzVersion    int64          `db:"authz_version"`
 	TenantID        string         `db:"tenant_id"`
+	MFASecret       string         `db:"mfa_secret"`
+	MFAEnabledAt    *time.Time     `db:"mfa_enabled_at"`
+	MFALastStep     int64          `db:"mfa_last_step"`
 	LastSignInAt    *time.Time     `db:"last_sign_in_at"`
 	CreatedAt       time.Time      `db:"created_at"`
 	UpdatedAt       time.Time      `db:"updated_at"`
 }
 
 type accountCols struct {
-	ID, Email, Name, PasswordHash, Status, TenantID field.Field[string]
-	EmailVerifiedAt, SessionsSince, LastSignInAt    field.Field[*time.Time]
-	AuthzVersion                                    field.Field[int64]
-	UpdatedAt                                       field.Field[time.Time]
+	ID, Email, Name, PasswordHash, Status, TenantID, MFASecret field.Field[string]
+	EmailVerifiedAt, SessionsSince, LastSignInAt, MFAEnabledAt field.Field[*time.Time]
+	AuthzVersion, MFALastStep                                  field.Field[int64]
+	UpdatedAt                                                  field.Field[time.Time]
 }
 
 func newAccountCols(t string) accountCols {
@@ -153,6 +160,8 @@ func newAccountCols(t string) accountCols {
 		TenantID: field.Col[string](t, "tenant_id"), EmailVerifiedAt: field.Col[*time.Time](t, "email_verified_at"),
 		SessionsSince: field.Col[*time.Time](t, "sessions_since"), LastSignInAt: field.Col[*time.Time](t, "last_sign_in_at"),
 		AuthzVersion: field.Col[int64](t, "authz_version"), UpdatedAt: field.Col[time.Time](t, "updated_at"),
+		MFASecret: field.Col[string](t, "mfa_secret"), MFAEnabledAt: field.Col[*time.Time](t, "mfa_enabled_at"),
+		MFALastStep: field.Col[int64](t, "mfa_last_step"),
 	}
 }
 
@@ -161,6 +170,7 @@ func toAccountRow(a *identity.Account) *accountRow {
 		ID: uid(a.ID), Email: a.Email, Name: a.Name, PasswordHash: a.PasswordHash, EmailVerifiedAt: utcPtr(a.EmailVerifiedAt),
 		Status: string(a.Status), SessionsSince: zeroNil(a.SessionsSince), AuthzVersion: a.AuthzVersion, TenantID: a.TenantID,
 		LastSignInAt: utcPtr(a.LastSignInAt), CreatedAt: utc(a.CreatedAt), UpdatedAt: utc(a.UpdatedAt),
+		MFASecret: a.MFASecret, MFAEnabledAt: utcPtr(a.MFAEnabledAt), MFALastStep: a.MFALastStep,
 	}
 }
 
@@ -169,6 +179,7 @@ func (r *accountRow) account() *identity.Account {
 		ID: r.ID.String(), Email: r.Email, Name: r.Name, PasswordHash: r.PasswordHash, EmailVerifiedAt: utcPtr(r.EmailVerifiedAt),
 		Status: identity.AccountStatus(r.Status), SessionsSince: nilZero(r.SessionsSince), AuthzVersion: r.AuthzVersion,
 		TenantID: r.TenantID, LastSignInAt: utcPtr(r.LastSignInAt), CreatedAt: utc(r.CreatedAt), UpdatedAt: utc(r.UpdatedAt),
+		MFASecret: r.MFASecret, MFAEnabledAt: utcPtr(r.MFAEnabledAt), MFALastStep: r.MFALastStep,
 	}
 }
 
@@ -204,8 +215,8 @@ func (s *Store) UpdateAccount(ctx context.Context, a *identity.Account) error {
 	n, err := s.accounts.UpdateWhere(ctx, s.accounts.Query().Where(s.a.ID.Eq(a.ID)),
 		s.a.Email.Set(r.Email), s.a.Name.Set(r.Name), s.a.PasswordHash.Set(r.PasswordHash),
 		s.a.EmailVerifiedAt.Set(r.EmailVerifiedAt), s.a.Status.Set(r.Status), s.a.SessionsSince.Set(r.SessionsSince),
-		s.a.AuthzVersion.Set(r.AuthzVersion), s.a.TenantID.Set(r.TenantID), s.a.LastSignInAt.Set(r.LastSignInAt),
-		s.a.UpdatedAt.Set(r.UpdatedAt),
+		s.a.TenantID.Set(r.TenantID), s.a.LastSignInAt.Set(r.LastSignInAt), s.a.MFASecret.Set(r.MFASecret),
+		s.a.MFAEnabledAt.Set(r.MFAEnabledAt), s.a.UpdatedAt.Set(r.UpdatedAt),
 	)
 	if uniqueViolation(err) {
 		return identity.ErrDuplicateEmail
@@ -237,6 +248,9 @@ func (s *Store) DeleteAccount(ctx context.Context, id string) error {
 		if _, err := s.audit.DeleteWhere(ctx, s.audit.Query().Where(s.e.AccountID.Eq(id))); err != nil {
 			return err
 		}
+		if _, err := s.recovery.DeleteWhere(ctx, s.recovery.Query().Where(s.c.AccountID.Eq(id))); err != nil {
+			return err
+		}
 		n, err := s.accounts.DeleteWhere(ctx, s.accounts.Query().Where(s.a.ID.Eq(id)))
 		if err != nil {
 			return err
@@ -246,6 +260,85 @@ func (s *Store) DeleteAccount(ctx context.Context, id string) error {
 		}
 		return nil
 	})
+}
+
+// --- MFA ---
+
+// AdvanceMFAStep is a conditional UPDATE: one winner per step.
+func (s *Store) AdvanceMFAStep(ctx context.Context, accountID string, step int64) (bool, error) {
+	if _, err := nitrouuid.Parse(accountID); err != nil {
+		return false, identity.ErrRecordNotFound
+	}
+	n, err := s.accounts.UpdateWhere(ctx,
+		s.accounts.Query().Where(s.a.ID.Eq(accountID)).Where(s.a.MFALastStep.Lt(step)), s.a.MFALastStep.Set(step))
+	if err != nil {
+		return false, err
+	}
+	if n == 0 {
+		if _, err := s.AccountByID(ctx, accountID); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+	return true, nil
+}
+
+type recoveryRow struct {
+	ID        nitrouuid.UUID `db:"id"`
+	AccountID nitrouuid.UUID `db:"account_id"`
+	Hash      string         `db:"code_hash"`
+	UsedAt    *time.Time     `db:"used_at"`
+	CreatedAt time.Time      `db:"created_at"`
+}
+
+type recoveryCols struct {
+	AccountID, Hash field.Field[string]
+	UsedAt          field.Field[*time.Time]
+}
+
+func newRecoveryCols(t string) recoveryCols {
+	return recoveryCols{AccountID: field.Col[string](t, "account_id"), Hash: field.Col[string](t, "code_hash"), UsedAt: field.Col[*time.Time](t, "used_at")}
+}
+
+func (s *Store) ReplaceRecoveryCodes(ctx context.Context, accountID string, hashes []string, now time.Time) error {
+	if _, err := nitrouuid.Parse(accountID); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	return s.InTx(ctx, func(ctx context.Context) error {
+		if n, err := s.accounts.Count(ctx, s.accounts.Query().Where(s.a.ID.Eq(accountID))); err != nil {
+			return err
+		} else if n == 0 {
+			return identity.ErrRecordNotFound
+		}
+		if _, err := s.recovery.DeleteWhere(ctx, s.recovery.Query().Where(s.c.AccountID.Eq(accountID))); err != nil {
+			return err
+		}
+		for _, h := range hashes {
+			if _, err := s.recovery.Insert(ctx, &recoveryRow{ID: nitrouuid.New(), AccountID: uid(accountID), Hash: h, CreatedAt: utc(now)}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Store) UseRecoveryCode(ctx context.Context, accountID, hash string, now time.Time) (bool, error) {
+	if _, err := nitrouuid.Parse(accountID); err != nil {
+		return false, nil
+	}
+	used := utc(now)
+	n, err := s.recovery.UpdateWhere(ctx,
+		s.recovery.Query().Where(s.c.AccountID.Eq(accountID)).Where(s.c.Hash.Eq(hash)).Where(s.c.UsedAt.IsNull()),
+		s.c.UsedAt.Set(&used))
+	return n > 0, err
+}
+
+func (s *Store) RecoveryCodesLeft(ctx context.Context, accountID string) (int, error) {
+	if _, err := nitrouuid.Parse(accountID); err != nil {
+		return 0, nil
+	}
+	n, err := s.recovery.Count(ctx, s.recovery.Query().Where(s.c.AccountID.Eq(accountID)).Where(s.c.UsedAt.IsNull()))
+	return int(n), err
 }
 
 // --- tokens ---

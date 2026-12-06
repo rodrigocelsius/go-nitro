@@ -238,14 +238,18 @@ func (id *Identity) AuthenticateBearer(ctx context.Context, token string) (*Prin
 }
 
 // sessionRoles returns the account's roles in tenantID that count for a
-// session authenticated with amr: roles marked authz.MFARoles need a
-// second factor.
+// session authenticated with amr: roles in Config.MFARequiredRoles or
+// authz.MFARoles need a second factor.
 func (id *Identity) sessionRoles(ctx context.Context, accountID, tenantID string, amr []string) ([]string, error) {
 	roles, err := id.store.RolesOf(ctx, accountID, tenantID)
-	if err != nil || id.az == nil || authz.MFA(amr) {
+	if err != nil || authz.MFA(amr) {
 		return roles, err
 	}
-	return slices.DeleteFunc(roles, id.az.RequiresMFA), nil
+	return slices.DeleteFunc(roles, id.needsMFA), nil
+}
+
+func (id *Identity) needsMFA(role string) bool {
+	return slices.Contains(id.cfg.MFARequiredRoles, role) || (id.az != nil && id.az.RequiresMFA(role))
 }
 
 // accountState returns the account's status and authz version, cached

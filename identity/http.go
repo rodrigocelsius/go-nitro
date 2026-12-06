@@ -16,7 +16,9 @@ import (
 //	POST   /password/forgot          POST /password/reset    POST /password/change
 //	POST   /email/change             POST /email/confirm     POST /confirm-password
 //	GET    /sessions                 DELETE /sessions/:id    GET /me/activity
-//	POST   /tenant
+//	POST   /tenant                   POST /login/mfa
+//	GET    /mfa                      POST /mfa/totp          POST /mfa/totp/confirm
+//	DELETE /mfa/totp                 POST /mfa/recovery-codes
 func (id *Identity) Mount(app *nitro.App, prefix string) {
 	prefix = "/" + strings.Trim(prefix, "/")
 	if prefix == "/" {
@@ -34,6 +36,7 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 	g.Post("/password/forgot", id.handle(id.hForgot), pub)
 	g.Post("/password/reset", id.handle(id.hReset), pub)
 	g.Post("/email/confirm", id.handle(id.hConfirmEmail), pub)
+	g.Post("/login/mfa", id.handle(id.hLoginMFA), pub)
 
 	g.Post("/logout", id.handle(id.hLogout), auth)
 	g.Post("/logout-all", id.handle(id.hLogoutAll), auth)
@@ -45,6 +48,11 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 	g.Post("/confirm-password", id.handle(id.hConfirmPassword), auth)
 	g.Get("/me/activity", id.handle(id.hActivity), auth)
 	g.Post("/tenant", id.handle(id.hSwitchTenant), auth)
+	g.Get("/mfa", id.handle(id.hMFA), auth)
+	g.Post("/mfa/totp", id.handle(id.hStartTOTP), auth)
+	g.Post("/mfa/totp/confirm", id.handle(id.hConfirmTOTP), auth)
+	g.Delete("/mfa/totp", id.handle(id.hDisableTOTP), auth)
+	g.Post("/mfa/recovery-codes", id.handle(id.hRecoveryCodes), auth)
 	g.Get("/sessions", id.handle(id.hSessions), auth)
 	g.Delete("/sessions/:id", id.handle(id.hRevokeSession), auth)
 
@@ -80,6 +88,7 @@ type AccountView struct {
 	Status        string     `json:"status"`
 	TenantID      string     `json:"tenant_id,omitempty"`
 	Roles         []string   `json:"roles,omitempty"`
+	MFA           bool       `json:"mfa"`
 	LastSignInAt  *time.Time `json:"last_sign_in_at,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`
 }
@@ -87,7 +96,7 @@ type AccountView struct {
 func accountView(a *Account, roles []string) AccountView {
 	return AccountView{
 		ID: a.ID, Email: a.Email, Name: a.Name, EmailVerified: a.EmailVerified(),
-		Status: string(a.Status), TenantID: a.TenantID, Roles: roles,
+		Status: string(a.Status), TenantID: a.TenantID, Roles: roles, MFA: a.MFAEnabled(),
 		LastSignInAt: a.LastSignInAt, CreatedAt: a.CreatedAt,
 	}
 }
@@ -279,6 +288,80 @@ func (id *Identity) hMe(c *nitro.Ctx) error {
 		out["permissions"] = id.az.Subject(a.ID, a.Email, p.TenantID, roles, p.AMR).Permissions()
 	}
 	return c.OK(out)
+}
+
+func (id *Identity) hLoginMFA(c *nitro.Ctx) error {
+	in, err := bind[struct {
+		Challenge string `json:"challenge"`
+		Code      string `json:"code"`
+	}](c)
+	if err != nil {
+		return err
+	}
+	cr, err := id.LoginMFA(c.Context(), in.Challenge, in.Code, meta(c))
+	if err != nil {
+		return err
+	}
+	return id.respondCredentials(c, cr)
+}
+
+func (id *Identity) hMFA(c *nitro.Ctx) error {
+	st, err := id.MFA(c.Context(), PrincipalFrom(c))
+	if err != nil {
+		return err
+	}
+	return c.OK(st)
+}
+
+func (id *Identity) hStartTOTP(c *nitro.Ctx) error {
+	setup, err := id.StartTOTP(c.Context(), PrincipalFrom(c))
+	if err != nil {
+		return err
+	}
+	c.SetHeader("Cache-Control", "no-store")
+	return c.OK(setup)
+}
+
+type mfaCodeInput struct {
+	Code       string `json:"code"`
+	SetupToken string `json:"setup_token"`
+}
+
+func (id *Identity) hConfirmTOTP(c *nitro.Ctx) error {
+	in, err := bind[mfaCodeInput](c)
+	if err != nil {
+		return err
+	}
+	codes, err := id.ConfirmTOTP(c.Context(), PrincipalFrom(c), in.SetupToken, in.Code, meta(c))
+	if err != nil {
+		return err
+	}
+	c.SetHeader("Cache-Control", "no-store")
+	return c.OK(nitro.Map{"recovery_codes": codes})
+}
+
+func (id *Identity) hDisableTOTP(c *nitro.Ctx) error {
+	in, err := bind[mfaCodeInput](c)
+	if err != nil {
+		return err
+	}
+	if err := id.DisableTOTP(c.Context(), PrincipalFrom(c), in.Code, meta(c)); err != nil {
+		return err
+	}
+	return c.OK(nitro.Map{"totp": false})
+}
+
+func (id *Identity) hRecoveryCodes(c *nitro.Ctx) error {
+	in, err := bind[mfaCodeInput](c)
+	if err != nil {
+		return err
+	}
+	codes, err := id.RegenerateRecoveryCodes(c.Context(), PrincipalFrom(c), in.Code, meta(c))
+	if err != nil {
+		return err
+	}
+	c.SetHeader("Cache-Control", "no-store")
+	return c.OK(nitro.Map{"recovery_codes": codes})
 }
 
 func (id *Identity) hSwitchTenant(c *nitro.Ctx) error {

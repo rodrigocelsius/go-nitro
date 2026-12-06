@@ -29,6 +29,10 @@ const (
 	EventRoleUnassigned   EventType = "role_unassigned"
 	EventTenantSwitched   EventType = "tenant_switched"
 	EventAccountEnabled   EventType = "account_enabled"
+	EventMFAEnabled       EventType = "mfa_enabled"
+	EventMFADisabled      EventType = "mfa_disabled"
+	EventRecoveryCodeUsed EventType = "recovery_code_used"
+	EventRecoveryCodesNew EventType = "recovery_codes_regenerated"
 )
 
 // Event is published after the change commits (see Hooks.OnEvent). It never

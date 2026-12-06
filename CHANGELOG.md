@@ -33,6 +33,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `POST /auth/tenant` to switch the active tenant, role changes applied to live tokens (`azv`), roles that
   need a second factor, effective permissions in `GET /auth/me`, and `id.MountAdmin` (tenant-scoped role
   administration without privilege escalation). Guide: `docs/guide/authorization.md`.
+- **`identity` MFA**: TOTP (RFC 6238, `identity/otp`) with single-use codes across replicas, secrets
+  sealed with AES-256-GCM, and 10 recovery codes. Login answers `401 MFA_REQUIRED` with a challenge,
+  finished with `POST /auth/login/mfa`; `GET /auth/mfa`, `POST /auth/mfa/totp` (+ `/confirm`),
+  `DELETE /auth/mfa/totp` and `POST /auth/mfa/recovery-codes` manage it (sudo and a code where it
+  matters), with alerts by e-mail and other sessions signed out. Wrong codes are throttled per account.
+  `Config.MFARequiredRoles` and `authz.MFARoles` keep roles out of sessions without a second factor.
+  `identitytest.TOTPCode` for tests.
 - `domain/money`: exact arithmetic — `Add`, `Sub`, `Times`, `Ratio` (pro-rata,
   half away from zero, big-int exact), `Neg`, `IsNegative`, `Cmp`, `Sum`,
   `Allocate` (splits without losing a cent); `ErrCurrencyMismatch`,

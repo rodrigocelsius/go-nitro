@@ -404,3 +404,34 @@ func TestMailTemplates(t *testing.T) {
 		t.Errorf("unknown locale did not fall back to en: %q", m.Subject)
 	}
 }
+
+func TestSealBindsAccountAndPurpose(t *testing.T) {
+	id, err := New(Config{Secret: strings.Repeat("k", 32), AppURL: "https://app.test", Development: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := id.seal("mfa-totp", "acct-1", []byte("totp secret"))
+	if err != nil || !strings.HasPrefix(sealed, "v1.") || strings.Contains(sealed, "totp secret") {
+		t.Fatalf("seal = %q, %v", sealed, err)
+	}
+	if got, err := id.open("mfa-totp", "acct-1", sealed); err != nil || string(got) != "totp secret" {
+		t.Fatalf("open = %q, %v", got, err)
+	}
+	other, _ := New(Config{Secret: strings.Repeat("z", 32), AppURL: "https://app.test", Development: true})
+	for name, fn := range map[string]func() ([]byte, error){
+		"other account": func() ([]byte, error) { return id.open("mfa-totp", "acct-2", sealed) },
+		"other purpose": func() ([]byte, error) { return id.open("mfa-setup", "acct-1", sealed) },
+		"other secret":  func() ([]byte, error) { return other.open("mfa-totp", "acct-1", sealed) },
+		"tampered":      func() ([]byte, error) { return id.open("mfa-totp", "acct-1", sealed[:len(sealed)-2]+"AA") },
+		"no prefix":     func() ([]byte, error) { return id.open("mfa-totp", "acct-1", sealed[3:]) },
+		"too short":     func() ([]byte, error) { return id.open("mfa-totp", "acct-1", "v1.AAAA") },
+		"not base64":    func() ([]byte, error) { return id.open("mfa-totp", "acct-1", "v1.***") },
+	} {
+		if _, err := fn(); err == nil {
+			t.Errorf("%s: opened", name)
+		}
+	}
+	if id.recoveryHash("abcde-fghjk") == other.recoveryHash("abcde-fghjk") || len(id.recoveryHash("x")) != 64 {
+		t.Fatal("recovery hash is not keyed")
+	}
+}
