@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/rodrigocelsius/go-nitro/notify/v2/mail"
 )
 
 // Config is read from NOTIFY_* (nitro.ConfigOf).
@@ -18,6 +20,10 @@ type Config struct {
 	AppURL string `env:"NOTIFY_APP_URL"`
 	// DefaultLocale renders templates when the recipient has none ("en").
 	DefaultLocale string `env:"NOTIFY_DEFAULT_LOCALE"`
+	// MailURL and MailFrom configure MailSender (the same variables as
+	// identity's): smtp://user:pass@host:587 or smtps://…:465.
+	MailURL  string `env:"SMTP_URL"`
+	MailFrom string `env:"SMTP_FROM"`
 
 	// Workers deliver concurrently (default 4).
 	Workers int `env:"NOTIFY_WORKERS"`
@@ -103,4 +109,17 @@ func (c *Config) defaults() error {
 		c.MaxStreams = 5
 	}
 	return nil
+}
+
+// MailSender is the SMTP sender of MailURL, or mail.LogSender (messages
+// written to the log) when MailURL is empty: notify.WithMail(cfg.MailSender()).
+func (c Config) MailSender() (mail.Sender, error) {
+	if c.MailURL == "" {
+		return mail.LogSender{}, nil
+	}
+	s, err := mail.ParseURL(c.MailURL, c.MailFrom)
+	if err != nil {
+		return nil, fmt.Errorf("notify: SMTP_URL: %w", err)
+	}
+	return s, nil
 }

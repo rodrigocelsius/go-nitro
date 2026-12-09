@@ -314,4 +314,3 @@ func (n *Notify) Deliveries(ctx context.Context, q DeliveryQuery, cursor string)
 	}
 	return page, nil
 }
-

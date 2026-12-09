@@ -65,6 +65,8 @@ func main() {
 		cmdMakeMiddleware(args)
 	case "make:job":
 		cmdMakeJob(args)
+	case "make:notification":
+		cmdMakeNotification(args)
 	case "make:relation":
 		cmdMakeRelation(args)
 	case "make:test":
@@ -135,7 +137,7 @@ Usage: nitrogen <command> [flags]
 Project:
   new              Create app (--basic | --microservice | --worker | --fleet | default CA)
                    [--module path] [--services a,b] [--broker nats|rabbitmq] [--nitro-path dir]
-  install          Add driver (postgresql|mariadb|mysql|sqlserver|sqlite|redis|rabbitmq|minio|identity|webhooks|auth-jwt|auth-keycloak)
+  install          Add driver (postgresql|mariadb|mysql|sqlserver|sqlite|redis|rabbitmq|minio|identity|webhooks|notify|auth-jwt|auth-keycloak)
 
 Generators:
   make             Codegen <file.go> [--data] [--same-package]
@@ -149,6 +151,7 @@ Generators:
   make:factory     Test factory (creates internal/factory on demand)
   make:middleware  HTTP middleware (creates internal/middleware on demand)
   make:job         Job / schedule (creates internal/job on demand)
+  make:notification Notification type + templates (after install notify)
   make:relation    belongs_to | has_many (FK + modelgen helper + migrate stub)
   make:test        Test stub
   make:dto         Public DTO

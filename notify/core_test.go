@@ -12,6 +12,7 @@ import (
 
 	"github.com/rodrigocelsius/go-nitro/domain/v2"
 	"github.com/rodrigocelsius/go-nitro/notify/v2"
+	notifymail "github.com/rodrigocelsius/go-nitro/notify/v2/mail"
 	"github.com/rodrigocelsius/go-nitro/notify/v2/notifytest"
 )
 
@@ -494,5 +495,23 @@ func TestDispatchersDoNotDuplicate(t *testing.T) {
 	}
 	if len(seen) != total {
 		t.Fatalf("delivered %d of %d", len(seen), total)
+	}
+}
+
+func TestConfigMailSender(t *testing.T) {
+	if s, err := (notify.Config{}).MailSender(); err != nil {
+		t.Fatal(err)
+	} else if _, ok := s.(notifymail.LogSender); !ok {
+		t.Fatalf("no MailURL: %T", s)
+	}
+	s, err := notify.Config{MailURL: "smtp://u:p@smtp.example.com:587", MailFrom: "no-reply@example.com"}.MailSender()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, ok := s.(*notifymail.SMTP); !ok || m.Host != "smtp.example.com" || m.From != "no-reply@example.com" {
+		t.Fatalf("%T %+v", s, s)
+	}
+	if _, err := (notify.Config{MailURL: "ftp://x"}).MailSender(); err == nil {
+		t.Fatal("bad URL accepted")
 	}
 }

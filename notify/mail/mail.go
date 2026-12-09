@@ -141,6 +141,11 @@ type SMTP struct {
 func ParseURL(raw, from string) (*SMTP, error) {
 	u, err := url.Parse(raw)
 	if err != nil {
+		// url.Error quotes the URL, password included: keep only the cause.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
 		return nil, fmt.Errorf("mail: SMTP URL: %w", err)
 	}
 	m := &SMTP{Host: u.Hostname(), From: from}

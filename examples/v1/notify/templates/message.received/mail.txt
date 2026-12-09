@@ -1,0 +1,5 @@
+Hi {{.Recipient.Name}},
+
+{{.Data.From}} wrote:
+
+{{.Data.Text}}

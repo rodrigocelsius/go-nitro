@@ -1,0 +1,2 @@
+New message from {{.Data.From}}
+{{.Data.Text}}

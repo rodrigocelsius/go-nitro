@@ -134,3 +134,10 @@ func FuzzRenderHeaders(f *testing.F) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+func TestParseURLHidesPassword(t *testing.T) {
+	_, err := notifymail.ParseURL("smtp://user:hunter2-secret@host:587/%zz", "a@b.co")
+	if err == nil || strings.Contains(err.Error(), "hunter2") {
+		t.Fatalf("err %v", err)
+	}
+}
