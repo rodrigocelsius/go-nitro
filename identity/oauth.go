@@ -387,8 +387,8 @@ func (id *Identity) ExternalIdentities(ctx context.Context, p *Principal) ([]*Ex
 }
 
 // UnlinkIdentity removes a linked provider (sudo). The last way to sign in
-// stays: an account without a password keeps its last link unless e-mail
-// sign-in is on.
+// stays: an account without a password keeps its last link or passkey
+// unless e-mail sign-in is on.
 func (id *Identity) UnlinkIdentity(ctx context.Context, p *Principal, identityID string, m Meta) error {
 	if _, err := id.requireSudo(ctx, p); err != nil {
 		return err
@@ -411,7 +411,9 @@ func (id *Identity) UnlinkIdentity(ctx context.Context, p *Principal, identityID
 		if target == nil {
 			return ErrNotFound
 		}
-		if len(list) == 1 && a.PasswordHash == "" && !id.cfg.EmailLogin {
+		if last, err := id.lastSignInMethod(ctx, a, 1, 0); err != nil {
+			return err
+		} else if last {
 			return ErrLastSignInMethod
 		}
 		if err := id.store.DeleteExternalIdentity(ctx, a.ID, identityID); err != nil {

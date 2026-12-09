@@ -103,6 +103,8 @@ precisam vir da mesma origem (ou de `TrustedOrigins`).
 | `GET /oauth/:provider` · `/oauth/:provider/callback` | `?redirect=`, `mode`, `remember`, `code_challenge` · `code`, `state` do provedor | `302` para o provedor · `303` para o app (`WithOAuth`) |
 | `POST /oauth/exchange` | `login_code`, `code_verifier` | `200` credenciais (modo token) |
 | `POST /oauth/:provider/link` · `GET /identities` · `DELETE /identities/:id` | `redirect` (sudo) · — · — (sudo) | `{"url"}` · provedores vinculados · `204` |
+| `POST /login/passkey/begin` · `/login/passkey/finish` | — · `ceremony`, `credential`, `remember`, `mode` | `{"ceremony", "options"}` · `200` credenciais (`WithPasskeys`) |
+| `GET /passkeys` · `POST /passkeys/begin` · `POST /passkeys` · `DELETE /passkeys/:id` | — · — (sudo) · `ceremony`, `credential`, `name` · — (sudo) | passkeys · `{"ceremony", "options"}` · `201` · `204` |
 | `GET /.well-known/jwks.json` | — | chaves públicas (EdDSA) |
 
 Credenciais: `{"account", "session"}` e, no modo token, `access_token`, `refresh_token`, `token_type`,
@@ -112,7 +114,8 @@ navegadores (que mandam `Sec-Fetch-Site`) recebem o cookie e os demais clientes,
 Os erros usam o JSON de erro do framework com um `code`: `INVALID_CREDENTIALS`, `EMAIL_NOT_VERIFIED`,
 `TOO_MANY_ATTEMPTS` (com `Retry-After`), `TOKEN_INVALID`, `WEAK_PASSWORD`, `REAUTH_REQUIRED`, `SESSION_REVOKED`,
 `UNAUTHENTICATED`, `CROSS_ORIGIN_REJECTED`, `MFA_REQUIRED`, `MFA_INVALID_CODE`, `MFA_ALREADY_ENABLED`,
-`MFA_NOT_ENABLED`, `EMAIL_TAKEN`, `INVALID_INPUT`.
+`MFA_NOT_ENABLED`, `EMAIL_TAKEN`, `INVALID_INPUT`, `LAST_SIGN_IN_METHOD`, `PASSKEY_INVALID`, `PASSKEY_EXISTS`,
+`PASSKEY_LIMIT`.
 
 ## Sessões
 
@@ -170,9 +173,52 @@ outra coisa é `422`. Erros chegam em `redirect?error=` (`oauth_denied`, `oauth_
 `account_disabled`, `identity_in_use`, `signup_disabled`). O `amr` da sessão é `["fed"]`.
 
 Usuários logados vinculam outros provedores com `POST /auth/oauth/github/link {"redirect"}` (sudo; responde a URL a
-abrir) e removem com `DELETE /auth/identities/:id` (sudo). Uma conta sem senha mantém o último vínculo
-(`409 LAST_SIGN_IN_METHOD`) a menos que o login por e-mail esteja ligado. Os vínculos ficam em `auth_identities`
-(migration `00002`).
+abrir) e removem com `DELETE /auth/identities/:id` (sudo). Uma conta sem senha mantém o último vínculo ou a
+última passkey (`409 LAST_SIGN_IN_METHOD`) a menos que o login por e-mail esteja ligado. Os vínculos ficam em
+`auth_identities` (migration `00002`).
+
+## Passkeys (WebAuthn)
+
+O submódulo `identity/passkey` executa as cerimônias WebAuthn com
+[go-webauthn](https://github.com/go-webauthn/webauthn), fora do `go.mod` do núcleo:
+
+```go
+import "github.com/rodrigocelsius/go-nitro/identity/passkey/v2"
+
+pk := passkey.MustNew(passkey.FromIdentity(cfg.Identity)) // RP ID = host do IDENTITY_APP_URL
+id, _ := identity.New(cfg.Identity, identity.WithPasskeys(pk))
+```
+
+`FromIdentity` tira o RP ID do host do `IDENTITY_APP_URL` e as origens permitidas dele e de
+`IDENTITY_TRUSTED_ORIGINS`; preencha `passkey.Config` à mão para usar um domínio pai (`example.com` também atende
+`app.example.com`). Passkeys nunca mudam de RP ID, então escolha uma vez.
+
+Adicionar uma passkey (com sessão, sudo):
+
+```js
+let r = await post("/auth/passkeys/begin")
+const cred = await navigator.credentials.create({publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(r.options.publicKey)})
+await post("/auth/passkeys", {ceremony: r.ceremony, credential: cred.toJSON(), name: "Meu notebook"})
+```
+
+Entrar (sem campo de e-mail; o navegador oferece as passkeys que guarda para o site):
+
+```js
+r = await post("/auth/login/passkey/begin")
+const a = await navigator.credentials.get({publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(r.options.publicKey)})
+await post("/auth/login/passkey/finish", {ceremony: r.ceremony, credential: a.toJSON()})
+```
+
+- Passkeys são credenciais detectáveis com verificação do usuário obrigatória (biometria ou PIN) e sem
+  atestação. O `amr` da sessão é `["hwk"]`, que conta como dois fatores: não há etapa de TOTP e os papéis que
+  exigem MFA valem.
+- Cada cerimônia fica guardada no servidor (`auth_challenges`), dura 5 minutos e é usada uma vez, qualquer que
+  seja o resultado; uma cerimônia de cadastro só termina na sessão que a começou.
+- O navegador amarra cada resposta à origem e ao RP ID, então um site de phishing não consegue usá-la. Um contador
+  de assinaturas que não cresce (chave de segurança clonada) recusa o login (`login_failed`,
+  `passkey_clone_warning`). Passkeys sincronizadas mantêm o contador em zero.
+- Até 20 passkeys por conta; cada uma adicionada manda um e-mail ao dono (`passkey_added`). Remover exige sudo e
+  mantém a última forma de entrar. As passkeys ficam em `auth_passkeys` (migration `00003`).
 
 ## MFA (TOTP)
 
@@ -246,6 +292,7 @@ Cada item aponta o teste que o cobre (em `identity/`, salvo indicação), agrupa
 | V6 | Usuário avisado de troca de senha, de e-mail e de MFA | `TestChangePassword`, `TestSudoAndEmailChange`, `TestMFAFlow` |
 | V6 | TOTP conforme a RFC 6238, uso único (também concorrente), ±1 passo, limitado | `otp: TestRFC6238Vectors`, `TestVerifyWindowAndReplay`; `TestMFAFlow`, `TestMFAConcurrentCode`, `TestMFABruteForceAndDrift` |
 | V6 | Segredos de MFA cifrados e presos à conta; códigos de recuperação com hash e de uso único | `TestSealBindsAccountAndPurpose`, `TestMFAChallengeIntegrity`, `TestMFAFlow`, `sqlstore: TestMFAOnPostgres` |
+| V6 | Passkeys resistentes a phishing: presas à origem e ao RP ID, verificação do usuário, cerimônias de uso único, detecção de clone | `passkey: TestSignInAttacks`, `TestRegistrationAttacks`, `TestCounterDetectsClones`; `TestPasskeyCeremonies`, `TestPasskeyRegistrationBinding` |
 | V6 | Reautenticação antes de ações sensíveis | `TestHTTPSudoAndSessions`, `TestSudoAndEmailChange`, `TestPasswordConfirmThrottle` |
 | V7 | Tokens de sessão aleatórios, com hash em repouso; cookie `HttpOnly`, `Secure`, `SameSite`, `__Host-` | `TestTokensAndSessionTokens`, `TestHTTPProductionCookieAttributes` |
 | V7 | Timeouts de inatividade e absoluto; logout e logout em todos os dispositivos | `TestSessionTimeouts`, `TestLogoutAndLogoutAll` |

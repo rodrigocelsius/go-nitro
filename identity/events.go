@@ -35,6 +35,8 @@ const (
 	EventRecoveryCodesNew EventType = "recovery_codes_regenerated"
 	EventIdentityLinked   EventType = "identity_linked"
 	EventIdentityUnlinked EventType = "identity_unlinked"
+	EventPasskeyAdded     EventType = "passkey_added"
+	EventPasskeyRemoved   EventType = "passkey_removed"
 )
 
 // Event is published after the change commits (see Hooks.OnEvent). It never

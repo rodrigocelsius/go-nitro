@@ -15,15 +15,17 @@ import (
 // Its transactions roll back by undoing the writes made through the
 // transaction ctx; they do not isolate concurrent transactions.
 type MemoryStore struct {
-	mu       sync.Mutex
-	accounts map[string]*Account
-	byEmail  map[string]string // email → account id
-	tokens   map[string]*Token // id → token
-	sessions map[string]*Session
-	roles    map[roleKey]struct{}
-	recovery map[string][]memRecovery // account id → codes
-	external map[string]*ExternalIdentity
-	events   []Event
+	mu         sync.Mutex
+	accounts   map[string]*Account
+	byEmail    map[string]string // email → account id
+	tokens     map[string]*Token // id → token
+	sessions   map[string]*Session
+	roles      map[roleKey]struct{}
+	recovery   map[string][]memRecovery // account id → codes
+	external   map[string]*ExternalIdentity
+	passkeys   map[string]*Passkey
+	challenges map[string]*Challenge // hash → challenge
+	events     []Event
 }
 
 type memRecovery struct {
@@ -36,13 +38,15 @@ type roleKey struct{ account, role, tenant string }
 // NewMemoryStore returns an empty MemoryStore.
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
-		accounts: map[string]*Account{},
-		byEmail:  map[string]string{},
-		tokens:   map[string]*Token{},
-		sessions: map[string]*Session{},
-		roles:    map[roleKey]struct{}{},
-		recovery: map[string][]memRecovery{},
-		external: map[string]*ExternalIdentity{},
+		accounts:   map[string]*Account{},
+		byEmail:    map[string]string{},
+		tokens:     map[string]*Token{},
+		sessions:   map[string]*Session{},
+		roles:      map[roleKey]struct{}{},
+		recovery:   map[string][]memRecovery{},
+		external:   map[string]*ExternalIdentity{},
+		passkeys:   map[string]*Passkey{},
+		challenges: map[string]*Challenge{},
 	}
 }
 
@@ -293,6 +297,18 @@ func (m *MemoryStore) DeleteAccount(ctx context.Context, id string) error {
 		if x.AccountID == id {
 			delete(m.external, xid)
 			m.record(ctx, func() { m.external[xid] = x })
+		}
+	}
+	for pid, p := range m.passkeys {
+		if p.AccountID == id {
+			delete(m.passkeys, pid)
+			m.record(ctx, func() { m.passkeys[pid] = p })
+		}
+	}
+	for h, c := range m.challenges {
+		if c.AccountID == id {
+			delete(m.challenges, h)
+			m.record(ctx, func() { m.challenges[h] = c })
 		}
 	}
 	for sid, s := range m.sessions {
@@ -595,4 +611,111 @@ func (m *MemoryStore) DeleteExternalIdentity(ctx context.Context, accountID, id 
 	delete(m.external, id)
 	m.record(ctx, func() { m.external[id] = x })
 	return nil
+}
+
+func (m *MemoryStore) CreatePasskey(ctx context.Context, p *Passkey) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.accounts[p.AccountID]; !ok {
+		return ErrRecordNotFound
+	}
+	for _, o := range m.passkeys {
+		if o.CredentialID == p.CredentialID {
+			return ErrDuplicatePasskey
+		}
+	}
+	m.passkeys[p.ID] = p.clone()
+	m.record(ctx, func() { delete(m.passkeys, p.ID) })
+	return nil
+}
+
+func (m *MemoryStore) PasskeyByCredentialID(_ context.Context, credentialID string) (*Passkey, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, p := range m.passkeys {
+		if p.CredentialID == credentialID {
+			return p.clone(), nil
+		}
+	}
+	return nil, ErrRecordNotFound
+}
+
+func (m *MemoryStore) PasskeysOf(_ context.Context, accountID string) ([]*Passkey, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []*Passkey
+	for _, p := range m.passkeys {
+		if p.AccountID == accountID {
+			out = append(out, p.clone())
+		}
+	}
+	slices.SortFunc(out, func(a, b *Passkey) int {
+		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return out, nil
+}
+
+func (m *MemoryStore) UpdatePasskey(ctx context.Context, p *Passkey) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old, ok := m.passkeys[p.ID]
+	if !ok {
+		return ErrRecordNotFound
+	}
+	c := old.clone()
+	c.Name, c.Credential, c.Synced = p.Name, p.Credential, p.Synced
+	if p.LastUsedAt != nil {
+		t := *p.LastUsedAt
+		c.LastUsedAt = &t
+	} else {
+		c.LastUsedAt = nil
+	}
+	m.passkeys[p.ID] = c
+	m.record(ctx, func() { m.passkeys[p.ID] = old })
+	return nil
+}
+
+func (m *MemoryStore) DeletePasskey(ctx context.Context, accountID, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p, ok := m.passkeys[id]
+	if !ok || p.AccountID != accountID {
+		return ErrRecordNotFound
+	}
+	delete(m.passkeys, id)
+	m.record(ctx, func() { m.passkeys[id] = p })
+	return nil
+}
+
+func (m *MemoryStore) CreateChallenge(ctx context.Context, c *Challenge) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for h, o := range m.challenges {
+		if !c.CreatedAt.Before(o.ExpiresAt) {
+			delete(m.challenges, h)
+		}
+	}
+	cp := *c
+	m.challenges[c.Hash] = &cp
+	m.record(ctx, func() { delete(m.challenges, c.Hash) })
+	return nil
+}
+
+func (m *MemoryStore) ConsumeChallenge(ctx context.Context, hash string, now time.Time) (*Challenge, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, ok := m.challenges[hash]
+	if !ok {
+		return nil, ErrRecordNotFound
+	}
+	delete(m.challenges, hash)
+	m.record(ctx, func() { m.challenges[hash] = c })
+	if !now.Before(c.ExpiresAt) {
+		return nil, ErrRecordNotFound
+	}
+	cp := *c
+	return &cp, nil
 }

@@ -40,6 +40,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   matters), with alerts by e-mail and other sessions signed out. Wrong codes are throttled per account.
   `Config.MFARequiredRoles` and `authz.MFARoles` keep roles out of sessions without a second factor.
   `identitytest.TOTPCode` for tests.
+- **`identity` passkeys**: `identity.WithPasskeys(passkey.MustNew(passkey.FromIdentity(cfg)))` (submodule
+  `identity/passkey`, go-webauthn) mounts `POST /login/passkey/begin` + `/finish` (discoverable credentials, no
+  e-mail asked, user verification required, `amr` `hwk` counting as two factors) and `GET/POST/DELETE /passkeys`
+  (sudo, e-mail alert, 20 per account, the last sign-in method kept). Ceremonies are stored server side and used
+  once; a signature counter that goes backwards refuses the sign-in. New Store methods for `Passkey` and
+  `Challenge` and migration `00003_passkeys.sql`.
 - **`identity` social sign-in**: `identity.WithOAuth(nitro.GoogleOAuth(…), …)` mounts `/oauth/:provider`,
   its callback, `/oauth/exchange`, `/oauth/:provider/link` and `/identities` (state + PKCE in a sealed HttpOnly
   cookie, cookie or token mode, links only by provider-verified e-mail, MFA kept, redirects only to the app or

@@ -46,8 +46,23 @@ desligado.
 
 ## F6.4 — Passkeys (WebAuthn)
 
-- [ ] Submódulo `identity/passkey` (go-webauthn): registro e login, cerimônias de uso único, `auth_passkeys`.
-- [ ] Rotas `{prefix}/passkeys*` e `{prefix}/login/passkey/*`; `amr` = `passkey` (conta como MFA).
+- [x] Submódulo `identity/passkey` (go-webauthn): registro e login, cerimônias de uso único, `auth_passkeys`.
+- [x] Rotas `{prefix}/passkeys*` e `{prefix}/login/passkey/*`; `amr` = `passkey` (conta como MFA).
+
+Notas: o núcleo define a interface `identity.WebAuthn` (sem dependência nova) e guarda credenciais e cerimônias;
+`identity/passkey` a implementa com go-webauthn v0.18.2 (`passkey.FromIdentity(cfg)` tira o RP ID do host do
+`AppURL` e as origens dele + `TrustedOrigins`). Ligado com `WithPasskeys(...)`; rotas só montadas assim. Login
+sem e-mail (credencial detectável, sem allow list), UV obrigatória, sem atestação; `amr` = `["hwk"]` (valor RFC
+8176 já reconhecido por `authz.MFA`), então não há etapa de TOTP. Cerimônias na tabela `auth_challenges` (segredo
+de 256 bits, só o SHA-256 guardado, 5 min, consumidas por DELETE condicional: uma vence; falha também gasta) — a
+de cadastro fica presa à conta e à sessão que a começou. Cadastro exige sudo, alerta por e-mail, máximo 20 por
+conta, `excludeCredentials` com as existentes; contador que não cresce (clone) recusa o login. Remover exige sudo
+e respeita `LAST_SIGN_IN_METHOD` (regra agora compartilhada com o desvínculo OAuth, que passa a contar passkeys).
+Store ganhou 7 métodos e a migration `00003_passkeys.sql`; suíte de conformidade cobre memória, SQLite e
+Postgres. Testes do núcleo com WebAuthn falso (uso único, concorrência com 16 tentativas → 1 sessão, expiração,
+troca de propósito, vínculo à sessão, sudo, limite, contador, conta desativada/não verificada, último método) e
+do submódulo com autenticador em software P-256 real (origem de phishing, RP ID errado, sem UV/UP, BE trocado,
+chave forjada, assinatura adulterada, desafio de outra cerimônia, replay, clone, atestação inválida, HTTP).
 
 ## F6.5 — Organizações e API keys
 

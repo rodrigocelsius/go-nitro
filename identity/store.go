@@ -23,7 +23,8 @@ type Store interface {
 	// AuthzVersion and MFALastStep, which only role changes and
 	// AdvanceMFAStep move: a stale copy never rewinds them.
 	UpdateAccount(ctx context.Context, a *Account) error
-	// DeleteAccount removes the account with its tokens, sessions and roles.
+	// DeleteAccount removes the account with its tokens, sessions, roles,
+	// links, passkeys and challenges.
 	DeleteAccount(ctx context.Context, id string) error
 
 	// CreateToken stores t and invalidates every unused token of the same
@@ -78,6 +79,28 @@ type Store interface {
 	// DeleteExternalIdentity removes one of the account's links
 	// (ErrRecordNotFound when the account has no link with that id).
 	DeleteExternalIdentity(ctx context.Context, accountID, id string) error
+
+	// CreatePasskey stores a passkey; ErrDuplicatePasskey when its
+	// CredentialID is registered already, ErrRecordNotFound for no account.
+	CreatePasskey(ctx context.Context, p *Passkey) error
+	// PasskeyByCredentialID finds a passkey by its credential id.
+	PasskeyByCredentialID(ctx context.Context, credentialID string) (*Passkey, error)
+	// PasskeysOf lists the account's passkeys, oldest first.
+	PasskeysOf(ctx context.Context, accountID string) ([]*Passkey, error)
+	// UpdatePasskey writes the passkey's Name, Credential, Synced and
+	// LastUsedAt (ErrRecordNotFound when it is gone).
+	UpdatePasskey(ctx context.Context, p *Passkey) error
+	// DeletePasskey removes one of the account's passkeys
+	// (ErrRecordNotFound when the account has no passkey with that id).
+	DeletePasskey(ctx context.Context, accountID, id string) error
+
+	// CreateChallenge stores the state of a ceremony and deletes expired
+	// ones. Its AccountID may be empty (a sign-in has no account yet).
+	CreateChallenge(ctx context.Context, c *Challenge) error
+	// ConsumeChallenge atomically deletes the challenge with this hash and
+	// returns it when it had not expired at now: one caller wins, every
+	// other gets ErrRecordNotFound.
+	ConsumeChallenge(ctx context.Context, hash string, now time.Time) (*Challenge, error)
 
 	// RecordEvent appends e to the account's audit trail (Config.Audit).
 	RecordEvent(ctx context.Context, e Event) error

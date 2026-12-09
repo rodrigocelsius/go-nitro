@@ -34,6 +34,7 @@
 //
 //	identity/sqlstore            SQL store (BLinq) + migrations
 //	identity/redislimiter        Redis/Valkey limiter
+//	identity/passkey             passkeys (WebAuthn, go-webauthn)
 //
 // Design decisions are recorded in ADR.md next to this file.
 package identity

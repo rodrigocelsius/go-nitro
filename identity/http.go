@@ -22,6 +22,8 @@ import (
 //	POST   /login/email              POST /login/email/verify   (Config.EmailLogin)
 //	GET    /oauth/:provider          GET /oauth/:provider/callback   POST /oauth/exchange
 //	POST   /oauth/:provider/link     GET /identities   DELETE /identities/:id   (WithOAuth)
+//	POST   /login/passkey/begin      POST /login/passkey/finish                (WithPasskeys)
+//	GET    /passkeys                 POST /passkeys/begin   POST /passkeys   DELETE /passkeys/:id
 func (id *Identity) Mount(app *nitro.App, prefix string) {
 	prefix = "/" + strings.Trim(prefix, "/")
 	if prefix == "/" {
@@ -51,6 +53,14 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 		g.Post("/oauth/:provider/link", id.handle(id.hOAuthLink), auth)
 		g.Get("/identities", id.handle(id.hIdentities), auth)
 		g.Delete("/identities/:id", id.handle(id.hUnlinkIdentity), auth)
+	}
+	if id.webauthn != nil {
+		g.Post("/login/passkey/begin", id.handle(id.hPasskeyLoginBegin), pub)
+		g.Post("/login/passkey/finish", id.handle(id.hPasskeyLoginFinish), pub)
+		g.Get("/passkeys", id.handle(id.hPasskeys), auth)
+		g.Post("/passkeys/begin", id.handle(id.hPasskeyBegin), auth)
+		g.Post("/passkeys", id.handle(id.hPasskeyFinish), auth)
+		g.Delete("/passkeys/:id", id.handle(id.hDeletePasskey), auth)
 	}
 
 	g.Post("/logout", id.handle(id.hLogout), auth)

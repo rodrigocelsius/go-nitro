@@ -25,21 +25,22 @@ func (wallClock) Now() time.Time { return time.Now() }
 // Identity is the module: account flows, sessions, tokens and the HTTP API.
 // Build it once with New and share it.
 type Identity struct {
-	cfg     Config
-	store   Store
-	limiter Limiter
-	mailer  Mailer
-	hasher  Hasher
-	clock   Clock
-	hooks   Hooks
-	log     *slog.Logger
-	signer  *signer
-	verify  *Verifier
-	mails   map[string]map[string]mailTemplate
-	cache   *sessionCache
-	az      *authz.Authorizer
-	azCache *azCache
-	oauth   map[string]nitro.OAuthProvider
+	cfg      Config
+	store    Store
+	limiter  Limiter
+	mailer   Mailer
+	hasher   Hasher
+	clock    Clock
+	hooks    Hooks
+	log      *slog.Logger
+	signer   *signer
+	verify   *Verifier
+	mails    map[string]map[string]mailTemplate
+	cache    *sessionCache
+	az       *authz.Authorizer
+	azCache  *azCache
+	oauth    map[string]nitro.OAuthProvider
+	webauthn WebAuthn
 
 	dummyOnce sync.Once
 	dummyHash string

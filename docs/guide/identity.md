@@ -103,6 +103,8 @@ come from the same origin (or `TrustedOrigins`).
 | `GET /oauth/:provider` · `/oauth/:provider/callback` | `?redirect=`, `mode`, `remember`, `code_challenge` · provider's `code`, `state` | `302` to the provider · `303` to the app (`WithOAuth`) |
 | `POST /oauth/exchange` | `login_code`, `code_verifier` | `200` credentials (token mode) |
 | `POST /oauth/:provider/link` · `GET /identities` · `DELETE /identities/:id` | `redirect` (sudo) · — · — (sudo) | `{"url"}` · linked providers · `204` |
+| `POST /login/passkey/begin` · `/login/passkey/finish` | — · `ceremony`, `credential`, `remember`, `mode` | `{"ceremony", "options"}` · `200` credentials (`WithPasskeys`) |
+| `GET /passkeys` · `POST /passkeys/begin` · `POST /passkeys` · `DELETE /passkeys/:id` | — · — (sudo) · `ceremony`, `credential`, `name` · — (sudo) | passkeys · `{"ceremony", "options"}` · `201` · `204` |
 | `GET /.well-known/jwks.json` | — | public keys (EdDSA) |
 
 Credentials: `{"account", "session"}` plus, in token mode, `access_token`, `refresh_token`, `token_type`,
@@ -112,7 +114,8 @@ browsers (they send `Sec-Fetch-Site`) get the cookie and other clients the token
 Errors use the framework's JSON error with a `code`: `INVALID_CREDENTIALS`, `EMAIL_NOT_VERIFIED`,
 `TOO_MANY_ATTEMPTS` (with `Retry-After`), `TOKEN_INVALID`, `WEAK_PASSWORD`, `REAUTH_REQUIRED`, `SESSION_REVOKED`,
 `UNAUTHENTICATED`, `CROSS_ORIGIN_REJECTED`, `MFA_REQUIRED`, `MFA_INVALID_CODE`, `MFA_ALREADY_ENABLED`,
-`MFA_NOT_ENABLED`, `EMAIL_TAKEN`, `INVALID_INPUT`.
+`MFA_NOT_ENABLED`, `EMAIL_TAKEN`, `INVALID_INPUT`, `LAST_SIGN_IN_METHOD`, `PASSKEY_INVALID`, `PASSKEY_EXISTS`,
+`PASSKEY_LIMIT`.
 
 ## Sessions
 
@@ -169,8 +172,51 @@ is `422`. Errors land on `redirect?error=` (`oauth_denied`, `oauth_failed`, `ema
 
 Signed-in users link more providers with `POST /auth/oauth/github/link {"redirect"}` (sudo; answers the URL to
 open) and remove them with `DELETE /auth/identities/:id` (sudo). An account without a password keeps its last
-link (`409 LAST_SIGN_IN_METHOD`) unless e-mail sign-in is on. Linked identities live in `auth_identities`
-(migration `00002`).
+link or passkey (`409 LAST_SIGN_IN_METHOD`) unless e-mail sign-in is on. Linked identities live in
+`auth_identities` (migration `00002`).
+
+## Passkeys (WebAuthn)
+
+The `identity/passkey` submodule runs the WebAuthn ceremonies with
+[go-webauthn](https://github.com/go-webauthn/webauthn), outside the core's `go.mod`:
+
+```go
+import "github.com/rodrigocelsius/go-nitro/identity/passkey/v2"
+
+pk := passkey.MustNew(passkey.FromIdentity(cfg.Identity)) // RP ID = host of IDENTITY_APP_URL
+id, _ := identity.New(cfg.Identity, identity.WithPasskeys(pk))
+```
+
+`FromIdentity` takes the RP ID from the host of `IDENTITY_APP_URL` and the allowed origins from it plus
+`IDENTITY_TRUSTED_ORIGINS`; fill `passkey.Config` yourself to use a parent domain (`example.com` serves
+`app.example.com` too). Passkeys never move to another RP ID, so choose it once.
+
+Adding a passkey (signed in, sudo):
+
+```js
+let r = await post("/auth/passkeys/begin")
+const cred = await navigator.credentials.create({publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(r.options.publicKey)})
+await post("/auth/passkeys", {ceremony: r.ceremony, credential: cred.toJSON(), name: "My laptop"})
+```
+
+Signing in (no e-mail field; the browser offers the passkeys it holds for the site):
+
+```js
+r = await post("/auth/login/passkey/begin")
+const a = await navigator.credentials.get({publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(r.options.publicKey)})
+await post("/auth/login/passkey/finish", {ceremony: r.ceremony, credential: a.toJSON()})
+```
+
+- Passkeys are discoverable credentials with user verification required (biometrics or PIN) and no
+  attestation. The session's `amr` is `["hwk"]`, which counts as two factors: no TOTP step follows and roles
+  that require MFA apply.
+- Each ceremony is stored server side (`auth_challenges`), lasts 5 minutes and is used once, whatever the
+  outcome; a registration ceremony only finishes in the session that began it.
+- The browser binds every response to the origin and the RP ID, so a phishing site cannot use it. A signature
+  counter that does not grow (a cloned security key) refuses the sign-in (`login_failed`,
+  `passkey_clone_warning`). Synced passkeys keep a zero counter.
+- Up to 20 passkeys per account; each one added sends the owner an e-mail (`passkey_added`). Removal needs sudo
+  and keeps the last way to sign in. Passkeys live in `auth_passkeys` (migration `00003`).
 
 ## MFA (TOTP)
 
@@ -244,6 +290,7 @@ Each item lists the test that covers it (`identity/` unless noted), grouped by t
 | V6 | Users are notified of password, e-mail and MFA changes | `TestChangePassword`, `TestSudoAndEmailChange`, `TestMFAFlow` |
 | V6 | TOTP per RFC 6238, single use (also concurrently), ±1 step, throttled | `otp: TestRFC6238Vectors`, `TestVerifyWindowAndReplay`; `TestMFAFlow`, `TestMFAConcurrentCode`, `TestMFABruteForceAndDrift` |
 | V6 | MFA secrets encrypted and bound to the account; recovery codes hashed and single use | `TestSealBindsAccountAndPurpose`, `TestMFAChallengeIntegrity`, `TestMFAFlow`, `sqlstore: TestMFAOnPostgres` |
+| V6 | Phishing-resistant passkeys: origin and RP ID bound, user verification, single-use ceremonies, clone detection | `passkey: TestSignInAttacks`, `TestRegistrationAttacks`, `TestCounterDetectsClones`; `TestPasskeyCeremonies`, `TestPasskeyRegistrationBinding` |
 | V6 | Re-authentication before sensitive actions | `TestHTTPSudoAndSessions`, `TestSudoAndEmailChange`, `TestPasswordConfirmThrottle` |
 | V7 | Session tokens random, hashed at rest; cookie `HttpOnly`, `Secure`, `SameSite`, `__Host-` | `TestTokensAndSessionTokens`, `TestHTTPProductionCookieAttributes` |
 | V7 | Idle and absolute timeouts; logout and logout everywhere | `TestSessionTimeouts`, `TestLogoutAndLogoutAll` |

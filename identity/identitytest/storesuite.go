@@ -464,6 +464,145 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		}
 	})
 
+	t.Run("Passkeys", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		b := newAccount(t, s, "bia@example.com")
+		k1 := &identity.Passkey{ID: nitrouuid.NewString(), AccountID: a.ID, CredentialID: "cred-1", Name: "Phone", Credential: `{"k":1}`, Synced: true, CreatedAt: now}
+		k2 := &identity.Passkey{ID: nitrouuid.NewString(), AccountID: a.ID, CredentialID: "cred-2", Name: "Key", Credential: `{"k":2}`, CreatedAt: now.Add(time.Second)}
+		for _, k := range []*identity.Passkey{k2, k1} {
+			if err := s.CreatePasskey(ctx, k); err != nil {
+				t.Fatalf("CreatePasskey: %v", err)
+			}
+		}
+		dup := &identity.Passkey{ID: nitrouuid.NewString(), AccountID: b.ID, CredentialID: "cred-1", Credential: "{}", CreatedAt: now}
+		if err := s.CreatePasskey(ctx, dup); !errors.Is(err, identity.ErrDuplicatePasskey) {
+			t.Fatalf("duplicate credential id: %v", err)
+		}
+		if err := s.CreatePasskey(ctx, &identity.Passkey{ID: nitrouuid.NewString(), AccountID: nitrouuid.NewString(), CredentialID: "cred-3", Credential: "{}", CreatedAt: now}); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("no account: %v", err)
+		}
+		got, err := s.PasskeyByCredentialID(ctx, "cred-1")
+		if err != nil || got.ID != k1.ID || got.AccountID != a.ID || got.Name != "Phone" || got.Credential != `{"k":1}` || !got.Synced || got.LastUsedAt != nil || !got.CreatedAt.Equal(now) {
+			t.Fatalf("PasskeyByCredentialID = %+v, %v", got, err)
+		}
+		if _, err := s.PasskeyByCredentialID(ctx, "CRED-1"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("lookup is case-sensitive: %v", err)
+		}
+		list, err := s.PasskeysOf(ctx, a.ID)
+		if err != nil || len(list) != 2 || list[0].ID != k1.ID || list[1].ID != k2.ID {
+			t.Fatalf("PasskeysOf = %+v, %v", list, err)
+		}
+		used := now.Add(time.Minute)
+		got.Credential, got.Synced, got.LastUsedAt, got.Name = `{"k":9}`, false, &used, "Old phone"
+		if err := s.UpdatePasskey(ctx, got); err != nil {
+			t.Fatal(err)
+		}
+		got, _ = s.PasskeyByCredentialID(ctx, "cred-1")
+		if got.Credential != `{"k":9}` || got.Synced || got.LastUsedAt == nil || !got.LastUsedAt.Equal(used) || got.Name != "Old phone" {
+			t.Fatalf("after UpdatePasskey: %+v", got)
+		}
+		if err := s.UpdatePasskey(ctx, &identity.Passkey{ID: nitrouuid.NewString(), Credential: "{}"}); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("update missing: %v", err)
+		}
+		if err := s.DeletePasskey(ctx, b.ID, k1.ID); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("delete another account's passkey: %v", err)
+		}
+		if err := s.DeletePasskey(ctx, a.ID, k1.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.PasskeyByCredentialID(ctx, "cred-1"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("after delete: %v", err)
+		}
+		boom := errors.New("boom")
+		_ = s.InTx(ctx, func(ctx context.Context) error {
+			if err := s.CreatePasskey(ctx, &identity.Passkey{ID: nitrouuid.NewString(), AccountID: b.ID, CredentialID: "cred-9", Credential: "{}", CreatedAt: now}); err != nil {
+				return err
+			}
+			return boom
+		})
+		if _, err := s.PasskeyByCredentialID(ctx, "cred-9"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("passkey survived rollback: %v", err)
+		}
+		// A duplicate inside a transaction leaves it usable.
+		if err := s.InTx(ctx, func(ctx context.Context) error {
+			if err := s.CreatePasskey(ctx, &identity.Passkey{ID: nitrouuid.NewString(), AccountID: b.ID, CredentialID: "cred-2", Credential: "{}", CreatedAt: now}); !errors.Is(err, identity.ErrDuplicatePasskey) {
+				t.Errorf("duplicate in tx: %v", err)
+			}
+			return s.CreatePasskey(ctx, &identity.Passkey{ID: nitrouuid.NewString(), AccountID: b.ID, CredentialID: "cred-5", Credential: "{}", CreatedAt: now})
+		}); err != nil {
+			t.Fatalf("tx after duplicate: %v", err)
+		}
+		if err := s.DeleteAccount(ctx, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.PasskeyByCredentialID(ctx, "cred-2"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("passkey survived the account: %v", err)
+		}
+	})
+
+	t.Run("Challenges", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		login := &identity.Challenge{ID: nitrouuid.NewString(), Purpose: identity.PurposePasskeyLogin, Hash: "h-login", State: `{"c":1}`, ExpiresAt: now.Add(5 * time.Minute), CreatedAt: now}
+		reg := &identity.Challenge{ID: nitrouuid.NewString(), Purpose: identity.PurposePasskeyRegister, Hash: "h-reg", AccountID: a.ID, SessionID: "sid-1", State: `{"c":2}`, ExpiresAt: now.Add(5 * time.Minute), CreatedAt: now}
+		old := &identity.Challenge{ID: nitrouuid.NewString(), Purpose: identity.PurposePasskeyLogin, Hash: "h-old", State: "{}", ExpiresAt: now.Add(time.Minute), CreatedAt: now}
+		for _, c := range []*identity.Challenge{login, reg, old} {
+			if err := s.CreateChallenge(ctx, c); err != nil {
+				t.Fatalf("CreateChallenge: %v", err)
+			}
+		}
+		got, err := s.ConsumeChallenge(ctx, "h-reg", now.Add(time.Minute))
+		if err != nil || got.ID != reg.ID || got.Purpose != identity.PurposePasskeyRegister || got.AccountID != a.ID || got.SessionID != "sid-1" || got.State != `{"c":2}` || !got.ExpiresAt.Equal(reg.ExpiresAt) {
+			t.Fatalf("ConsumeChallenge = %+v, %v", got, err)
+		}
+		if _, err := s.ConsumeChallenge(ctx, "h-reg", now.Add(time.Minute)); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("second consume: %v", err)
+		}
+		if _, err := s.ConsumeChallenge(ctx, "h-old", now.Add(time.Minute)); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("expired challenge: %v", err)
+		}
+		// Creating another challenge sweeps the expired ones.
+		if err := s.CreateChallenge(ctx, &identity.Challenge{ID: nitrouuid.NewString(), Purpose: identity.PurposePasskeyLogin, Hash: "h-new", State: "{}", ExpiresAt: now.Add(time.Hour), CreatedAt: now.Add(10 * time.Minute)}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.ConsumeChallenge(ctx, "h-login", now); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("expired challenge was not swept: %v", err)
+		}
+		// One winner under concurrency.
+		if err := s.CreateChallenge(ctx, &identity.Challenge{ID: nitrouuid.NewString(), Purpose: identity.PurposePasskeyLogin, Hash: "h-race", State: "{}", ExpiresAt: now.Add(time.Hour), CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		wins := 0
+		for range 8 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if _, err := s.ConsumeChallenge(ctx, "h-race", now); err == nil {
+					mu.Lock()
+					wins++
+					mu.Unlock()
+				}
+			}()
+		}
+		wg.Wait()
+		if wins != 1 {
+			t.Fatalf("%d winners, want 1", wins)
+		}
+		// Account deletion takes its ceremonies.
+		if err := s.CreateChallenge(ctx, &identity.Challenge{ID: nitrouuid.NewString(), Purpose: identity.PurposePasskeyRegister, Hash: "h-acct", AccountID: a.ID, State: "{}", ExpiresAt: now.Add(time.Hour), CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.DeleteAccount(ctx, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.ConsumeChallenge(ctx, "h-acct", now); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("challenge survived the account: %v", err)
+		}
+	})
+
 	t.Run("Transactions", func(t *testing.T) {
 		s := newStore(t)
 		keep := newAccount(t, s, "keep@example.com")

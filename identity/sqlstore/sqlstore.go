@@ -33,21 +33,25 @@ func WithPrefix(p string) Option { return func(o *options) { o.prefix = p } }
 
 // Store implements identity.Store on a SQL database.
 type Store struct {
-	db       *sqladapter.DB
-	accounts *sqladapter.Store[accountRow]
-	tokens   *sqladapter.Store[tokenRow]
-	sessions *sqladapter.Store[sessionRow]
-	roles    *sqladapter.Store[roleRow]
-	audit    *sqladapter.Store[auditRow]
-	recovery *sqladapter.Store[recoveryRow]
-	external *sqladapter.Store[externalRow]
-	a        accountCols
-	x        externalCols
-	c        recoveryCols
-	t        tokenCols
-	s        sessionCols
-	r        roleCols
-	e        auditCols
+	db         *sqladapter.DB
+	accounts   *sqladapter.Store[accountRow]
+	tokens     *sqladapter.Store[tokenRow]
+	sessions   *sqladapter.Store[sessionRow]
+	roles      *sqladapter.Store[roleRow]
+	audit      *sqladapter.Store[auditRow]
+	recovery   *sqladapter.Store[recoveryRow]
+	external   *sqladapter.Store[externalRow]
+	passkeys   *sqladapter.Store[passkeyRow]
+	challenges *sqladapter.Store[challengeRow]
+	k          passkeyCols
+	ch         challengeCols
+	a          accountCols
+	x          externalCols
+	c          recoveryCols
+	t          tokenCols
+	s          sessionCols
+	r          roleCols
+	e          auditCols
 }
 
 var _ identity.Store = (*Store)(nil)
@@ -60,21 +64,25 @@ func New(db *sqladapter.DB, opts ...Option) *Store {
 	}
 	p := o.prefix
 	return &Store{
-		db:       db,
-		accounts: sqladapter.StoreOf[accountRow](db, p+"accounts"),
-		tokens:   sqladapter.StoreOf[tokenRow](db, p+"tokens"),
-		sessions: sqladapter.StoreOf[sessionRow](db, p+"sessions"),
-		roles:    sqladapter.StoreOf[roleRow](db, p+"role_assignments"),
-		audit:    sqladapter.StoreOf[auditRow](db, p+"audit"),
-		recovery: sqladapter.StoreOf[recoveryRow](db, p+"recovery_codes"),
-		c:        newRecoveryCols(p + "recovery_codes"),
-		external: sqladapter.StoreOf[externalRow](db, p+"identities"),
-		x:        newExternalCols(p + "identities"),
-		a:        newAccountCols(p + "accounts"),
-		t:        newTokenCols(p + "tokens"),
-		s:        newSessionCols(p + "sessions"),
-		r:        newRoleCols(p + "role_assignments"),
-		e:        newAuditCols(p + "audit"),
+		db:         db,
+		accounts:   sqladapter.StoreOf[accountRow](db, p+"accounts"),
+		tokens:     sqladapter.StoreOf[tokenRow](db, p+"tokens"),
+		sessions:   sqladapter.StoreOf[sessionRow](db, p+"sessions"),
+		roles:      sqladapter.StoreOf[roleRow](db, p+"role_assignments"),
+		audit:      sqladapter.StoreOf[auditRow](db, p+"audit"),
+		recovery:   sqladapter.StoreOf[recoveryRow](db, p+"recovery_codes"),
+		c:          newRecoveryCols(p + "recovery_codes"),
+		external:   sqladapter.StoreOf[externalRow](db, p+"identities"),
+		x:          newExternalCols(p + "identities"),
+		passkeys:   sqladapter.StoreOf[passkeyRow](db, p+"passkeys"),
+		k:          newPasskeyCols(p + "passkeys"),
+		challenges: sqladapter.StoreOf[challengeRow](db, p+"challenges"),
+		ch:         newChallengeCols(p + "challenges"),
+		a:          newAccountCols(p + "accounts"),
+		t:          newTokenCols(p + "tokens"),
+		s:          newSessionCols(p + "sessions"),
+		r:          newRoleCols(p + "role_assignments"),
+		e:          newAuditCols(p + "audit"),
 	}
 }
 
@@ -256,6 +264,12 @@ func (s *Store) DeleteAccount(ctx context.Context, id string) error {
 			return err
 		}
 		if _, err := s.external.DeleteWhere(ctx, s.external.Query().Where(s.x.AccountID.Eq(id))); err != nil {
+			return err
+		}
+		if _, err := s.passkeys.DeleteWhere(ctx, s.passkeys.Query().Where(s.k.AccountID.Eq(id))); err != nil {
+			return err
+		}
+		if _, err := s.challenges.DeleteWhere(ctx, s.challenges.Query().Where(s.ch.AccountID.Eq(id))); err != nil {
 			return err
 		}
 		n, err := s.accounts.DeleteWhere(ctx, s.accounts.Query().Where(s.a.ID.Eq(id)))
@@ -810,4 +824,181 @@ func (s *Store) DeleteExternalIdentity(ctx context.Context, accountID, id string
 		return identity.ErrRecordNotFound
 	}
 	return nil
+}
+
+// --- passkeys ---
+
+type passkeyRow struct {
+	ID           nitrouuid.UUID `db:"id"`
+	AccountID    nitrouuid.UUID `db:"account_id"`
+	CredentialID string         `db:"credential_id"`
+	Name         string         `db:"name"`
+	Credential   string         `db:"credential"`
+	Synced       bool           `db:"synced"`
+	CreatedAt    time.Time      `db:"created_at"`
+	LastUsedAt   *time.Time     `db:"last_used_at"`
+}
+
+func (r *passkeyRow) passkey() *identity.Passkey {
+	return &identity.Passkey{
+		ID: r.ID.String(), AccountID: r.AccountID.String(), CredentialID: r.CredentialID, Name: r.Name,
+		Credential: r.Credential, Synced: r.Synced, CreatedAt: utc(r.CreatedAt), LastUsedAt: utcPtr(r.LastUsedAt),
+	}
+}
+
+type passkeyCols struct {
+	ID, AccountID, CredentialID, Name, Credential field.Field[string]
+	Synced                                        field.Field[bool]
+	CreatedAt                                     field.Field[time.Time]
+	LastUsedAt                                    field.Field[*time.Time]
+}
+
+func newPasskeyCols(t string) passkeyCols {
+	return passkeyCols{
+		ID: field.Col[string](t, "id"), AccountID: field.Col[string](t, "account_id"),
+		CredentialID: field.Col[string](t, "credential_id"), Name: field.Col[string](t, "name"),
+		Credential: field.Col[string](t, "credential"), Synced: field.Col[bool](t, "synced"),
+		CreatedAt: field.Col[time.Time](t, "created_at"), LastUsedAt: field.Col[*time.Time](t, "last_used_at"),
+	}
+}
+
+func (s *Store) CreatePasskey(ctx context.Context, p *identity.Passkey) error {
+	if _, err := nitrouuid.Parse(p.AccountID); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	return s.InTx(ctx, func(ctx context.Context) error {
+		if n, err := s.accounts.Count(ctx, s.accounts.Query().Where(s.a.ID.Eq(p.AccountID))); err != nil {
+			return err
+		} else if n == 0 {
+			return identity.ErrRecordNotFound
+		}
+		// Checked first: in Postgres a failed INSERT aborts the transaction.
+		if n, err := s.passkeys.Count(ctx, s.passkeys.Query().Where(s.k.CredentialID.Eq(p.CredentialID))); err != nil {
+			return err
+		} else if n > 0 {
+			return identity.ErrDuplicatePasskey
+		}
+		_, err := s.passkeys.Insert(ctx, &passkeyRow{
+			ID: uid(p.ID), AccountID: uid(p.AccountID), CredentialID: p.CredentialID, Name: p.Name,
+			Credential: p.Credential, Synced: p.Synced, CreatedAt: utc(p.CreatedAt), LastUsedAt: utcPtr(p.LastUsedAt),
+		})
+		if uniqueViolation(err) {
+			return identity.ErrDuplicatePasskey
+		}
+		return err
+	})
+}
+
+func (s *Store) PasskeyByCredentialID(ctx context.Context, credentialID string) (*identity.Passkey, error) {
+	r, err := s.passkeys.FindOne(ctx, s.passkeys.Query().Where(s.k.CredentialID.Eq(credentialID)))
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return r.passkey(), nil
+}
+
+func (s *Store) PasskeysOf(ctx context.Context, accountID string) ([]*identity.Passkey, error) {
+	if _, err := nitrouuid.Parse(accountID); err != nil {
+		return nil, nil
+	}
+	rows, err := s.passkeys.Find(ctx, s.passkeys.Query().Where(s.k.AccountID.Eq(accountID)).
+		OrderBy(s.k.CreatedAt.OrderAsc(), s.k.ID.OrderAsc()))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*identity.Passkey, 0, len(rows))
+	for i := range rows {
+		out = append(out, rows[i].passkey())
+	}
+	return out, nil
+}
+
+func (s *Store) UpdatePasskey(ctx context.Context, p *identity.Passkey) error {
+	if _, err := nitrouuid.Parse(p.ID); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	n, err := s.passkeys.UpdateWhere(ctx, s.passkeys.Query().Where(s.k.ID.Eq(p.ID)),
+		s.k.Name.Set(p.Name), s.k.Credential.Set(p.Credential), s.k.Synced.Set(p.Synced), s.k.LastUsedAt.Set(utcPtr(p.LastUsedAt)))
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return identity.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (s *Store) DeletePasskey(ctx context.Context, accountID, id string) error {
+	if _, err := nitrouuid.Parse(accountID); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	if _, err := nitrouuid.Parse(id); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	n, err := s.passkeys.DeleteWhere(ctx, s.passkeys.Query().Where(s.k.ID.Eq(id)).Where(s.k.AccountID.Eq(accountID)))
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return identity.ErrRecordNotFound
+	}
+	return nil
+}
+
+// --- ceremonies ---
+
+type challengeRow struct {
+	ID        nitrouuid.UUID `db:"id"`
+	Purpose   string         `db:"purpose"`
+	Hash      string         `db:"challenge_hash"`
+	AccountID string         `db:"account_id"`
+	SessionID string         `db:"session_id"`
+	State     string         `db:"state"`
+	ExpiresAt time.Time      `db:"expires_at"`
+	CreatedAt time.Time      `db:"created_at"`
+}
+
+type challengeCols struct {
+	ID, Hash, AccountID field.Field[string]
+	ExpiresAt           field.Field[time.Time]
+}
+
+func newChallengeCols(t string) challengeCols {
+	return challengeCols{
+		ID: field.Col[string](t, "id"), Hash: field.Col[string](t, "challenge_hash"),
+		AccountID: field.Col[string](t, "account_id"), ExpiresAt: field.Col[time.Time](t, "expires_at"),
+	}
+}
+
+func (s *Store) CreateChallenge(ctx context.Context, c *identity.Challenge) error {
+	return s.InTx(ctx, func(ctx context.Context) error {
+		if _, err := s.challenges.DeleteWhere(ctx, s.challenges.Query().Where(s.ch.ExpiresAt.Lte(utc(c.CreatedAt)))); err != nil {
+			return err
+		}
+		_, err := s.challenges.Insert(ctx, &challengeRow{
+			ID: uid(c.ID), Purpose: string(c.Purpose), Hash: c.Hash, AccountID: c.AccountID, SessionID: c.SessionID,
+			State: c.State, ExpiresAt: utc(c.ExpiresAt), CreatedAt: utc(c.CreatedAt),
+		})
+		return err
+	})
+}
+
+// ConsumeChallenge reads the row, then deletes it by id: only the caller
+// whose DELETE removed it wins. The expiry is checked in Go.
+func (s *Store) ConsumeChallenge(ctx context.Context, hash string, now time.Time) (*identity.Challenge, error) {
+	r, err := s.challenges.FindOne(ctx, s.challenges.Query().Where(s.ch.Hash.Eq(hash)))
+	if err != nil {
+		return nil, notFound(err)
+	}
+	n, err := s.challenges.DeleteWhere(ctx, s.challenges.Query().Where(s.ch.ID.Eq(r.ID.String())))
+	if err != nil {
+		return nil, err
+	}
+	if n == 0 || !utc(now).Before(utc(r.ExpiresAt)) {
+		return nil, identity.ErrRecordNotFound
+	}
+	return &identity.Challenge{
+		ID: r.ID.String(), Purpose: identity.TokenPurpose(r.Purpose), Hash: r.Hash, AccountID: r.AccountID,
+		SessionID: r.SessionID, State: r.State, ExpiresAt: utc(r.ExpiresAt), CreatedAt: utc(r.CreatedAt),
+	}, nil
 }
