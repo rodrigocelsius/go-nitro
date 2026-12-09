@@ -8,7 +8,7 @@ replace (
 )
 
 require (
-	github.com/golang-jwt/jwt/v5 v5.3.1
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/rodrigocelsius/go-nitro/domain/v2 v2.3.0
 	github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.3.0
 )

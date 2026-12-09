@@ -9,16 +9,16 @@ require (
 	github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.3.0
 	github.com/rodrigocelsius/go-nitro/ports/v2 v2.3.0
 	github.com/rodrigocelsius/go-nitro/usecases/v2 v2.3.0
-	github.com/valyala/fasthttp v1.77.0
-	golang.org/x/crypto v0.58.0
+	github.com/valyala/fasthttp v1.81.0
+	golang.org/x/crypto v0.59.0
 )
 
 require (
-	github.com/klauspost/compress v1.20.3 // indirect
-	github.com/molecule-man/go-brrr v1.3.0 // indirect
+	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/molecule-man/go-brrr v1.3.1 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
-	golang.org/x/net v0.61.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
+	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 )
 
 replace (
