@@ -40,6 +40,7 @@ Human docs for Nitro v1. For agents: [PLAYBOOK (EN)](../ai/PLAYBOOK.en.md) · [P
 | [Identity](identity.md) | `identity`: accounts, sessions, MFA, roles — the default for apps with users |
 | [Authentication](authentication.md) | JWT, sessions, OAuth2 |
 | [Authorization](authorization.md) | `identity/authz`: permissions, roles per tenant, policies, `ResourceGuard` |
+| [Webhooks](webhooks.md) | `webhooks`: outgoing (outbox, retries, signatures, management API) and inbound verification |
 | [BFF](bff.md) | Backend-for-frontend |
 | [Data layer](data-layer.md) | **BLinq default**: Store, Gateway, Resource |
 | [BLinq](blinq.md) | Typed DSL (`modelgen`), migrate, codegen — **default with Postgres** |

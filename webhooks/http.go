@@ -5,21 +5,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
 	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
 )
 
-// Permissions checked by the management API.
+// Permissions checked by the management API. With identity, declare them
+// in the app's catalog: authz.Resource("webhooks", "read", "manage").
 const (
 	PermRead   = "webhooks.read"
 	PermManage = "webhooks.manage"
 )
-
-// Resource declares webhooks.read and webhooks.manage for the app's
-// authz.Define.
-//
-//	authz.Define(authz.Resource("orders", "read"), webhooks.Resource)
-var Resource = authz.Resource("webhooks", "read", "manage")
 
 // MountOption tunes Mount.
 type MountOption func(*mountOptions)
@@ -30,14 +24,23 @@ type mountOptions struct {
 	mws       []nitro.Handler
 }
 
-// TenantOf says which tenant a request acts for, for apps without
-// identity (default: the TenantID of the authz.Subject).
+// TenantOf says which tenant a request acts for (required). With identity:
+//
+//	webhooks.TenantOf(func(c *nitro.Ctx) (string, error) {
+//	    s, err := authz.From(c)
+//	    if err != nil {
+//	        return "", err
+//	    }
+//	    return s.TenantID, nil
+//	})
 func TenantOf(fn func(c *nitro.Ctx) (string, error)) MountOption {
 	return func(o *mountOptions) { o.tenant = fn }
 }
 
-// AuthorizeWith replaces the permission check (default:
-// authz.Authorize(c, perm, nil)): return an error to refuse.
+// AuthorizeWith checks perm (PermRead or PermManage) for the request
+// (required); return an error to refuse. With identity:
+//
+//	webhooks.AuthorizeWith(func(c *nitro.Ctx, perm string) error { return authz.Authorize(c, perm, nil) })
 func AuthorizeWith(fn func(c *nitro.Ctx, perm string) error) MountOption {
 	return func(o *mountOptions) { o.authorize = fn }
 }
@@ -45,17 +48,9 @@ func AuthorizeWith(fn func(c *nitro.Ctx, perm string) error) MountOption {
 // Use runs mws before every route of the API, such as the app's
 // authentication middleware when it is not app-wide:
 //
-//	wh.Mount(app, "/webhooks", webhooks.Use(id.Middleware()))
+//	wh.Mount(app, "/webhooks", webhooks.Use(id.Middleware()), …)
 func Use(mws ...nitro.Handler) MountOption {
 	return func(o *mountOptions) { o.mws = append(o.mws, mws...) }
-}
-
-func subjectTenant(c *nitro.Ctx) (string, error) {
-	s, err := authz.From(c)
-	if err != nil {
-		return "", err
-	}
-	return s.TenantID, nil
 }
 
 // Mount registers the management API under prefix. Every route acts on the
@@ -73,10 +68,18 @@ func subjectTenant(c *nitro.Ctx) (string, error) {
 //
 // Secrets appear only in the answers of POST /endpoints and rotate-secret,
 // sent with Cache-Control: no-store.
+//
+// The module does not depend on identity: TenantOf and AuthorizeWith say
+// who the caller is and what it may do (nitrogen install webhooks generates
+// them from identity's authz). Mount panics without them, so no API is
+// ever served unguarded.
 func (w *Webhooks) Mount(app *nitro.App, prefix string, opts ...MountOption) {
-	o := mountOptions{tenant: subjectTenant, authorize: func(c *nitro.Ctx, perm string) error { return authz.Authorize(c, perm, nil) }}
+	var o mountOptions
 	for _, fn := range opts {
 		fn(&o)
+	}
+	if o.tenant == nil || o.authorize == nil {
+		panic("webhooks: Mount needs webhooks.TenantOf and webhooks.AuthorizeWith")
 	}
 	prefix = "/" + strings.Trim(prefix, "/")
 	if prefix == "/" {
@@ -133,7 +136,11 @@ func bind(c *nitro.Ctx, v any) error {
 func param(c *nitro.Ctx, name string) string { return strings.Clone(c.Param(name)) }
 
 func (w *Webhooks) hEventTypes(c *nitro.Ctx, _ string) error {
-	return c.OK(nitro.Map{"event_types": w.catalog.All()})
+	out := nitro.Map{"event_types": w.catalog.All()}
+	if pk := w.PublicKey(); pk != "" {
+		out["public_key"] = pk
+	}
+	return c.OK(out)
 }
 
 func (w *Webhooks) hEndpoints(c *nitro.Ctx, tenant string) error {

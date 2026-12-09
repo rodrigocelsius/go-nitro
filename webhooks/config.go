@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/rodrigocelsius/go-nitro/webhooks/v2/signature"
 )
 
 // Config tunes the module. Load it with nitro.ConfigOf[webhooks.Config]() or
@@ -57,6 +59,11 @@ type Config struct {
 	// UserAgent of deliveries. Default "nitro-webhooks/2".
 	UserAgent string `env:"WEBHOOKS_USER_AGENT"`
 
+	// SigningKey (whsk_…, from signature.NewSigningKey) adds an Ed25519
+	// signature (v1a) to every delivery, next to the HMAC ones: receivers
+	// verify it with the public key (Webhooks.PublicKey) and hold no secret.
+	SigningKey string `env:"WEBHOOKS_SIGNING_KEY"`
+
 	schedule []time.Duration
 }
 
@@ -69,6 +76,11 @@ var DefaultSchedule = []time.Duration{
 func (c *Config) defaults() error {
 	if len(c.Secret) < 32 {
 		return errors.New("webhooks: Config.Secret (WEBHOOKS_SECRET) must have at least 32 bytes")
+	}
+	if c.SigningKey != "" {
+		if _, err := signature.ParseSigningKey(c.SigningKey); err != nil {
+			return errors.New("webhooks: Config.SigningKey (WEBHOOKS_SIGNING_KEY) must be a whsk_ key from signature.NewSigningKey")
+		}
 	}
 	if c.Workers <= 0 {
 		c.Workers = 4

@@ -22,7 +22,6 @@ replace (
 	github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2 => ../../data/adapter/sql
 	github.com/rodrigocelsius/go-nitro/data/gateway/v2 => ../../data/gateway
 	github.com/rodrigocelsius/go-nitro/domain/v2 => ../../domain
-	github.com/rodrigocelsius/go-nitro/identity/v2 => ../../identity
 	github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 => ../../pkg/uuid
 	github.com/rodrigocelsius/go-nitro/pkg/v2 => ../../pkg
 	github.com/rodrigocelsius/go-nitro/ports/v2 => ../../ports
@@ -83,7 +82,6 @@ require (
 	github.com/rodrigocelsius/go-nitro/codegen/openapi/v2 v2.4.0 // indirect
 	github.com/rodrigocelsius/go-nitro/data/gateway/v2 v2.4.0 // indirect
 	github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.0 // indirect
-	github.com/rodrigocelsius/go-nitro/identity/v2 v2.4.0 // indirect
 	github.com/rodrigocelsius/go-nitro/pkg/v2 v2.4.0 // indirect
 	github.com/rodrigocelsius/go-nitro/ports/v2 v2.4.0 // indirect
 	github.com/rodrigocelsius/go-nitro/queue/v2 v2.4.0 // indirect

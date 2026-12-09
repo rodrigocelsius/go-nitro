@@ -100,6 +100,19 @@ func SignatureHeader(secrets [][]byte, id string, ts time.Time, body []byte) str
 // or a framework's), tolerance bounds the timestamp's distance from now (0
 // means DefaultTolerance). Any one of secrets may have signed it.
 func Verify(secrets [][]byte, get func(string) string, body []byte, tolerance time.Duration, now time.Time) error {
+	return verify(get, tolerance, now, "v1", func(id string, ts int64, got []byte) bool {
+		for _, s := range secrets {
+			if len(s) > 0 && hmac.Equal(got, mac(s, id, ts, body)) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// verify checks the headers and the timestamp, then calls match with each
+// decoded signature of version.
+func verify(get func(string) string, tolerance time.Duration, now time.Time, version string, match func(id string, ts int64, sig []byte) bool) error {
 	id, tsRaw, sigs := get(HeaderID), get(HeaderTimestamp), get(HeaderSignature)
 	if id == "" || tsRaw == "" || sigs == "" || len(id) > maxIDLen || len(sigs) > maxSignatureLen {
 		return ErrMissingHeaders
@@ -114,28 +127,20 @@ func Verify(secrets [][]byte, get func(string) string, body []byte, tolerance ti
 	if d := now.Unix() - ts; d > int64(tolerance/time.Second) || -d > int64(tolerance/time.Second) {
 		return ErrTimestamp
 	}
-	var want [][]byte
-	for _, s := range secrets {
-		if len(s) > 0 {
-			want = append(want, mac(s, id, ts, body))
-		}
-	}
 	for i, sig := range strings.Fields(sigs) {
 		if i >= maxSignatures {
 			break
 		}
-		version, value, ok := strings.Cut(sig, ",")
-		if !ok || version != "v1" {
+		v, value, ok := strings.Cut(sig, ",")
+		if !ok || v != version {
 			continue
 		}
 		got, err := base64.StdEncoding.DecodeString(value)
 		if err != nil {
 			continue
 		}
-		for _, w := range want {
-			if hmac.Equal(got, w) {
-				return nil
-			}
+		if match(id, ts, got) {
+			return nil
 		}
 	}
 	return ErrNoMatch

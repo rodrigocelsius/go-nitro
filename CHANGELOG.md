@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **`webhooks` module** (`github.com/rodrigocelsius/go-nitro/webhooks/v2`, in progress): outbound webhooks in
+- **`webhooks` module** (`github.com/rodrigocelsius/go-nitro/webhooks/v2`, new): outbound webhooks in
   the Standard Webhooks format with retries, history and tenant management, and inbound verification. Decisions
   in `webhooks/ADR.md`; contracts (`Config`/`WEBHOOKS_*`, `Define`/`Event` catalog, `Store`, `Hooks`).
   Core: `wh.Publish(ctx, tenant, type, payload, webhooks.Key(k))` (idempotent per tenant, fan-out to the
@@ -29,6 +29,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   same operations in Go (`Messages`, `Message`, `Attempts`, `Resend`, `Recover`, `SendTest`). Inbound:
   `VerifyStandard(secret, Tolerance, AlsoSecrets, RememberIn, MaxBody)` and `VerifyHMAC(header, prefix,
   secret, ReplayHeader)` middlewares; a replayed id answers 409 `WEBHOOK_REPLAYED`.
+  `Mount` requires `TenantOf` and `AuthorizeWith` (panics without them): the module does not import identity;
+  `nitrogen install webhooks` generates both from `identity/authz`. Ed25519 (`v1a`): `WEBHOOKS_SIGNING_KEY`,
+  `wh.PublicKey()`, `signature.NewSigningKey`/`SignEd25519`/`VerifyEd25519`, `VerifyStandardKey`.
+  `webhookstest.Serve`/`NewClient` for HTTP tests. CLI: `nitrogen install webhooks` (env, config,
+  `internal/webhooks`, SQL store when a database is installed, management API and permissions with identity);
+  `nitrogen routes`/`openapi` expand `wh.Mount`. Example `examples/v1/webhooks`; guides
+  `docs/guide/webhooks.md` (en/pt) with the OWASP checklist.
 
 ## [2.4.0] - 2026-12-09
 

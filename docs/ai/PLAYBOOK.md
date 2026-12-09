@@ -108,6 +108,7 @@ app.Resource(&model.Order{}, store) // tenant_id column ⇒ auto-scoped
 ### R4 — Auth
 
 - **Apps com usuários próprios (padrão):** `nitrogen install identity` (depois de `install postgresql|sqlite`): cadastro, verificação de e-mail, login (cookie ou bearer), rotação de refresh, sessões, reset de senha, MFA TOTP, papéis por tenant, `/admin/accounts`. Permissões em `internal/auth/roles.go`; rotas `authz.Can("reports.read")`; Resources `Middleware: []nitro.Handler{authz.ResourceGuard("products")}`; dono via `authz.Policy` + `authz.AuthorizeContext` no `BeforeUpdate`. Guias: `docs/pt/guide/identity.md`, `docs/pt/guide/authorization.md`. Exemplo: `examples/v1/identity`.
+- **Webhooks de saída:** `nitrogen install webhooks` (depois de `install postgresql` e `install identity`): catálogo em `internal/webhooks/events.go` (`webhooks.Event("order.created", …)`), `wh.Publish(ctx, tenantID, tipo, carga, webhooks.Key(id))` dentro do `db.InTx`, API de gestão em `/webhooks` (`webhooks.read`/`webhooks.manage`). Entrada: `app.Post("/hooks/x", h, webhooks.VerifyStandard(segredo))` ou `VerifyHMAC(cabeçalho, prefixo, segredo, webhooks.ReplayHeader(…))`. Guia: `docs/pt/guide/webhooks.md`. Exemplo: `examples/v1/webhooks`.
 - JWT mínimo ou IdP externo: `nitrogen install auth-jwt` ou `nitrogen install auth-keycloak`.
 - Local: `NewAuth` + `AuthRoutes` + `JWTMiddleware` / `RequireRole` (`examples/v1/auth`).
 - Keycloak/OIDC: `nitro.NewKeycloak` / `nitro.OIDCProvider` + `JWTMiddleware` (`examples/v1/auth-keycloak`).

@@ -2,6 +2,7 @@ package webhooks
 
 import (
 	"context"
+	"crypto/ed25519"
 	crand "crypto/rand"
 	"encoding/hex"
 	"log/slog"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/rodrigocelsius/go-nitro/domain/v2"
 	"github.com/rodrigocelsius/go-nitro/webhooks/v2/safehttp"
+	"github.com/rodrigocelsius/go-nitro/webhooks/v2/signature"
 )
 
 // Webhooks publishes and delivers webhooks. Build it with New.
@@ -26,6 +28,7 @@ type Webhooks struct {
 	now     func() time.Time
 	log     *slog.Logger
 	seal    *sealer
+	edKey   ed25519.PrivateKey
 	owner   string
 	jitter  func() float64 // in [-1, 1)
 	breaker *breakers
@@ -91,6 +94,9 @@ func New(cfg Config, opts ...Option) (*Webhooks, error) {
 		return nil, err
 	}
 	w.seal = s
+	if cfg.SigningKey != "" {
+		w.edKey, _ = signature.ParseSigningKey(cfg.SigningKey)
+	}
 	w.owner = dispatcherID()
 	if w.jitter == nil {
 		w.jitter = func() float64 { return rand.Float64()*2 - 1 }
@@ -110,6 +116,15 @@ var cryptoRead = crand.Read
 
 // Catalog returns the declared event types.
 func (w *Webhooks) Catalog() Catalog { return w.catalog }
+
+// PublicKey is the whpk_… key receivers verify v1a signatures with; "" when
+// Config.SigningKey is not set. GET /event-types shows it too.
+func (w *Webhooks) PublicKey() string {
+	if w.edKey == nil {
+		return ""
+	}
+	return signature.PublicKeyOf(w.edKey)
+}
 
 // Store returns the store (maintenance, custom queries).
 func (w *Webhooks) Store() Store { return w.store }

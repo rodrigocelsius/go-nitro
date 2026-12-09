@@ -1,36 +1,40 @@
 package webhooks_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
-	"github.com/rodrigocelsius/go-nitro/identity/v2/identitytest"
 	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
 	"github.com/rodrigocelsius/go-nitro/webhooks/v2"
 	"github.com/rodrigocelsius/go-nitro/webhooks/v2/webhookstest"
 )
 
+// grants is the stand-in for identity's roles in these tests.
+var grants = map[string][]string{
+	"viewer": {webhooks.PermRead},
+	"admin":  {webhooks.PermRead, webhooks.PermManage},
+	"other":  {},
+}
+
 // api serves the management API; requests say who they are with
-// X-User / X-Tenant / X-Role (a stand-in for identity's middleware).
-func api(t *testing.T, k *webhookstest.Kit) *identitytest.Client {
+// X-User / X-Tenant / X-Role (what identity's session gives in an app).
+func api(t *testing.T, k *webhookstest.Kit) *webhookstest.Client {
 	t.Helper()
-	az := authz.MustNew(authz.Define(webhooks.Resource), authz.Roles{
-		"viewer": {webhooks.PermRead},
-		"admin":  {"webhooks.*"},
-		"other":  {},
-	})
 	app := nitro.New(nitro.Config{DisableTelemetry: true})
-	who := func(c *nitro.Ctx) error {
-		authz.Attach(c, az)
-		if u := c.Header("X-User"); u != "" {
-			authz.Set(c, az.Subject(u, "", c.Header("X-Tenant"), []string{c.Header("X-Role")}, nil))
-		}
-		return nil
-	}
-	k.WH.Mount(app, "/webhooks", webhooks.Use(who))
-	return identitytest.NewClient(t, identitytest.Serve(t, app))
+	k.WH.Mount(app, "/webhooks",
+		webhooks.TenantOf(func(c *nitro.Ctx) (string, error) { return c.Header("X-Tenant"), nil }),
+		webhooks.AuthorizeWith(func(c *nitro.Ctx, perm string) error {
+			if c.Header("X-User") == "" {
+				return webhooks.ErrUnauthenticated
+			}
+			if !slices.Contains(grants[c.Header("X-Role")], perm) {
+				return webhooks.ErrForbidden
+			}
+			return nil
+		}))
+	return webhookstest.NewClient(t, webhookstest.Serve(t, app))
 }
 
 func as(tenant, role string) []string {
@@ -266,7 +270,7 @@ func TestMountWithoutIdentity(t *testing.T) {
 			}
 			return nil
 		}))
-	c := identitytest.NewClient(t, identitytest.Serve(t, app))
+	c := webhookstest.NewClient(t, webhookstest.Serve(t, app))
 	if r := c.Do("GET", "/hooks/endpoints", nil); r.Status != 401 {
 		t.Fatalf("no tenant: %d", r.Status)
 	}
@@ -279,4 +283,14 @@ func TestMountWithoutIdentity(t *testing.T) {
 	if list, _ := k.WH.Endpoints(ctx, "a1"); len(list) != 1 {
 		t.Fatal("endpoint not in a1")
 	}
+}
+
+func TestMountRequiresAuth(t *testing.T) {
+	k := kit(t, webhooks.Config{})
+	defer func() {
+		if recover() == nil {
+			t.Fatal("Mount without TenantOf/AuthorizeWith served an unguarded API")
+		}
+	}()
+	k.WH.Mount(nitro.New(nitro.Config{DisableTelemetry: true}), "/webhooks", webhooks.TenantOf(func(*nitro.Ctx) (string, error) { return "", nil }))
 }

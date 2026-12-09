@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/identity/v2/identitytest"
 	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
 	"github.com/rodrigocelsius/go-nitro/webhooks/v2"
 	"github.com/rodrigocelsius/go-nitro/webhooks/v2/signature"
@@ -49,7 +48,7 @@ func TestVerifyStandard(t *testing.T) {
 	app := nitro.New(nitro.Config{DisableTelemetry: true})
 	app.Post("/in", func(c *nitro.Ctx) error { got++; return c.NoContent() },
 		webhooks.VerifyStandard(cur, webhooks.AlsoSecrets(old), webhooks.VerifyClock(clock.Now), webhooks.MaxBody(1024)))
-	url := identitytest.Serve(t, app) + "/in"
+	url := webhookstest.Serve(t, app) + "/in"
 	body := []byte(`{"type":"invoice.paid"}`)
 	now := clock.Now()
 
@@ -109,7 +108,7 @@ func TestVerifyStandardEndToEnd(t *testing.T) {
 			}
 			return verify(c)
 		})
-	url := identitytest.Serve(t, app) + "/in"
+	url := webhookstest.Serve(t, app) + "/in"
 	ep := endpoint(t, k, "t1", url)
 	verify = webhooks.VerifyStandard(ep.Secret, webhooks.VerifyClock(k.Clock.Now), webhooks.RememberIn(k.Store))
 	publish(t, k, "t1", "invoice.paid", map[string]string{"id": "inv_1"})
@@ -128,7 +127,7 @@ func TestVerifyHMAC(t *testing.T) {
 	ok := func(c *nitro.Ctx) error { return c.NoContent() }
 	app.Post("/gh", ok, webhooks.VerifyHMAC("X-Hub-Signature-256", "sha256=", secret, webhooks.ReplayHeader("X-GitHub-Delivery")))
 	app.Post("/shop", ok, webhooks.VerifyHMAC("X-Shopify-Hmac-Sha256", "", secret))
-	base := identitytest.Serve(t, app)
+	base := webhookstest.Serve(t, app)
 	body := []byte(`{"action":"opened"}`)
 	m := hmac.New(sha256.New, []byte(secret))
 	m.Write(body)
@@ -167,5 +166,42 @@ func TestVerifyHMAC(t *testing.T) {
 			}()
 			bad()
 		}()
+	}
+}
+
+func TestEd25519EndToEnd(t *testing.T) {
+	sk, pk := signature.NewSigningKey()
+	k := kit(t, webhooks.Config{SigningKey: sk})
+	if k.WH.PublicKey() != pk {
+		t.Fatalf("PublicKey = %q", k.WH.PublicKey())
+	}
+	got := 0
+	app := nitro.New(nitro.Config{DisableTelemetry: true})
+	app.Post("/in", func(c *nitro.Ctx) error { got++; return c.NoContent() },
+		webhooks.VerifyStandardKey(pk, webhooks.VerifyClock(k.Clock.Now)))
+	url := webhookstest.Serve(t, app) + "/in"
+	ep := endpoint(t, k, "t1", url)
+	publish(t, k, "t1", "invoice.paid", nil)
+	flush(t, k)
+	if got != 1 {
+		t.Fatalf("v1a receiver got %d", got)
+	}
+	// The HMAC signature is still there for receivers using the secret.
+	rcv := webhookstest.NewReceiver(t)
+	if _, err := k.WH.UpdateEndpoint(ctx, "t1", ep.ID, webhooks.EndpointPatch{URL: &rcv.URL}); err != nil {
+		t.Fatal(err)
+	}
+	publish(t, k, "t1", "invoice.paid", nil)
+	flush(t, k)
+	rcv.Verify(t, ep.Secret)
+	if sigs := strings.Fields(rcv.Requests()[0].Signature()); len(sigs) != 2 || !strings.HasPrefix(sigs[1], "v1a,") {
+		t.Fatalf("signatures %v", sigs)
+	}
+	if _, err := webhooks.New(webhooks.Config{Secret: webhookstest.Secret, SigningKey: "whsk_bad"}); err == nil {
+		t.Fatal("bad signing key accepted")
+	}
+	c := api(t, k)
+	if r := c.Do("GET", "/webhooks/event-types", nil, as("t1", "viewer")...); r.Str("public_key") != pk {
+		t.Fatalf("event-types: %s", r.Raw)
 	}
 }

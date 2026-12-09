@@ -18,7 +18,6 @@ replace (
 	github.com/rodrigocelsius/go-nitro/adapters/ratelimit/v2 => ../adapters/ratelimit
 	github.com/rodrigocelsius/go-nitro/codegen/openapi/v2 => ../codegen/openapi
 	github.com/rodrigocelsius/go-nitro/domain/v2 => ../domain
-	github.com/rodrigocelsius/go-nitro/identity/v2 => ../identity
 	github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 => ../pkg/uuid
 	github.com/rodrigocelsius/go-nitro/pkg/v2 => ../pkg
 	github.com/rodrigocelsius/go-nitro/ports/v2 => ../ports
@@ -30,7 +29,6 @@ replace (
 
 require (
 	github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.0
-	github.com/rodrigocelsius/go-nitro/identity/v2 v2.4.0
 	github.com/rodrigocelsius/go-nitro/pkg/v2 v2.4.0
 )
 

@@ -109,6 +109,7 @@ Plain CA usecases (omit `--resource`), then `nitrogen up`. Users (accounts, sess
 | Resource + SQL filters | `nitrogen new …` → `install sqlite\|postgresql` → `make:scaffold … --resource` → `up` · live: [`db-blinq`](examples/v1/db-blinq/) |
 | Clean Arch + BLinq | [`cleanarch-blinq`](examples/v1/cleanarch-blinq/) · CLI: `make:scaffold` (no `--resource`) |
 | Users, sessions, MFA, roles | `nitrogen install identity` · [`identity`](examples/v1/identity/) · [guide](docs/guide/identity.md) |
+| Outgoing webhooks (signed, retried, per tenant) | `nitrogen install webhooks` · [`webhooks`](examples/v1/webhooks/) · [guide](docs/guide/webhooks.md) |
 | JWT / Keycloak | `nitrogen install auth-jwt\|auth-keycloak` · [`auth`](examples/v1/auth/) · [`auth-keycloak`](examples/v1/auth-keycloak/) |
 | AMQP worker | `nitrogen new … --worker` · [`worker-amqp`](examples/v1/worker-amqp/) |
 

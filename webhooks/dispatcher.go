@@ -241,7 +241,11 @@ func (w *Webhooks) send(ctx context.Context, e *Endpoint, m *Message, keys [][]b
 	req.Header.Set("User-Agent", w.cfg.UserAgent)
 	req.Header.Set(signature.HeaderID, m.ID)
 	req.Header.Set(signature.HeaderTimestamp, strconv.FormatInt(now.Unix(), 10))
-	req.Header.Set(signature.HeaderSignature, signature.SignatureHeader(keys, m.ID, now, body))
+	sigs := signature.SignatureHeader(keys, m.ID, now, body)
+	if w.edKey != nil {
+		sigs += " " + signature.SignEd25519(w.edKey, m.ID, now, body)
+	}
+	req.Header.Set(signature.HeaderSignature, sigs)
 	start := time.Now()
 	resp, err := w.client.Do(req)
 	if err != nil {

@@ -36,7 +36,7 @@ func collectGoFiles(root string) []string {
 }
 
 // scanProjectRoutes statically finds Get/Post/…, Resource, AuthRoutes, KeycloakAuthRoutes
-// and identity's Mount/MountAdmin.
+// identity's Mount/MountAdmin and webhooks' Mount.
 func scanProjectRoutes(root string) []scannedRoute {
 	files := collectGoFiles(root)
 	if len(files) == 0 {
@@ -146,7 +146,11 @@ func scanProjectRoutes(root string) []scannedRoute {
 				}
 			}
 
-			for _, r := range identityMountRoutes(string(data), trimmed, routerVars) {
+			mounted := webhooksMountRoutes(string(data), trimmed, routerVars)
+			if mounted == nil {
+				mounted = identityMountRoutes(string(data), trimmed, routerVars)
+			}
+			for _, r := range mounted {
 				r.file, r.line = f, i+1
 				routes = append(routes, r)
 			}

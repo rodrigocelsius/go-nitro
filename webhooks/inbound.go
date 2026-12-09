@@ -2,6 +2,7 @@ package webhooks
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -115,6 +116,34 @@ func VerifyStandard(secret string, opts ...VerifyOption) nitro.Handler {
 		}
 		now := o.now()
 		if err := signature.Verify(keys, func(k string) string { return c.Header(k) }, body, o.tolerance, now); err != nil {
+			return ErrSignatureInvalid
+		}
+		return remember(c, &o, prefix+c.Header("webhook-id"), now)
+	}
+}
+
+// VerifyStandardKey is VerifyStandard for senders that sign with Ed25519
+// (v1a): publicKey is their whpk_… key (AlsoSecrets adds more public keys).
+// It panics on a malformed key.
+func VerifyStandardKey(publicKey string, opts ...VerifyOption) nitro.Handler {
+	o := verifyOpts(opts)
+	var keys []ed25519.PublicKey
+	var raw [][]byte
+	for _, s := range append([]string{publicKey}, o.secrets...) {
+		k, err := signature.ParsePublicKey(s)
+		if err != nil {
+			panic("webhooks: VerifyStandardKey: " + err.Error())
+		}
+		keys, raw = append(keys, k), append(raw, k)
+	}
+	prefix := scope("v1a", raw)
+	return func(c *nitro.Ctx) error {
+		body := c.Body()
+		if len(body) > o.maxBody {
+			return ErrPayloadTooLarge
+		}
+		now := o.now()
+		if err := signature.VerifyEd25519(keys, func(k string) string { return c.Header(k) }, body, o.tolerance, now); err != nil {
 			return ErrSignatureInvalid
 		}
 		return remember(c, &o, prefix+c.Header("webhook-id"), now)
