@@ -104,4 +104,4 @@ requisição incompatível, `Validate`, políticas mudando com 7 leitores concor
 ## Conclusão
 
 - Status: ✅
-- Commits: F6.1 `3371eda`, F6.2 `bd9bc4e`, F6.3 `2bfd3c1`, F6.4 `7649631`, F6.5 `060dbc1`, F6.6 (este commit)
+- Commits: F6.1 `3371eda`, F6.2 `bd9bc4e`, F6.3 `2bfd3c1`, F6.4 `7649631`, F6.5 `060dbc1`, F6.6 `cfab2b3`
