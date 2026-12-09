@@ -25,4 +25,4 @@ O commit do código saiu antes do CHANGELOG/plano e com um aviso do staticcheck 
 ## Conclusão
 
 - Status: ✅
-- Commits: `26530b2` (código), (este commit) (docs + correção do staticcheck)
+- Commits: `26530b2` (código), `2e6cc6c` (docs + correção do staticcheck)
