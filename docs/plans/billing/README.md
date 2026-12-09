@@ -21,7 +21,7 @@ Regras de execução: as mesmas do [índice de planos](../README.md).
 | Fase | Arquivo | Status | Commit |
 |------|---------|--------|--------|
 | B0 — Preparação | [`B0-preparacao.md`](B0-preparacao.md) | ✅ concluída | `9bd09b5` |
-| B1 — Domínio | [`B1-dominio.md`](B1-dominio.md) | ✅ concluída | (este commit) |
+| B1 — Domínio | [`B1-dominio.md`](B1-dominio.md) | ✅ concluída | `15ce183` |
 | B2 — Serviço | [`B2-servico.md`](B2-servico.md) | ⬜ pendente | — |
 | B3 — Provedores (manual, Stripe) | [`B3-provedores.md`](B3-provedores.md) | ⬜ pendente | — |
 | B4 — HTTP, entitlements e SQL | [`B4-http-entitlements.md`](B4-http-entitlements.md) | ⬜ pendente | — |
