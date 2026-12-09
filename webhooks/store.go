@@ -169,6 +169,12 @@ type Store interface {
 	UpdateEndpoint(ctx context.Context, e *Endpoint) error
 	// DeleteEndpoint removes it with its deliveries and attempts.
 	DeleteEndpoint(ctx context.Context, id string) error
+	// SetEndpointFailing records the first failure after a success: since
+	// is written only while failing_since is empty; nil clears it.
+	SetEndpointFailing(ctx context.Context, id string, since *time.Time) error
+	// DisableEndpoint disables an active endpoint and reports whether this
+	// call did it (one caller wins across replicas).
+	DisableEndpoint(ctx context.Context, id, reason string, now time.Time) (bool, error)
 
 	// CreateMessage stores m and its deliveries. ErrDuplicateKey when the
 	// tenant already has a message with m.IdempotencyKey.

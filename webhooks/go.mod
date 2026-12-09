@@ -27,3 +27,7 @@ replace (
 	github.com/rodrigocelsius/go-nitro/scheduler/v2 => ../scheduler
 	github.com/rodrigocelsius/go-nitro/usecases/v2 => ../usecases
 )
+
+require github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.0
+
+require github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.0 // indirect

@@ -11,6 +11,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`webhooks` module** (`github.com/rodrigocelsius/go-nitro/webhooks/v2`, in progress): outbound webhooks in
   the Standard Webhooks format with retries, history and tenant management, and inbound verification. Decisions
   in `webhooks/ADR.md`; contracts (`Config`/`WEBHOOKS_*`, `Define`/`Event` catalog, `Store`, `Hooks`).
+  Core: `wh.Publish(ctx, tenant, type, payload, webhooks.Key(k))` (idempotent per tenant, fan-out to the
+  subscribed endpoints, joins the app's transaction), `wh.Start(ctx)` / `wh.Flush(ctx)` deliver with leases,
+  HMAC `v1` signatures, the Svix schedule with jitter, `Retry-After`, 410 → disabled, 3xx = failure, timeouts and
+  a per-endpoint circuit breaker; endpoints with sealed `whsec_` secrets; `webhooks/signature` (Standard Webhooks
+  sign/verify, spec vectors, fuzzed), `webhooks/safehttp` (anti-SSRF client: resolved-address check at dial,
+  every special-purpose IPv4/IPv6 range, no redirects, no environment proxy; `ValidateURL`), `MemoryStore` and
+  `webhookstest` (programmable receiver, fake clock, Kit).
 
 ## [2.4.0] - 2026-12-09
 
