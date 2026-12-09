@@ -48,8 +48,9 @@ func CompressMiddleware(cfg ...CompressConfig) domain.Handler {
 			return nil
 		}
 
-		// skip if already compressed
-		if len(fctx.Response.Header.ContentEncoding()) > 0 {
+		// skip if already compressed, or streamed (SSE: reading the body
+		// would buffer every event until the handler returns)
+		if len(fctx.Response.Header.ContentEncoding()) > 0 || fctx.Response.IsBodyStream() {
 			return nil
 		}
 

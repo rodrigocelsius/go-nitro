@@ -13,6 +13,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -31,6 +32,10 @@ type Notify struct {
 	now      func() time.Time
 	log      *slog.Logger
 	hub      *hub
+	relay    Relay
+	unsub    atomic.Pointer[string]
+	closing  chan struct{}
+	closeMu  sync.Once
 	owner    string
 	jitter   func() float64 // in [-1, 1)
 
@@ -75,7 +80,7 @@ func New(cfg Config, opts ...Option) (*Notify, error) {
 	if err := cfg.defaults(); err != nil {
 		return nil, err
 	}
-	n := &Notify{cfg: cfg, channels: map[ChannelName]Channel{}, now: time.Now, wake: make(chan struct{}, 1)}
+	n := &Notify{cfg: cfg, channels: map[ChannelName]Channel{}, now: time.Now, wake: make(chan struct{}, 1), closing: make(chan struct{})}
 	n.channels[Log] = logChannel{n: n}
 	for _, o := range opts {
 		o(n)
@@ -105,8 +110,9 @@ func New(cfg Config, opts ...Option) (*Notify, error) {
 			}
 		}
 	}
-	n.hub = newHub()
 	n.owner = dispatcherID()
+	n.hub = newHub()
+	n.hub.relay, n.hub.origin, n.hub.log = n.relay, n.owner, n.log.Warn
 	if n.jitter == nil {
 		n.jitter = func() float64 { return rand.Float64()*2 - 1 }
 	}
@@ -354,8 +360,9 @@ func (n *Notify) Send(ctx context.Context, typ string, to []Recipient, data any,
 			out = append(out, nt)
 		}
 		domain.AfterCommit(ctx, func(context.Context) {
+			domain.DefaultMeter().Counter("notify.sent").Add(int64(len(out)), "type", typ)
 			for _, it := range pushed {
-				n.hub.publish(it)
+				n.hub.item(it)
 			}
 			n.notify()
 		})

@@ -43,8 +43,8 @@ func ETagMiddleware() domain.Handler {
 		if (m != "GET" && m != "HEAD") || fctx.Response.StatusCode() != 200 {
 			return nil
 		}
-		if len(fctx.Response.Header.Peek("ETag")) > 0 {
-			return nil
+		if len(fctx.Response.Header.Peek("ETag")) > 0 || fctx.Response.IsBodyStream() {
+			return nil // a stream (SSE) has no body to hash, and reading it would buffer it
 		}
 		body := fctx.Response.Body()
 		if len(body) == 0 {

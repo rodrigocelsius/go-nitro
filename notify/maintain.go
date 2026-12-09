@@ -26,6 +26,7 @@ func (n *Notify) maintain(ctx context.Context) {
 			if p, err := n.store.Pending(ctx); err == nil {
 				domain.DefaultMeter().Gauge("notify.deliveries.pending").Set(float64(p))
 			}
+			domain.DefaultMeter().Gauge("notify.streams").Set(float64(n.hub.streams()))
 			goto wait
 		case <-purge.C:
 		}

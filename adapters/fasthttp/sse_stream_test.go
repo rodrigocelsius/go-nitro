@@ -97,3 +97,44 @@ func TestFastSSE_SendRawMultiline(t *testing.T) {
 		t.Errorf("output = %q, want %q", buf.String(), want)
 	}
 }
+
+// Post middlewares that read the response body (access log size, ETag,
+// gzip) must not drain an SSE stream: fasthttp's Response.Body() reads a
+// body stream to its end, which held every event until the handler
+// returned.
+func TestSSEHandler_StreamsThroughPostMiddlewares(t *testing.T) {
+	release := make(chan struct{})
+	app := New()
+	pre, post := Logger(LoggerConfig{})
+	app.Use(pre)
+	app.UsePost(post)
+	app.UsePost(ETagMiddleware())
+	app.UsePost(CompressMiddleware())
+	app.Get("/events", SSEHandler(func(sse domain.SSE) error {
+		if err := sse.Send("tick", 1); err != nil {
+			return err
+		}
+		<-release
+		return nil
+	}))
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	srv := &fasthttp.Server{Handler: app.Handler()}
+	go func() { _ = srv.Serve(ln) }()
+	defer func() { _ = srv.Shutdown() }()
+	defer close(release)
+	req, _ := http.NewRequest("GET", "http://"+ln.Addr().String()+"/events", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	resp, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
+	if err != nil {
+		t.Fatalf("no response while the handler is running: %v", err)
+	}
+	defer resp.Body.Close()
+	line, err := bufio.NewReader(resp.Body).ReadString('\n')
+	if err != nil || line != "event: tick\n" {
+		t.Fatalf("first line %q %v", line, err)
+	}
+}

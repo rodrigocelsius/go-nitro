@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// UnsubscribePath is where Mount serves one-click unsubscribe, under
-// Config.AppURL.
+// UnsubscribePath is where one-click unsubscribe is served, under
+// Config.AppURL, until Mount says otherwise (prefix + "/unsubscribe").
 const UnsubscribePath = "/notifications/unsubscribe"
 
 func (n *Notify) key(purpose string) []byte {
@@ -21,7 +21,7 @@ func (n *Notify) key(purpose string) []byte {
 // UnsubscribeToken signs tenant, recipient and category: whoever holds it
 // may turn that category's e-mail off, nothing else.
 func (n *Notify) UnsubscribeToken(tenantID, recipientID, category string) string {
-	payload := base64.RawURLEncoding.EncodeToString([]byte(tenantID + "\x00" + recipientID + "\x00" + category))
+	payload := base64.RawURLEncoding.EncodeToString([]byte("1\x00" + tenantID + "\x00" + recipientID + "\x00" + category))
 	m := hmac.New(sha256.New, n.key("unsubscribe"))
 	m.Write([]byte(payload))
 	return payload + "." + base64.RawURLEncoding.EncodeToString(m.Sum(nil))
@@ -47,12 +47,16 @@ func (n *Notify) ParseUnsubscribeToken(token string) (tenantID, recipientID, cat
 		return "", "", "", ErrTokenInvalid
 	}
 	parts := strings.Split(string(raw), "\x00")
-	if len(parts) != 3 || parts[1] == "" || parts[2] == "" {
+	if len(parts) != 4 || parts[0] != "1" || parts[2] == "" || parts[3] == "" {
 		return "", "", "", ErrTokenInvalid
 	}
-	return parts[0], parts[1], parts[2], nil
+	return parts[1], parts[2], parts[3], nil
 }
 
 func (n *Notify) unsubscribeURL(tenantID, recipientID, category string) string {
-	return n.cfg.AppURL + UnsubscribePath + "?token=" + url.QueryEscape(n.UnsubscribeToken(tenantID, recipientID, category))
+	path := UnsubscribePath
+	if p := n.unsub.Load(); p != nil {
+		path = *p
+	}
+	return n.cfg.AppURL + path + "?token=" + url.QueryEscape(n.UnsubscribeToken(tenantID, recipientID, category))
 }

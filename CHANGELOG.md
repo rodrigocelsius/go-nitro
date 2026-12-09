@@ -23,6 +23,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   multipart text + HTML, stable `Message-ID`, `List-Unsubscribe`/`List-Unsubscribe-Post` (RFC 8058), header
   injection refused (fuzzed), `LogSender`. `MemoryStore` (joins the app's transaction) and `notifytest` (Kit,
   clock, recording channel/mailer/events, fake SMTP server).
+  Persistence and feed: `notify/sqlstore` (BLinq on Postgres/SQLite, `ntf_*` tables with a prefix, embedded goose
+  migrations, `Migrate`) and `notifytest.StoreSuite`; `n.Mount(app, "/notifications", notify.RecipientOf(…))`
+  serves the recipient's feed (cursor pages, unread count, read, read-all, archive), `GET /stream` (server-sent
+  `notification`/`unread_count`, heartbeat, streams per user capped, `n.CloseStreams()` before shutdown),
+  preferences per category × channel (Required ones locked) and public one-click unsubscribe (`GET` asks, `POST`
+  acts, RFC 8058; versioned HMAC token); `notify.WithRelay` and `notify/redisrelay` share feed events across
+  replicas over Redis pub/sub; metrics `notify.sent`, `notify.deliveries{channel,result}`,
+  `notify.queue.delay_ms`, `notify.deliver.latency_ms`, gauges `notify.deliveries.pending` and `notify.streams`.
 - **`webhooks` module** (`github.com/rodrigocelsius/go-nitro/webhooks/v2`, new): outbound webhooks in
   the Standard Webhooks format with retries, history and tenant management, and inbound verification. Decisions
   in `webhooks/ADR.md`; contracts (`Config`/`WEBHOOKS_*`, `Define`/`Event` catalog, `Store`, `Hooks`).
@@ -51,6 +59,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `internal/webhooks`, SQL store when a database is installed, management API and permissions with identity);
   `nitrogen routes`/`openapi` expand `wh.Mount`. Example `examples/v1/webhooks`; guides
   `docs/guide/webhooks.md` (en/pt) with the OWASP checklist.
+
+### Fixed
+
+- **SSE streamed through the default middlewares**: the access log, `ETagMiddleware` and `CompressMiddleware`
+  called fasthttp's `Response.Body()`, which drains a body stream to its end, so a `nitro.SSECreate` route on an
+  app with the defaults sent nothing until its handler returned. They now skip streamed responses.
 
 ## [2.4.0] - 2026-12-09
 

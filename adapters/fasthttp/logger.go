@@ -153,7 +153,12 @@ func LoggerPost(cfg ...LoggerConfig) domain.Handler {
 		if rid == "" {
 			rid = fc.RequestID()
 		}
-		bytesOut := len(fctx.Response.Body())
+		// Body() would drain a stream (SSE) synchronously, holding every
+		// event until the handler returns: its size is unknown here.
+		bytesOut := 0
+		if !fctx.Response.IsBodyStream() {
+			bytesOut = len(fctx.Response.Body())
+		}
 
 		bufp := accessLogBufPool.Get().(*[]byte)
 		buf := (*bufp)[:0]

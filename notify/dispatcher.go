@@ -29,6 +29,19 @@ func (n *Notify) Start(ctx context.Context) error {
 		n.runMu.Unlock()
 	}()
 	done := make(chan struct{})
+	if n.relay != nil {
+		go func() {
+			for ctx.Err() == nil {
+				if err := n.relay.Subscribe(ctx, n.hub.receive); err != nil && ctx.Err() == nil {
+					n.log.Warn("notify: relay subscribe", "err", err)
+					select {
+					case <-ctx.Done():
+					case <-time.After(time.Second):
+					}
+				}
+			}
+		}()
+	}
 	for range n.cfg.Workers {
 		go func() { n.worker(ctx); done <- struct{}{} }()
 	}
@@ -165,7 +178,7 @@ func (n *Notify) process(ctx context.Context, d *Delivery) {
 				return
 			}
 			meter.Counter("notify.deliveries").Add(1, "channel", string(d.Channel), "result", string(DeliverySent))
-			n.hub.publish(item)
+			n.hub.item(item)
 			n.emit(ctx, n.event(EventSent, d, category, ""))
 		}
 		return
