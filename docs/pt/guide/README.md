@@ -37,6 +37,7 @@ Validação (EN + PT): [English](../../guide/validation.md) · [Português](vali
 | [Autorização](authorization.md) | `identity/authz`: permissões, papéis por tenant, políticas, `ResourceGuard` |
 | [Webhooks](webhooks.md) | `webhooks`: saída (outbox, novas tentativas, assinaturas, API de gestão) e verificação de entrada |
 | [Notificações](notify.md) | `notify`: e-mail, feed no app com SSE, chat, SMS, WhatsApp e push; templates, preferências, resumos |
+| [Cobrança](billing.md) | `billing`: planos, assinaturas, uso medido, faturas, dunning, entitlements; manual, Stripe, Asaas e Mercado Pago |
 | [BFF](bff.md) | Backend-for-frontend |
 | [Data layer](data-layer.md) | **Padrão BLinq**: Store, Gateway, Resource |
 | [Transações](transactions.md) | `InTx` ambiente, hooks atômicos no Resource, `AfterCommit`, retentativas |

@@ -32,8 +32,8 @@ func ValidateCustomer(c Customer) error {
 		return invalid("name, email or tax_id too long or with control characters")
 	case c.Email != "" && !strings.Contains(c.Email, "@"):
 		return invalid("email is not an e-mail address")
-	case c.SpendLimit < 0:
-		return invalid("spend_limit is 0 (none) or more")
+	case c.SpendLimit < 0 || c.SpendLimit > MaxAmount:
+		return invalid("spend_limit is 0 (none) to 10^13")
 	}
 	if _, err := ParseCurrency(string(c.Currency)); err != nil {
 		return err
@@ -177,8 +177,8 @@ func ValidateCoupon(c Coupon) error {
 	switch {
 	case (c.PercentOff > 0) == (c.AmountOff > 0):
 		return invalid("a coupon has percent_off or amount_off")
-	case c.PercentOff < 0 || c.PercentOff > 100 || c.AmountOff < 0:
-		return invalid("percent_off is 1 to 100 and amount_off positive")
+	case c.PercentOff < 0 || c.PercentOff > 100 || c.AmountOff < 0 || c.AmountOff > MaxAmount:
+		return invalid("percent_off is 1 to 100 and amount_off positive (up to 10^13)")
 	case c.AmountOff > 0 && c.Currency == "":
 		return invalid("amount_off needs a currency")
 	}

@@ -10,6 +10,7 @@ Index: [`../README.md`](../README.md). Postgres comparison: [`README-db.md`](REA
 | [`conventions`](conventions/) | Zero-config tour: typed handlers, `app.CORS().ETag().Compress()`, `BasicAuth`/`APIKeyAuth`/`Skip`, Resource defaults |
 | [`identity`](identity/) | `identity` + `authz`: sign-up, login, sessions, TOTP MFA, roles, owner policy on a Resource (memory or SQLite) |
 | [`notify`](notify/) | `notify` + `identity`: feed with live stream (SSE), preferences, e-mails, identity's e-mails through notify |
+| [`billing`](billing/) | `billing` + `identity`: free/pro plans, routes guarded by feature and limit, trial, invoice paid by a signed notification (manual provider) |
 
 ## Business Resource (v2)
 

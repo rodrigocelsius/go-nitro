@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"0\",\"tYpe\":\"payment_intent.succeeded\",\"dAtA\":{\"oBjeCt\":{\"CurrenCY\":\"AAA\"}}}")

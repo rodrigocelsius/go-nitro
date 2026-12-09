@@ -30,11 +30,32 @@ var notifyRoutes = [][2]string{
 	{"GET", "/deliveries"}, {"POST", "/deliveries/:id/resend"},
 }
 
+// billingRoutes, billingAdminRoutes and billingWebhookRoutes are the routes
+// billing's Mount, MountAdmin and MountWebhooks register.
+// TestBillingRouteTable keeps them in step with billing/routes.go and
+// billing/admin.go.
+var (
+	billingWebhookRoutes = [][2]string{{"POST", "/webhooks/:provider"}}
+	billingRoutes        = [][2]string{
+		{"GET", "/plans"}, {"POST", "/webhooks/:provider"},
+		{"GET", "/"}, {"GET", "/invoices"}, {"GET", "/invoices/:id"}, {"GET", "/usage"},
+		{"PUT", "/customer"}, {"POST", "/subscription"}, {"POST", "/subscription/cancel"}, {"POST", "/subscription/resume"},
+		{"POST", "/coupon"}, {"POST", "/payment-method"}, {"POST", "/invoices/:id/pay"},
+	}
+	billingAdminRoutes = [][2]string{
+		{"GET", "/customers"}, {"GET", "/customers/:owner"}, {"PUT", "/customers/:owner/spend-limit"},
+		{"POST", "/customers/:owner/credits"}, {"POST", "/customers/:owner/charges"}, {"POST", "/customers/:owner/invoice-now"},
+		{"GET", "/invoices"}, {"GET", "/invoices/:id"}, {"POST", "/invoices/:id/mark-paid"}, {"POST", "/invoices/:id/void"},
+		{"POST", "/invoices/:id/refund"}, {"GET", "/coupons"}, {"POST", "/coupons"}, {"POST", "/round"},
+	}
+)
+
 // mountedModule is a go-nitro module whose value mounts a route table.
 type mountedModule struct {
 	importRE *regexp.Regexp
 	pkg      string // default package name
 	typ      string // the value's type (also built by pkg.New)
+	method   string // Mount, MountAdmin…
 	routes   [][2]string
 }
 
@@ -43,10 +64,14 @@ func moduleImportRE(path string) *regexp.Regexp {
 }
 
 var (
-	mountRE        = regexp.MustCompile(`^(\w+)\.Mount\(\s*(\w+)\s*,\s*"([^"]*)"`)
+	mountRE        = regexp.MustCompile(`^(\w+)\.(Mount|MountAdmin|MountWebhooks)\(\s*(\w+)\s*,\s*"([^"]*)"`)
+	billingImport  = moduleImportRE("github.com/rodrigocelsius/go-nitro/billing/v2")
 	mountedModules = []mountedModule{
-		{moduleImportRE("github.com/rodrigocelsius/go-nitro/webhooks/v2"), "webhooks", "Webhooks", webhooksRoutes},
-		{moduleImportRE("github.com/rodrigocelsius/go-nitro/notify/v2"), "notify", "Notify", notifyRoutes},
+		{moduleImportRE("github.com/rodrigocelsius/go-nitro/webhooks/v2"), "webhooks", "Webhooks", "Mount", webhooksRoutes},
+		{moduleImportRE("github.com/rodrigocelsius/go-nitro/notify/v2"), "notify", "Notify", "Mount", notifyRoutes},
+		{billingImport, "billing", "Billing", "Mount", billingRoutes},
+		{billingImport, "billing", "Billing", "MountAdmin", billingAdminRoutes},
+		{billingImport, "billing", "Billing", "MountWebhooks", billingWebhookRoutes},
 	}
 )
 
@@ -55,10 +80,13 @@ var (
 // n.Mount(app, "/notifications", …) for a *notify.Notify likewise.
 func webhooksMountRoutes(src, line string, routerVars map[string]bool) []scannedRoute {
 	m := mountRE.FindStringSubmatch(line)
-	if m == nil || !routerVars[m[2]] {
+	if m == nil || !routerVars[m[3]] {
 		return nil
 	}
 	for _, mod := range mountedModules {
+		if mod.method != m[2] {
+			continue
+		}
 		imp := mod.importRE.FindStringSubmatch(src)
 		if imp == nil {
 			continue
@@ -67,11 +95,13 @@ func webhooksMountRoutes(src, line string, routerVars map[string]bool) []scanned
 		if pkg == "" {
 			pkg = mod.pkg
 		}
-		recv := regexp.MustCompile(`\b` + regexp.QuoteMeta(m[1]) + `\b[^\n]*\b` + regexp.QuoteMeta(pkg) + `\.(New\(|` + mod.typ + `\b)`)
+		// x, err := pkg.New(…) / x := pkg.New(…) / x *pkg.Type (a parameter or var).
+		v, p := regexp.QuoteMeta(m[1]), regexp.QuoteMeta(pkg)
+		recv := regexp.MustCompile(`\b` + v + `(?:\s*,\s*\w+)?\s*:?=\s*` + p + `\.New\(|\b` + v + `\s+\*?` + p + `\.` + mod.typ + `\b`)
 		if !recv.MatchString(src) {
 			continue
 		}
-		prefix := "/" + strings.Trim(m[3], "/")
+		prefix := "/" + strings.Trim(m[4], "/")
 		if prefix == "/" {
 			prefix = ""
 		}

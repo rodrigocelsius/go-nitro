@@ -12,7 +12,7 @@ import (
 
 func cmdInstall(args []string) {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, "usage: nitrogen install <postgresql|mariadb|mysql|sqlserver|sqlite|valkey|redis|rabbitmq|nats|kafka|minio|identity|webhooks|notify|auth-jwt|auth-keycloak>")
+		fmt.Fprintln(os.Stderr, "usage: nitrogen install <postgresql|mariadb|mysql|sqlserver|sqlite|valkey|redis|rabbitmq|nats|kafka|minio|identity|webhooks|notify|billing|auth-jwt|auth-keycloak>")
 		os.Exit(1)
 	}
 	driver := strings.ToLower(args[0])
@@ -50,6 +50,9 @@ func cmdInstall(args []string) {
 		return
 	case "notify", "notifications":
 		installNotify()
+		return
+	case "billing":
+		installBilling(args[1:])
 		return
 	default:
 		fmt.Fprintf(os.Stderr, "nitrogen: unknown driver %q\n", args[0])

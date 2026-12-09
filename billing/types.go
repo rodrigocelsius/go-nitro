@@ -62,3 +62,7 @@ var (
 	ErrProviderUnavailable = domain.ErrProviderUnavailable
 	ErrOverflow            = domain.ErrOverflow
 )
+
+// MaxAmount caps every amount entered (charges, credits, spend limits,
+// coupons), in minor units.
+const MaxAmount = domain.MaxAmount

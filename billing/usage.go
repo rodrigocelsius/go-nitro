@@ -107,8 +107,9 @@ type ChargeInput struct {
 // bills it at once).
 func (b *Billing) AddCharge(ctx context.Context, ownerID string, in ChargeInput) (*Charge, error) {
 	desc := strings.TrimSpace(in.Description)
-	if desc == "" || len(desc) > 200 || strings.ContainsAny(desc, "\x00\r\n") || in.Amount == 0 {
-		return nil, domain.Invalid("a description of 1 to 200 characters and a non-zero amount are required")
+	if desc == "" || len(desc) > 200 || strings.ContainsAny(desc, "\x00\r\n") || in.Amount == 0 ||
+		in.Amount > MaxAmount || in.Amount < -MaxAmount {
+		return nil, domain.Invalid("a description of 1 to 200 characters and a non-zero amount (up to 10^13) are required")
 	}
 	var ch *Charge
 	err := b.inTx(ctx, func(ctx context.Context) error {

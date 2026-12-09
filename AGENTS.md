@@ -35,6 +35,7 @@ You are generating or changing code in **Nitro v2** (`github.com/rodrigocelsius/
 | App with users: `nitrogen install identity` (accounts, sessions, MFA, roles) + `authz.Can` / `ResourceGuard` / `Policy` | hand-rolled users table, password hashing, reset tokens or role checks |
 | Notify other systems: `nitrogen install webhooks` + `wh.Publish(ctx, tenant, "order.created", o)` inside `db.InTx`; inbound: `webhooks.VerifyStandard` / `VerifyHMAC` | `http.Post` from a use case, goroutine retries, hand-rolled HMAC compare, URLs fetched without SSRF checks |
 | Notify users: `nitrogen install notify` + `make:notification`; templates per channel/locale in `internal/notify/templates`; `n.Send(ctx, "order.shipped", notify.To(userID), data, notify.Key(id))` inside `db.InTx` | `net/smtp` or a provider SDK called from a use case, HTML built with string concatenation, a hand-rolled unread table, polling for new notifications |
+| Charge users: `nitrogen install billing --provider …`; plans in `internal/billing/plans.go`; guard routes with `b.Require`/`b.Within`/`b.RequireActive`; `b.RecordUsage(ctx, owner, meter, milli, key)` | Prices as floats, a hand-rolled subscriptions/invoices table, card data in the app, calling a payment SDK from a use case, trusting a webhook body without verification |
 | `BeforeWrite` + `computed:"true"` + `FillStringFrom` | client-writable denorm fields / duplicated BeforeCreate+BeforeUpdate |
 | `Commands` / `nitro.Cmd("enrich", …)` for `POST /:id/action` | loose `app.Post("/resource/:id/enrich")` outside Resource |
 | one FilterRule `artist_id` (AcceptCamelQuery) | duplicate FilterRules for `artistId` + `artist_id` |
@@ -166,6 +167,7 @@ Removed in 2.0.0 (do not use): `nitro.CORS/Compress/Timeout`, `nitro.OK/Created/
 | Users: sign-up, login, sessions, MFA, roles | `nitrogen install identity` → `examples/v1/identity` |
 | Outgoing / inbound webhooks | `nitrogen install webhooks` → `examples/v1/webhooks` |
 | User notifications (e-mail, feed, push) | `nitrogen install notify` → `examples/v1/notify` |
+| Subscription billing (plans, invoices, providers) | `nitrogen install billing` → `examples/v1/billing` |
 | Minimal JWT / Keycloak auth | `examples/v1/auth` / `auth-keycloak` |
 | Validation / transform | `examples/v1/validation` / `transform` |
 | Resource DX | `examples/v1/resource-dx` |

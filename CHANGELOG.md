@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **`billing` module** (`github.com/rodrigocelsius/go-nitro/billing/v2`, in progress): plans with features and
+- **`billing` module** (`github.com/rodrigocelsius/go-nitro/billing/v2`): plans with features and
   limits, monthly and yearly subscriptions, metered usage, coupons, credits, invoices, dunning and payment
   providers, ported from pgharbor as a library. Decisions in `billing/ADR.md`; contracts (`Config`/`BILLING_*`
   with the owner, currency, invoice prefix, due and retry days; `Store`; `Provider` with the raw
@@ -29,6 +29,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Brazilian providers: `billing/asaas` (PIX, boleto and card with the saved card afterwards; token-checked
   webhooks confirmed through the API) and `billing/mercadopago` (Checkout Pro; `x-signature` webhooks
   confirmed through the API). Panel setup in `billing/PROVIDERS.md`.
+  `nitrogen install billing [--provider manual|stripe|asaas|mercadopago]`: env, config, `internal/billing`
+  (catalog, setup with the SQL store, `Mount`/`MountAdmin` behind identity with sudo, the round), invoice and
+  trial e-mails through notify and `invoice.*`/`subscription.*` through webhooks when installed; `nitrogen
+  routes`/`openapi` list billing's routes. `billing.MaxAmount` (10^13 minor units) caps charges, credits,
+  spend limits and coupons; Stripe webhooks without an amount or PaymentIntent id are refused. Example
+  `examples/v1/billing`; guides `docs/guide/billing.md` (en/pt).
 - **identity:** `(*Identity).RequireSudo()` middleware for other modules' sensitive routes (403
   `REAUTH_REQUIRED` outside the sudo window).
 - **`notify` module** (`github.com/rodrigocelsius/go-nitro/notify/v2`, new): notifications by e-mail,

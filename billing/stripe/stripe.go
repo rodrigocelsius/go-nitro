@@ -305,7 +305,7 @@ func (p *Provider) Webhook(_ context.Context, r billing.WebhookRequest) (billing
 	switch ev.Type {
 	case "payment_intent.succeeded":
 		cur, err := domain.ParseCurrency(strings.ToUpper(pi.Currency))
-		if err != nil {
+		if err != nil || pi.AmountReceived <= 0 || pi.ID == "" {
 			return billing.WebhookEvent{}, domain.Invalid("malformed Stripe event")
 		}
 		out.Kind, out.Amount, out.Currency = billing.WebhookPaid, pi.AmountReceived, cur

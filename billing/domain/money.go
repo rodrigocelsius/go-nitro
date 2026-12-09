@@ -46,6 +46,11 @@ func (c Currency) Exponent() int {
 	return 2
 }
 
+// MaxAmount caps every amount the app or an operator enters (a charge, a
+// credit, a spend limit, a coupon): 10^13 minor units. Sums of capped
+// amounts stay far from int64's limit.
+const MaxAmount int64 = 10_000_000_000_000
+
 // ErrOverflow reports an amount that does not fit in int64.
 var ErrOverflow = errors.New("billing: amount overflows int64")
 

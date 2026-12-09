@@ -608,8 +608,8 @@ func (b *Billing) Refund(ctx context.Context, id string, amount int64, actor str
 // first). actor is audited.
 func (b *Billing) GrantCredit(ctx context.Context, ownerID string, amount int64, reason string, expiresAt *time.Time, actor string) (*Credit, error) {
 	reason = strings.TrimSpace(reason)
-	if amount <= 0 || reason == "" || len(reason) > 200 || strings.ContainsAny(reason, "\x00\r\n") {
-		return nil, domain.Invalid("a positive amount and a reason of 1 to 200 characters are required")
+	if amount <= 0 || amount > MaxAmount || reason == "" || len(reason) > 200 || strings.ContainsAny(reason, "\x00\r\n") {
+		return nil, domain.Invalid("a positive amount (up to 10^13) and a reason of 1 to 200 characters are required")
 	}
 	if expiresAt != nil && !expiresAt.After(b.clock()) {
 		return nil, domain.Invalid("expires_at must be in the future")

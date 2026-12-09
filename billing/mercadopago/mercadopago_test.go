@@ -212,3 +212,17 @@ func TestFlow(t *testing.T) {
 		t.Fatalf("t2 paid with another amount %+v", got)
 	}
 }
+
+// FuzzVerify: arbitrary signature headers never panic, and none passes for
+// another data id.
+func FuzzVerify(f *testing.F) {
+	f.Add("ts=1742505638683,v1=9183876b0461ce2d229394a1feef35d6e4c76e09358e7d4583705b7d14183a6a", "123456")
+	f.Add("ts=,v1=", "")
+	f.Add(",,,=,v1", "x")
+	f.Fuzz(func(t *testing.T, header, id string) {
+		ok := mercadopago.Verify("test-secret", header, "bb56a2f1-6aae-46ac-982e-9dcd3581d08e", id)
+		if ok && id != "123456" && !strings.EqualFold(id, "123456") {
+			t.Fatalf("verified %q for %q", header, id)
+		}
+	})
+}

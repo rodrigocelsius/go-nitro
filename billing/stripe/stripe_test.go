@@ -291,3 +291,23 @@ func atoi(s string) int64 {
 	_, _ = fmt.Sscan(s, &n)
 	return n
 }
+
+// FuzzWebhook: any signed body either is refused or yields an event with an
+// id; a payment always carries a positive amount and a currency.
+func FuzzWebhook(f *testing.F) {
+	f.Add([]byte(`{"id":"evt_1","type":"payment_intent.succeeded","data":{"object":{"id":"pi_1","amount_received":100,"currency":"brl","metadata":{"invoice_id":"inv_1"}}}}`))
+	f.Add([]byte(`{"id":"evt_1","type":"payment_intent.succeeded","data":{"object":{"amount_received":-5,"currency":"xx"}}}`))
+	f.Add([]byte(`{}`))
+	p := &stripe.Provider{Key: testKey, WebhookSecret: "whsec_fuzz"}
+	f.Fuzz(func(t *testing.T, body []byte) {
+		h := http.Header{}
+		h.Set("Stripe-Signature", p.Sign(body))
+		ev, err := p.Webhook(context.Background(), billing.WebhookRequest{Header: h, Body: body})
+		if err != nil || ev.Kind == billing.WebhookIgnore {
+			return
+		}
+		if ev.ID == "" || ev.Kind == billing.WebhookPaid && (ev.Amount <= 0 || ev.Currency == "") {
+			t.Fatalf("malformed event %+v from %q", ev, body)
+		}
+	})
+}

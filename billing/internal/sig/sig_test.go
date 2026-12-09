@@ -71,3 +71,23 @@ func TestDecimal(t *testing.T) {
 		}
 	}
 }
+
+// FuzzParseDecimal: an accepted amount is non-negative and formats back to
+// the same value.
+func FuzzParseDecimal(f *testing.F) {
+	for _, s := range []string{"49.90", "0.01", "1e3", "-1", "9223372036854775807", "92233720368547758.07", "1.", "00.10"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		v, err := ParseDecimal(s)
+		if err != nil {
+			return
+		}
+		if v < 0 {
+			t.Fatalf("ParseDecimal(%q) = %d", s, v)
+		}
+		if back, err := ParseDecimal(Decimal(v)); err != nil || back != v {
+			t.Fatalf("round trip of %q: %d → %s → %d %v", s, v, Decimal(v), back, err)
+		}
+	})
+}

@@ -111,6 +111,7 @@ Plain CA usecases (omit `--resource`), then `nitrogen up`. Users (accounts, sess
 | Users, sessions, MFA, roles | `nitrogen install identity` · [`identity`](examples/v1/identity/) · [guide](docs/guide/identity.md) |
 | Outgoing webhooks (signed, retried, per tenant) | `nitrogen install webhooks` · [`webhooks`](examples/v1/webhooks/) · [guide](docs/guide/webhooks.md) |
 | User notifications (e-mail, in-app feed, chat, SMS, push) | `nitrogen install notify` · [`notify`](examples/v1/notify/) · [guide](docs/guide/notify.md) |
+| Subscription billing (plans, usage, invoices, PIX/boleto/card) | `nitrogen install billing` · [`billing`](examples/v1/billing/) · [guide](docs/guide/billing.md) |
 | JWT / Keycloak | `nitrogen install auth-jwt\|auth-keycloak` · [`auth`](examples/v1/auth/) · [`auth-keycloak`](examples/v1/auth-keycloak/) |
 | AMQP worker | `nitrogen new … --worker` · [`worker-amqp`](examples/v1/worker-amqp/) |
 
