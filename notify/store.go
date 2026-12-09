@@ -101,6 +101,22 @@ type ChatTarget struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
+// Device is a recipient's push destination (row of ntf_devices): an FCM
+// registration token or a Web Push subscription.
+type Device struct {
+	ID          string `json:"id"`
+	TenantID    string `json:"-"`
+	RecipientID string `json:"-"`
+	// Kind names the PushSender that delivers to it (fcm, webpush).
+	Kind string `json:"kind"`
+	// Token is sealed at rest and never returned by the API.
+	Token string `json:"-"`
+	// TokenHash (HMAC of the token) finds a device registered twice.
+	TokenHash  string    `json:"-"`
+	CreatedAt  time.Time `json:"created_at"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+}
+
 // FeedQuery selects a recipient's feed items, newest first; archived items
 // are left out.
 type FeedQuery struct {
@@ -190,6 +206,15 @@ type Store interface {
 	CreateChatTarget(ctx context.Context, t *ChatTarget) error
 	ChatTargets(ctx context.Context, tenantID string) ([]*ChatTarget, error)
 	DeleteChatTarget(ctx context.Context, tenantID, id string) error
+
+	// SaveDevice inserts d, or when the recipient already has the same
+	// kind and TokenHash, updates that row's Token and LastSeenAt; it
+	// returns the stored device.
+	SaveDevice(ctx context.Context, d *Device) (*Device, error)
+	// Devices lists a recipient's devices, most recently seen first.
+	Devices(ctx context.Context, tenantID, recipientID string) ([]*Device, error)
+	// DeleteDevice removes one of the recipient's devices.
+	DeleteDevice(ctx context.Context, tenantID, recipientID, id string) error
 
 	// Purge deletes notifications (with deliveries) created before before,
 	// except those with a pending delivery, and feed items created before

@@ -20,12 +20,14 @@ type MemoryStore struct {
 	feed          map[string]*FeedItem
 	prefs         map[string]Preference // tenant\x00recipient\x00category\x00channel
 	chats         map[string]*ChatTarget
+	devices       map[string]*Device
 }
 
 // NewMemoryStore returns an empty store.
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{notifications: map[string]*Notification{}, keys: map[string]string{}, deliveries: map[string]*Delivery{},
-		feed: map[string]*FeedItem{}, prefs: map[string]Preference{}, chats: map[string]*ChatTarget{}}
+		feed: map[string]*FeedItem{}, prefs: map[string]Preference{}, chats: map[string]*ChatTarget{},
+		devices: map[string]*Device{}}
 }
 
 type memTxKey struct{}
@@ -577,6 +579,51 @@ func (m *MemoryStore) Purge(ctx context.Context, before time.Time) (int, error) 
 	}
 	_ = ctx
 	return n, nil
+}
+
+func (m *MemoryStore) SaveDevice(ctx context.Context, d *Device) (*Device, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, x := range m.devices {
+		if x.TenantID == d.TenantID && x.RecipientID == d.RecipientID && x.Kind == d.Kind && x.TokenHash == d.TokenHash {
+			old := *x
+			m.record(ctx, func() { *x = old })
+			x.LastSeenAt, x.Token = d.LastSeenAt, d.Token
+			c := *x
+			return &c, nil
+		}
+	}
+	c := *d
+	m.devices[d.ID] = &c
+	m.record(ctx, func() { delete(m.devices, d.ID) })
+	out := c
+	return &out, nil
+}
+
+func (m *MemoryStore) Devices(_ context.Context, tenantID, recipientID string) ([]*Device, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []*Device
+	for _, d := range m.devices {
+		if d.TenantID == tenantID && d.RecipientID == recipientID {
+			c := *d
+			out = append(out, &c)
+		}
+	}
+	newestFirst(out, func(d *Device) time.Time { return d.LastSeenAt }, func(d *Device) string { return d.ID })
+	return out, nil
+}
+
+func (m *MemoryStore) DeleteDevice(ctx context.Context, tenantID, recipientID, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	d, ok := m.devices[id]
+	if !ok || d.TenantID != tenantID || d.RecipientID != recipientID {
+		return ErrRecordNotFound
+	}
+	delete(m.devices, id)
+	m.record(ctx, func() { m.devices[id] = d })
+	return nil
 }
 
 var _ Store = (*MemoryStore)(nil)

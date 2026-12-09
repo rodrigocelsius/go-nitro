@@ -76,6 +76,8 @@ func StreamTiming(heartbeat, lifetime time.Duration) MountOption {
 //	POST   /:id/read         POST /read-all                DELETE /:id (archive)
 //	GET    /stream           server-sent events: unread_count, notification
 //	GET    /preferences      PUT /preferences {"preferences":[{category, channel, enabled}]}
+//	GET    /devices          POST /devices {kind, token}   DELETE /devices/:id
+//	GET    /devices/config   push kinds and public keys (the Web Push VAPID key)
 //	GET    /unsubscribe?token=   POST /unsubscribe?token=   (public, RFC 8058 one-click)
 //
 // With TenantOf and AuthorizeWith, the tenant's administration
@@ -128,6 +130,10 @@ func (n *Notify) Mount(app *nitro.App, prefix string, opts ...MountOption) {
 	g.Get("/stream", h(func(c *nitro.Ctx, tenant, rcpt string) error { return n.hStream(c, tenant, rcpt, o) }))
 	g.Get("/preferences", h(n.hPreferences))
 	g.Put("/preferences", h(n.hSetPreferences))
+	g.Get("/devices", h(n.hDevices))
+	g.Get("/devices/config", h(func(c *nitro.Ctx, _, _ string) error { return c.OK(n.PushConfig()) }))
+	g.Post("/devices", h(n.hRegisterDevice))
+	g.Delete("/devices/:id", h(n.hUnregisterDevice))
 	g.Post("/:id/read", h(n.hRead))
 	g.Delete("/:id", h(n.hArchive))
 
@@ -387,3 +393,33 @@ func (n *Notify) hUnsubscribe(c *nitro.Ctx) error {
 // Call it before app.Shutdown: the server waits for open connections, and
 // a stream stays open until its lifetime ends.
 func (n *Notify) CloseStreams() { n.closeMu.Do(func() { close(n.closing) }) }
+
+func (n *Notify) hDevices(c *nitro.Ctx, tenant, rcpt string) error {
+	list, err := n.Devices(c.Context(), tenant, rcpt)
+	if err != nil {
+		return err
+	}
+	return c.OK(nitro.Map{"devices": list})
+}
+
+func (n *Notify) hRegisterDevice(c *nitro.Ctx, tenant, rcpt string) error {
+	var in struct {
+		Kind  string `json:"kind"`
+		Token string `json:"token"`
+	}
+	if err := bind(c, &in); err != nil {
+		return err
+	}
+	d, err := n.RegisterDevice(c.Context(), tenant, rcpt, in.Kind, in.Token)
+	if err != nil {
+		return err
+	}
+	return c.Created(nitro.Map{"device": d})
+}
+
+func (n *Notify) hUnregisterDevice(c *nitro.Ctx, tenant, rcpt string) error {
+	if err := n.UnregisterDevice(c.Context(), tenant, rcpt, param(c, "id")); err != nil {
+		return err
+	}
+	return c.NoContent()
+}

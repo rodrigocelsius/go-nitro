@@ -42,7 +42,7 @@ func openPostgres(t *testing.T) (*sqladapter.DB, string) {
 	t.Cleanup(db.Close)
 	prefix := fmt.Sprintf("n%d_%d_", time.Now().UnixNano()%1_000_000, pgSeq.Add(1))
 	t.Cleanup(func() {
-		for _, tbl := range []string{"chat_targets", "preferences", "feed", "deliveries", "notifications", "schema_migrations"} {
+		for _, tbl := range []string{"devices", "chat_targets", "preferences", "feed", "deliveries", "notifications", "schema_migrations"} {
 			_, _ = sqlstore.StdDB(db).ExecContext(context.Background(), "DROP TABLE IF EXISTS "+prefix+tbl+" CASCADE")
 		}
 	})

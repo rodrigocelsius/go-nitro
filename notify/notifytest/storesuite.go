@@ -346,6 +346,39 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) notify.Store) {
 		}
 	})
 
+	t.Run("Devices", func(t *testing.T) {
+		s := newStore(t)
+		d := &notify.Device{ID: UUID(), TenantID: "t1", RecipientID: "ana", Kind: "fcm", Token: "sealed-1", TokenHash: "h1", CreatedAt: t0, LastSeenAt: t0}
+		got, err := s.SaveDevice(ctx, d)
+		if err != nil || got.ID != d.ID || got.Token != "sealed-1" {
+			t.Fatalf("save %+v %v", got, err)
+		}
+		// Same hash: the row is refreshed, not duplicated.
+		again, err := s.SaveDevice(ctx, &notify.Device{ID: UUID(), TenantID: "t1", RecipientID: "ana", Kind: "fcm", Token: "sealed-2",
+			TokenHash: "h1", CreatedAt: t0.Add(time.Hour), LastSeenAt: t0.Add(time.Hour)})
+		if err != nil || again.ID != d.ID || again.Token != "sealed-2" || !again.LastSeenAt.Equal(t0.Add(time.Hour)) || !again.CreatedAt.Equal(t0) {
+			t.Fatalf("refresh %+v %v", again, err)
+		}
+		_, _ = s.SaveDevice(ctx, &notify.Device{ID: UUID(), TenantID: "t1", RecipientID: "ana", Kind: "webpush", Token: "s", TokenHash: "h1", CreatedAt: t0, LastSeenAt: t0})
+		_, _ = s.SaveDevice(ctx, &notify.Device{ID: UUID(), TenantID: "t2", RecipientID: "ana", Kind: "fcm", Token: "s", TokenHash: "h1", CreatedAt: t0, LastSeenAt: t0})
+		list, _ := s.Devices(ctx, "t1", "ana")
+		if len(list) != 2 || list[0].ID != d.ID {
+			t.Fatalf("devices %+v", list)
+		}
+		if err := s.DeleteDevice(ctx, "t2", "ana", d.ID); !errors.Is(err, notify.ErrRecordNotFound) {
+			t.Fatal("deleted across tenants")
+		}
+		if err := s.DeleteDevice(ctx, "t1", "bia", d.ID); !errors.Is(err, notify.ErrRecordNotFound) {
+			t.Fatal("deleted across recipients")
+		}
+		if err := s.DeleteDevice(ctx, "t1", "ana", d.ID); err != nil {
+			t.Fatal(err)
+		}
+		if list, _ := s.Devices(ctx, "t1", "ana"); len(list) != 1 {
+			t.Fatal("not deleted")
+		}
+	})
+
 	t.Run("PurgeAndTransactions", func(t *testing.T) {
 		s := newStore(t)
 		old, ods := mk(t, s, "t1", "ana", "a.b", "k", t0, notify.Mail)

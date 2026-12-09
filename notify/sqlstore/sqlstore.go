@@ -45,11 +45,13 @@ type Store struct {
 	feed          *sqladapter.Store[feedRow]
 	prefs         *sqladapter.Store[prefRow]
 	chats         *sqladapter.Store[chatRow]
+	devices       *sqladapter.Store[deviceRow]
 	n             notificationCols
 	d             deliveryCols
 	f             feedCols
 	p             prefCols
 	c             chatCols
+	v             deviceCols
 }
 
 var _ notify.Store = (*Store)(nil)
@@ -68,11 +70,13 @@ func New(db *sqladapter.DB, opts ...Option) *Store {
 		feed:          sqladapter.StoreOf[feedRow](db, p+"feed"),
 		prefs:         sqladapter.StoreOf[prefRow](db, p+"preferences", "recipient_id"),
 		chats:         sqladapter.StoreOf[chatRow](db, p+"chat_targets"),
+		devices:       sqladapter.StoreOf[deviceRow](db, p+"devices"),
 		n:             newNotificationCols(p + "notifications"),
 		d:             newDeliveryCols(p + "deliveries"),
 		f:             newFeedCols(p + "feed"),
 		p:             newPrefCols(p + "preferences"),
 		c:             newChatCols(p + "chat_targets"),
+		v:             newDeviceCols(p + "devices"),
 	}
 }
 
@@ -668,6 +672,97 @@ func (s *Store) DeleteChatTarget(ctx context.Context, tenantID, id string) error
 		return notify.ErrRecordNotFound
 	}
 	n, err := s.chats.DeleteWhere(ctx, s.chats.Query().Where(s.c.TenantID.Eq(tenantID)).Where(s.c.ID.Eq(id)))
+	if err == nil && n == 0 {
+		err = notify.ErrRecordNotFound
+	}
+	return err
+}
+
+// --- devices ---
+
+type deviceRow struct {
+	ID          nitrouuid.UUID `db:"id"`
+	TenantID    string         `db:"tenant_id"`
+	RecipientID string         `db:"recipient_id"`
+	Kind        string         `db:"kind"`
+	Token       string         `db:"token"`
+	TokenHash   string         `db:"token_hash"`
+	CreatedAt   time.Time      `db:"created_at"`
+	LastSeenAt  time.Time      `db:"last_seen_at"`
+}
+
+func (r *deviceRow) device() *notify.Device {
+	return &notify.Device{ID: r.ID.String(), TenantID: r.TenantID, RecipientID: r.RecipientID, Kind: r.Kind, Token: r.Token,
+		TokenHash: r.TokenHash, CreatedAt: utc(r.CreatedAt), LastSeenAt: utc(r.LastSeenAt)}
+}
+
+type deviceCols struct {
+	ID, TenantID, RecipientID, Kind, Token, TokenHash field.Field[string]
+	LastSeenAt                                        field.Field[time.Time]
+}
+
+func newDeviceCols(t string) deviceCols {
+	s := func(c string) field.Field[string] { return field.Col[string](t, c) }
+	return deviceCols{ID: s("id"), TenantID: s("tenant_id"), RecipientID: s("recipient_id"), Kind: s("kind"), Token: s("token"),
+		TokenHash: s("token_hash"), LastSeenAt: field.Col[time.Time](t, "last_seen_at")}
+}
+
+// SaveDevice updates the row with the same tenant, recipient, kind and
+// token hash, or inserts one; a concurrent insert is retried as an update.
+func (s *Store) SaveDevice(ctx context.Context, d *notify.Device) (*notify.Device, error) {
+	var out *notify.Device
+	err := s.InTx(ctx, func(ctx context.Context) error {
+		q := s.devices.Query().Where(s.v.TenantID.Eq(d.TenantID)).Where(s.v.RecipientID.Eq(d.RecipientID)).
+			Where(s.v.Kind.Eq(d.Kind)).Where(s.v.TokenHash.Eq(d.TokenHash))
+		update := func() (bool, error) {
+			n, err := s.devices.UpdateWhere(ctx, q, s.v.Token.Set(d.Token), s.v.LastSeenAt.Set(utc(d.LastSeenAt)))
+			if err != nil || n == 0 {
+				return false, err
+			}
+			r, err := s.devices.FindOne(ctx, q)
+			if err != nil {
+				return false, err
+			}
+			out = r.device()
+			return true, nil
+		}
+		if ok, err := update(); ok || err != nil {
+			return err
+		}
+		_, err := s.devices.Insert(ctx, &deviceRow{ID: uid(d.ID), TenantID: d.TenantID, RecipientID: d.RecipientID, Kind: d.Kind,
+			Token: d.Token, TokenHash: d.TokenHash, CreatedAt: utc(d.CreatedAt), LastSeenAt: utc(d.LastSeenAt)})
+		if uniqueViolation(err) {
+			_, err = update()
+			return err
+		}
+		if err != nil {
+			return err
+		}
+		c := *d
+		out = &c
+		return nil
+	})
+	return out, err
+}
+
+func (s *Store) Devices(ctx context.Context, tenantID, recipientID string) ([]*notify.Device, error) {
+	rows, err := s.devices.Find(ctx, s.devices.Query().Where(s.v.TenantID.Eq(tenantID)).Where(s.v.RecipientID.Eq(recipientID)).
+		OrderBy(s.v.LastSeenAt.OrderDesc(), s.v.ID.OrderDesc()))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*notify.Device, 0, len(rows))
+	for i := range rows {
+		out = append(out, rows[i].device())
+	}
+	return out, nil
+}
+
+func (s *Store) DeleteDevice(ctx context.Context, tenantID, recipientID, id string) error {
+	if !validID(id) {
+		return notify.ErrRecordNotFound
+	}
+	n, err := s.devices.DeleteWhere(ctx, s.devices.Query().Where(s.v.TenantID.Eq(tenantID)).Where(s.v.RecipientID.Eq(recipientID)).Where(s.v.ID.Eq(id)))
 	if err == nil && n == 0 {
 		err = notify.ErrRecordNotFound
 	}
