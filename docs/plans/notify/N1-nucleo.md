@@ -23,4 +23,4 @@ descadastro (HMAC, verificação exposta; a rota vem na N2). O servidor SMTP fal
 ## Conclusão
 
 - Status: ✅
-- Commit: (este commit)
+- Commit: `98a56af`

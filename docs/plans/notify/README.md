@@ -21,7 +21,7 @@ Regras de execução: as mesmas do [índice de planos](../README.md).
 | Fase | Arquivo | Status | Commit |
 |------|---------|--------|--------|
 | N0 — Preparação | [`N0-preparacao.md`](N0-preparacao.md) | ✅ concluída | `cebb545` |
-| N1 — Núcleo | [`N1-nucleo.md`](N1-nucleo.md) | ✅ concluída | (este commit) |
+| N1 — Núcleo | [`N1-nucleo.md`](N1-nucleo.md) | ✅ concluída | `98a56af` |
 | N2 — Persistência, feed e preferências | [`N2-persistencia-feed.md`](N2-persistencia-feed.md) | ⬜ pendente | — |
 | N3 — Chat e integrações | [`N3-chat-identity.md`](N3-chat-identity.md) | ⬜ pendente | — |
 | N4 — Canais extras | [`N4-canais-extras.md`](N4-canais-extras.md) | ⬜ pendente | — |
