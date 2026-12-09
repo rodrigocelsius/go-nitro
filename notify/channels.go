@@ -88,7 +88,7 @@ func clip(s string, max int) string {
 // preferenceSkip says why the recipient does not want this channel ("" =
 // deliver). Required types always reach e-mail and in-app.
 func (n *Notify) preferenceSkip(ctx context.Context, t *TypeDef, tenantID, recipientID string, ch ChannelName) (string, error) {
-	if recipientID == "" || (t.Required && (ch == Mail || ch == InApp)) {
+	if recipientID == "" || !userChannel(ch) || (t.Required && (ch == Mail || ch == InApp)) {
 		return "", nil
 	}
 	prefs, err := n.store.Preferences(ctx, tenantID, recipientID)

@@ -19,6 +19,7 @@ import (
 
 	"github.com/rodrigocelsius/go-nitro/domain/v2"
 	"github.com/rodrigocelsius/go-nitro/notify/v2/mail"
+	"github.com/rodrigocelsius/go-nitro/webhooks/v2/safehttp"
 )
 
 // Notify sends notifications. Build it with New; Start runs the dispatcher.
@@ -35,6 +36,7 @@ type Notify struct {
 	relay    Relay
 	unsub    atomic.Pointer[string]
 	closing  chan struct{}
+	sealer   *sealer
 	closeMu  sync.Once
 	owner    string
 	jitter   func() float64 // in [-1, 1)
@@ -96,6 +98,14 @@ func New(cfg Config, opts ...Option) (*Notify, error) {
 	}
 	if n.log == nil {
 		n.log = slog.Default()
+	}
+	sl, err := newSealer(cfg.Secret)
+	if err != nil {
+		return nil, err
+	}
+	n.sealer = sl
+	if _, ok := n.channels[Chat]; !ok {
+		n.channels[Chat] = &chatChannel{n: n, client: safehttp.Client(n.safeOptions())}
 	}
 	if n.hooks.OnWebhook != nil {
 		n.channels[Webhook] = webhookChannel{fn: n.hooks.OnWebhook}
@@ -294,6 +304,8 @@ func (n *Notify) Send(ctx context.Context, typ string, to []Recipient, data any,
 	}
 	var out []*Notification
 	var pushed []*FeedItem
+	// Chat posts to the tenant's targets: once per Send and tenant.
+	chatDone := map[string]bool{}
 	err = n.store.InTx(ctx, func(ctx context.Context) error {
 		for _, r := range to {
 			if o.key != "" && r.ID != "" {
@@ -316,6 +328,12 @@ func (n *Notify) Send(ctx context.Context, typ string, to []Recipient, data any,
 			for _, ch := range channels {
 				if ch == InApp && r.ID == "" {
 					continue // contacts without an account have no feed
+				}
+				if ch == Chat {
+					if chatDone[r.TenantID] {
+						continue
+					}
+					chatDone[r.TenantID] = true
 				}
 				d := &Delivery{ID: newID(), NotificationID: nt.ID, TenantID: r.TenantID, RecipientID: r.ID, Type: typ,
 					Channel: ch, Status: DeliveryPending, NextAt: at, CreatedAt: now, UpdatedAt: now}

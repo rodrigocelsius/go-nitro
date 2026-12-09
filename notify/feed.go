@@ -121,9 +121,9 @@ type CategorySettings struct {
 	Channels []ChannelSetting `json:"channels"`
 }
 
-// userChannel reports whether recipients choose about ch (log and webhook
-// are the app's own).
-func userChannel(ch ChannelName) bool { return ch != Log && ch != Webhook }
+// userChannel reports whether recipients choose about ch (log, webhook and
+// chat belong to the app or the tenant).
+func userChannel(ch ChannelName) bool { return ch != Log && ch != Webhook && ch != Chat }
 
 func locked(required bool, ch ChannelName) bool { return required && (ch == Mail || ch == InApp) }
 

@@ -31,6 +31,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   acts, RFC 8058; versioned HMAC token); `notify.WithRelay` and `notify/redisrelay` share feed events across
   replicas over Redis pub/sub; metrics `notify.sent`, `notify.deliveries{channel,result}`,
   `notify.queue.delay_ms`, `notify.deliver.latency_ms`, gauges `notify.deliveries.pending` and `notify.streams`.
+  Chat and administration: the `chat` channel posts to the tenant's Slack, Discord, Microsoft Teams (Adaptive
+  Card) and Google Chat incoming webhooks through `webhooks/safehttp`, once per `Send` and tenant, filtered by
+  category; URLs validated per service, sealed at rest and shown masked. With `notify.TenantOf` and
+  `notify.AuthorizeWith` (`notifications.manage`), `Mount` adds `/chat-targets`, `/deliveries` (filters, cursor)
+  and `/deliveries/:id/resend`.
 - **`webhooks` module** (`github.com/rodrigocelsius/go-nitro/webhooks/v2`, new): outbound webhooks in
   the Standard Webhooks format with retries, history and tenant management, and inbound verification. Decisions
   in `webhooks/ADR.md`; contracts (`Config`/`WEBHOOKS_*`, `Define`/`Event` catalog, `Store`, `Hooks`).

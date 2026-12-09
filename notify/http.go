@@ -14,8 +14,15 @@ import (
 // MountOption tunes Mount.
 type MountOption func(*mountOptions)
 
+// PermManage is checked by the tenant administration routes. With
+// identity, declare it in the app's catalog:
+// authz.Resource("notifications", "manage").
+const PermManage = "notifications.manage"
+
 type mountOptions struct {
 	recipient func(c *nitro.Ctx) (tenantID, recipientID string, err error)
+	tenant    func(c *nitro.Ctx) (string, error)
+	authorize func(c *nitro.Ctx, perm string) error
 	mws       []nitro.Handler
 	heartbeat time.Duration
 	lifetime  time.Duration
@@ -33,6 +40,21 @@ type mountOptions struct {
 //	})
 func RecipientOf(fn func(c *nitro.Ctx) (tenantID, recipientID string, err error)) MountOption {
 	return func(o *mountOptions) { o.recipient = fn }
+}
+
+// TenantOf and AuthorizeWith enable the tenant administration routes
+// (chat targets, deliveries, resend): the tenant a request acts for, and a
+// check of PermManage. Without both, those routes are not mounted.
+func TenantOf(fn func(c *nitro.Ctx) (string, error)) MountOption {
+	return func(o *mountOptions) { o.tenant = fn }
+}
+
+// AuthorizeWith checks perm (PermManage) for the request; return an error
+// to refuse. With identity:
+//
+//	notify.AuthorizeWith(func(c *nitro.Ctx, perm string) error { return authz.Authorize(c, perm, nil) })
+func AuthorizeWith(fn func(c *nitro.Ctx, perm string) error) MountOption {
+	return func(o *mountOptions) { o.authorize = fn }
 }
 
 // Use runs mws before every signed-in route (not /unsubscribe, which the
@@ -55,6 +77,13 @@ func StreamTiming(heartbeat, lifetime time.Duration) MountOption {
 //	GET    /stream           server-sent events: unread_count, notification
 //	GET    /preferences      PUT /preferences {"preferences":[{category, channel, enabled}]}
 //	GET    /unsubscribe?token=   POST /unsubscribe?token=   (public, RFC 8058 one-click)
+//
+// With TenantOf and AuthorizeWith, the tenant's administration
+// (notifications.manage):
+//
+//	GET    /chat-targets     POST /chat-targets {kind, url, description, categories}   DELETE /chat-targets/:id
+//	GET    /deliveries       ?status=&channel=&type=&recipient_id=&cursor=&limit=
+//	POST   /deliveries/:id/resend
 //
 // Every signed-in route acts on the caller's own feed only (another
 // recipient's item answers 404). Mount panics without RecipientOf, so no
@@ -101,6 +130,94 @@ func (n *Notify) Mount(app *nitro.App, prefix string, opts ...MountOption) {
 	g.Put("/preferences", h(n.hSetPreferences))
 	g.Post("/:id/read", h(n.hRead))
 	g.Delete("/:id", h(n.hArchive))
+
+	if o.tenant == nil || o.authorize == nil {
+		return
+	}
+	a := func(fn func(c *nitro.Ctx, tenant string) error) nitro.Handler {
+		return func(c *nitro.Ctx) error {
+			c.SetHeader("Cache-Control", "no-store")
+			if err := o.authorize(c, PermManage); err != nil {
+				return err
+			}
+			tenant, err := o.tenant(c)
+			if err != nil {
+				return err
+			}
+			return fn(c, strings.Clone(tenant))
+		}
+	}
+	g.Get("/chat-targets", a(n.hChatTargets))
+	g.Post("/chat-targets", a(n.hCreateChatTarget))
+	g.Delete("/chat-targets/:id", a(n.hDeleteChatTarget))
+	g.Get("/deliveries", a(n.hDeliveries))
+	g.Post("/deliveries/:id/resend", a(n.hResend))
+}
+
+func bind(c *nitro.Ctx, v any) error {
+	body := c.Body()
+	if len(body) > 64<<10 {
+		return invalidInput("body larger than 64 KiB")
+	}
+	if len(body) == 0 {
+		return nil
+	}
+	if err := json.Unmarshal(body, v); err != nil {
+		return invalidInput("malformed request body")
+	}
+	return nil
+}
+
+func (n *Notify) hChatTargets(c *nitro.Ctx, tenant string) error {
+	list, err := n.ChatTargets(c.Context(), tenant)
+	if err != nil {
+		return err
+	}
+	return c.OK(nitro.Map{"chat_targets": list})
+}
+
+func (n *Notify) hCreateChatTarget(c *nitro.Ctx, tenant string) error {
+	var in ChatTargetInput
+	if err := bind(c, &in); err != nil {
+		return err
+	}
+	t, err := n.CreateChatTarget(c.Context(), tenant, in)
+	if err != nil {
+		return err
+	}
+	return c.Created(nitro.Map{"chat_target": t})
+}
+
+func (n *Notify) hDeleteChatTarget(c *nitro.Ctx, tenant string) error {
+	if err := n.DeleteChatTarget(c.Context(), tenant, param(c, "id")); err != nil {
+		return err
+	}
+	return c.NoContent()
+}
+
+func (n *Notify) hDeliveries(c *nitro.Ctx, tenant string) error {
+	q := DeliveryQuery{TenantID: tenant, RecipientID: strings.Clone(c.Query("recipient_id")), Status: DeliveryStatus(strings.Clone(c.Query("status"))),
+		Channel: ChannelName(strings.Clone(c.Query("channel"))), Type: strings.Clone(c.Query("type"))}
+	if s := c.Query("limit"); s != "" {
+		v, err := strconv.Atoi(s)
+		if err != nil || v < 1 || v > 100 {
+			return invalidInput("limit: 1 to 100")
+		}
+		q.Limit = v
+	}
+	page, err := n.Deliveries(c.Context(), q, strings.Clone(c.Query("cursor")))
+	if err != nil {
+		return err
+	}
+	return c.OK(page)
+}
+
+func (n *Notify) hResend(c *nitro.Ctx, tenant string) error {
+	d, err := n.Resend(c.Context(), tenant, param(c, "id"))
+	if err != nil {
+		return err
+	}
+	return c.Accepted(nitro.Map{"delivery": d})
 }
 
 func param(c *nitro.Ctx, name string) string { return strings.Clone(c.Param(name)) }
@@ -160,15 +277,11 @@ func (n *Notify) hPreferences(c *nitro.Ctx, tenant, rcpt string) error {
 }
 
 func (n *Notify) hSetPreferences(c *nitro.Ctx, tenant, rcpt string) error {
-	body := c.Body()
-	if len(body) > 64<<10 {
-		return invalidInput("body larger than 64 KiB")
-	}
 	var in struct {
 		Preferences []Preference `json:"preferences"`
 	}
-	if err := json.Unmarshal(body, &in); err != nil {
-		return invalidInput("malformed request body")
+	if err := bind(c, &in); err != nil {
+		return err
 	}
 	if err := n.SetPreferences(c.Context(), tenant, rcpt, in.Preferences); err != nil {
 		return err
