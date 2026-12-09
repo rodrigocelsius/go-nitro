@@ -32,9 +32,11 @@ signing or one-shot delivery, not storage, history and tenants.
 6. **Secrets shown once, sealed at rest.** `whsec_` + 24 random bytes, returned only on creation and rotation,
    stored with AES-256-GCM (HKDF key from `WEBHOOKS_SECRET`, endpoint id as associated data). After a rotation the
    previous secret keeps signing for 24 h (two signatures in the header).
-7. **Tenant management API guarded by `identity/authz`.** `Mount` exposes endpoints, messages and attempts per
-   tenant with `webhooks.read` / `webhooks.manage`; another tenant's ids answer 404. Without identity, a
-   `TenantOf` function supplies the tenant. The consumer portal UI is left to the app.
+7. **Tenant management API, guarded by the app.** `Mount` exposes endpoints, messages and attempts per tenant
+   with `webhooks.read` / `webhooks.manage`; another tenant's ids answer 404. It requires `TenantOf` and
+   `AuthorizeWith` (and panics without them), so the module does not import `identity`: `nitrogen install
+   webhooks` generates both from `identity/authz` (amended in W4; W3 defaulted to `authz`). The consumer portal
+   UI is left to the app.
 
 ## Consequences
 
