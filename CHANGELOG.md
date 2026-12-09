@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`billing` module** (`github.com/rodrigocelsius/go-nitro/billing/v2`, in progress): plans with features and
+  limits, monthly and yearly subscriptions, metered usage, coupons, credits, invoices, dunning and payment
+  providers, ported from pgharbor as a library. Decisions in `billing/ADR.md`; contracts (`Config`/`BILLING_*`
+  with the owner, currency, invoice prefix, due and retry days; `Store`; `Provider` with the raw
+  `WebhookRequest`; `Event`/`Hooks.OnEvent`); money as `int64` minor units in `billing/domain`.
 - **`notify` module** (`github.com/rodrigocelsius/go-nitro/notify/v2`, new): notifications by e-mail,
   in-app feed, chat, SMS and push with preferences, durable retries, idempotency, delays and digests. Decisions
   in `notify/ADR.md`; contracts (`Config`/`NOTIFY_*`, `Channel`, `Permanent`, `Recipient`/`Resolver`, `Store`,
