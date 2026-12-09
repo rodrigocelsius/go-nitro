@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`notify` module** (`github.com/rodrigocelsius/go-nitro/notify/v2`, in progress): notifications by e-mail,
+  in-app feed, chat, SMS and push with preferences, durable retries, idempotency, delays and digests. Decisions
+  in `notify/ADR.md`; contracts (`Config`/`NOTIFY_*`, `Channel`, `Permanent`, `Recipient`/`Resolver`, `Store`,
+  `Hooks`).
 - **`webhooks` module** (`github.com/rodrigocelsius/go-nitro/webhooks/v2`, new): outbound webhooks in
   the Standard Webhooks format with retries, history and tenant management, and inbound verification. Decisions
   in `webhooks/ADR.md`; contracts (`Config`/`WEBHOOKS_*`, `Define`/`Event` catalog, `Store`, `Hooks`).

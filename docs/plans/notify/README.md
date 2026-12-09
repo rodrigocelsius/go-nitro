@@ -20,7 +20,7 @@ Regras de execução: as mesmas do [índice de planos](../README.md).
 
 | Fase | Arquivo | Status | Commit |
 |------|---------|--------|--------|
-| N0 — Preparação | [`N0-preparacao.md`](N0-preparacao.md) | ⬜ pendente | — |
+| N0 — Preparação | [`N0-preparacao.md`](N0-preparacao.md) | ✅ concluída | (este commit) |
 | N1 — Núcleo | [`N1-nucleo.md`](N1-nucleo.md) | ⬜ pendente | — |
 | N2 — Persistência, feed e preferências | [`N2-persistencia-feed.md`](N2-persistencia-feed.md) | ⬜ pendente | — |
 | N3 — Chat e integrações | [`N3-chat-identity.md`](N3-chat-identity.md) | ⬜ pendente | — |

@@ -1,0 +1,204 @@
+package notify
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+)
+
+// Notification is one event for one recipient (row of ntf_notifications).
+type Notification struct {
+	ID          string `json:"id"`
+	TenantID    string `json:"-"`
+	Type        string `json:"type"`
+	RecipientID string `json:"recipient_id"`
+	// Recipient is the contact data given to Send; with only an id the
+	// Resolver is asked at delivery time. Never shown by the API.
+	Recipient Recipient       `json:"-"`
+	Data      json.RawMessage `json:"data"`
+	// Locale chosen by Send (overrides the recipient's).
+	Locale string `json:"locale,omitempty"`
+	// IdempotencyKey, unique per tenant × recipient × type.
+	IdempotencyKey string    `json:"-"`
+	SendAt         time.Time `json:"send_at"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+// DeliveryStatus is pending, sent, failed or skipped.
+type DeliveryStatus string
+
+const (
+	DeliveryPending DeliveryStatus = "pending"
+	DeliverySent    DeliveryStatus = "sent"
+	DeliveryFailed  DeliveryStatus = "failed"
+	// DeliverySkipped: turned off by a preference, over the rate limit, or
+	// folded into a digest (FoldedInto).
+	DeliverySkipped DeliveryStatus = "skipped"
+)
+
+// Delivery is a notification on its way through one channel (row of
+// ntf_deliveries).
+type Delivery struct {
+	ID             string         `json:"id"`
+	NotificationID string         `json:"notification_id"`
+	TenantID       string         `json:"-"`
+	RecipientID    string         `json:"recipient_id"`
+	Type           string         `json:"type"`
+	Channel        ChannelName    `json:"channel"`
+	Status         DeliveryStatus `json:"status"`
+	Attempts       int            `json:"attempts"`
+	NextAt         time.Time      `json:"next_at"`
+	LeaseOwner     string         `json:"-"`
+	LeaseUntil     *time.Time     `json:"-"`
+	// DigestKey groups deliveries sent as one digest ("" = none).
+	DigestKey string `json:"-"`
+	// FoldedInto is the delivery that carried this one in a digest.
+	FoldedInto string     `json:"folded_into,omitempty"`
+	Error      string     `json:"error,omitempty"`
+	SentAt     *time.Time `json:"sent_at,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
+// FeedItem is an entry of a recipient's in-app feed (row of ntf_feed).
+type FeedItem struct {
+	ID             string          `json:"id"`
+	TenantID       string          `json:"-"`
+	RecipientID    string          `json:"-"`
+	NotificationID string          `json:"notification_id"`
+	Type           string          `json:"type"`
+	Title          string          `json:"title"`
+	Body           string          `json:"body"`
+	URL            string          `json:"url,omitempty"`
+	Data           json.RawMessage `json:"data,omitempty"`
+	ReadAt         *time.Time      `json:"read_at,omitempty"`
+	ArchivedAt     *time.Time      `json:"-"`
+	CreatedAt      time.Time       `json:"created_at"`
+}
+
+// Preference turns a category on or off on a channel for a recipient (row
+// of ntf_preferences). Missing rows mean on.
+type Preference struct {
+	TenantID    string      `json:"-"`
+	RecipientID string      `json:"-"`
+	Category    string      `json:"category"`
+	Channel     ChannelName `json:"channel"`
+	Enabled     bool        `json:"enabled"`
+}
+
+// ChatTarget is a tenant's incoming-webhook URL on a chat service (row of
+// ntf_chat_targets).
+type ChatTarget struct {
+	ID       string `json:"id"`
+	TenantID string `json:"-"`
+	// Kind is slack, discord, teams or gchat.
+	Kind string `json:"kind"`
+	// URL is sealed at rest and never returned whole.
+	URL         string    `json:"-"`
+	Description string    `json:"description"`
+	Categories  []string  `json:"categories"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// FeedQuery selects a recipient's feed items, newest first; archived items
+// are left out.
+type FeedQuery struct {
+	TenantID    string
+	RecipientID string
+	UnreadOnly  bool
+	// AfterAt/AfterID continue a listing (older than this item).
+	AfterAt time.Time
+	AfterID string
+	Limit   int
+}
+
+// DeliveryQuery selects a tenant's deliveries, newest first.
+type DeliveryQuery struct {
+	TenantID    string
+	RecipientID string         // "" = any
+	Status      DeliveryStatus // "" = any
+	Channel     ChannelName    // "" = any
+	Type        string         // "" = any
+	AfterAt     time.Time
+	AfterID     string
+	Limit       int
+}
+
+// Finish is how a dispatcher closes one try of a delivery.
+type Finish struct {
+	Status   DeliveryStatus
+	Attempts int
+	NextAt   time.Time
+	Error    string
+	SentAt   *time.Time
+}
+
+// Store persists notifications, deliveries, the feed, preferences and chat
+// targets. MemoryStore is the default; notify/sqlstore implements it on
+// Postgres and SQLite; notifytest.StoreSuite checks an implementation.
+type Store interface {
+	// InTx runs fn in a transaction; a nested call, or a transaction the
+	// app opened (domain.BeginTxScope), is joined.
+	InTx(ctx context.Context, fn func(ctx context.Context) error) error
+
+	// CreateNotification stores n and its deliveries. ErrDuplicateKey when
+	// the key is taken for the same tenant, recipient and type.
+	CreateNotification(ctx context.Context, n *Notification, deliveries []*Delivery) error
+	NotificationByID(ctx context.Context, id string) (*Notification, error)
+	NotificationByKey(ctx context.Context, tenantID, recipientID, typ, key string) (*Notification, error)
+	// Deliveries lists a notification's deliveries.
+	Deliveries(ctx context.Context, notificationID string) ([]*Delivery, error)
+	DeliveryByID(ctx context.Context, id string) (*Delivery, error)
+	ListDeliveries(ctx context.Context, q DeliveryQuery) ([]*Delivery, error)
+
+	// ClaimDeliveries leases up to limit pending deliveries due at now
+	// whose lease is free or expired; each is claimed by one caller only.
+	ClaimDeliveries(ctx context.Context, owner string, now, leaseUntil time.Time, limit int) ([]*Delivery, error)
+	// FinishDelivery applies f while owner holds the lease (ErrLeaseLost
+	// otherwise) and frees it.
+	FinishDelivery(ctx context.Context, id, owner string, f Finish) error
+	// FoldDigest marks the other pending, unleased deliveries with into's
+	// DigestKey and channel as skipped, folded into into.ID, and returns
+	// every delivery folded into it so far, oldest first.
+	FoldDigest(ctx context.Context, into *Delivery, now time.Time) ([]*Delivery, error)
+	// DigestDue returns when a pending delivery with digestKey on channel
+	// is due (ok false when there is none): new ones join it.
+	DigestDue(ctx context.Context, digestKey string, channel ChannelName) (time.Time, bool, error)
+	// Requeue makes a sent, failed or skipped delivery pending at now with
+	// a fresh schedule.
+	Requeue(ctx context.Context, id string, now time.Time) error
+	// CountSent counts a recipient's deliveries sent on channel since then.
+	CountSent(ctx context.Context, tenantID, recipientID string, channel ChannelName, since time.Time) (int, error)
+	// Pending counts pending deliveries (a gauge).
+	Pending(ctx context.Context) (int, error)
+
+	AddFeedItem(ctx context.Context, item *FeedItem) error
+	FeedItems(ctx context.Context, q FeedQuery) ([]*FeedItem, error)
+	UnreadCount(ctx context.Context, tenantID, recipientID string) (int, error)
+	// MarkRead marks one unread item read; ErrRecordNotFound when it is not
+	// the recipient's (or archived).
+	MarkRead(ctx context.Context, tenantID, recipientID, id string, now time.Time) error
+	MarkAllRead(ctx context.Context, tenantID, recipientID string, now time.Time) (int, error)
+	ArchiveFeedItem(ctx context.Context, tenantID, recipientID, id string, now time.Time) error
+
+	// Preferences lists the rows a recipient saved.
+	Preferences(ctx context.Context, tenantID, recipientID string) ([]Preference, error)
+	// SetPreferences upserts rows (by category and channel).
+	SetPreferences(ctx context.Context, tenantID, recipientID string, prefs []Preference) error
+
+	CreateChatTarget(ctx context.Context, t *ChatTarget) error
+	ChatTargets(ctx context.Context, tenantID string) ([]*ChatTarget, error)
+	DeleteChatTarget(ctx context.Context, tenantID, id string) error
+
+	// Purge deletes notifications (with deliveries) and feed items created
+	// before before.
+	Purge(ctx context.Context, before time.Time) (int, error)
+}
+
+// Store errors.
+var (
+	ErrRecordNotFound = errors.New("notify: record not found")
+	ErrDuplicateKey   = errors.New("notify: duplicate idempotency key")
+	ErrLeaseLost      = errors.New("notify: delivery lease lost")
+)
