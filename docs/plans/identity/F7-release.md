@@ -21,4 +21,4 @@ restrito ao `AppURL`, nenhum log com token/senha/código. Versão em lockstep (`
 ## Conclusão
 
 - Status: ⏳ tudo pronto; tags aguardando confirmação explícita
-- Commit: (este commit)
+- Commit: `2eafc5d`
