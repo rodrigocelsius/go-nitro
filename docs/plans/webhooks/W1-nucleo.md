@@ -33,4 +33,4 @@ sem redirecionamento, ignora `HTTPS_PROXY` do ambiente, nomes sem ponto e `local
 ## Conclusão
 
 - Status: ✅
-- Commit: (este commit)
+- Commit: `d17ebea`
