@@ -3,6 +3,7 @@ package notify
 import (
 	"context"
 	crand "crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -163,6 +164,13 @@ func (n *Notify) emit(ctx context.Context, e Event) {
 	})
 }
 
+// digestKey groups a recipient's deliveries of one type (a hash: ids may
+// hold any character, the column is plain text).
+func digestKey(typ, tenantID, recipientID string) string {
+	h := sha256.Sum256([]byte(typ + "\x00" + tenantID + "\x00" + recipientID))
+	return hex.EncodeToString(h[:16])
+}
+
 // To names recipients by id; the Resolver fills their contact data.
 func To(ids ...string) []Recipient {
 	out := make([]Recipient, len(ids))
@@ -306,7 +314,7 @@ func (n *Notify) Send(ctx context.Context, typ string, to []Recipient, data any,
 				d := &Delivery{ID: newID(), NotificationID: nt.ID, TenantID: r.TenantID, RecipientID: r.ID, Type: typ,
 					Channel: ch, Status: DeliveryPending, NextAt: at, CreatedAt: now, UpdatedAt: now}
 				if t.Digest > 0 && ch.External() && r.ID != "" {
-					d.DigestKey = typ + "\x00" + r.TenantID + "\x00" + r.ID
+					d.DigestKey = digestKey(typ, r.TenantID, r.ID)
 					due, ok, err := n.store.DigestDue(ctx, d.DigestKey, ch)
 					if err != nil {
 						return err

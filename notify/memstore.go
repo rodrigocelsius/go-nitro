@@ -319,7 +319,7 @@ func (m *MemoryStore) DigestDue(_ context.Context, digestKey string, channel Cha
 	var due time.Time
 	found := false
 	for _, d := range m.deliveries {
-		if d.DigestKey == digestKey && d.Channel == channel && d.Status == DeliveryPending && (!found || d.NextAt.Before(due)) {
+		if d.DigestKey == digestKey && d.Channel == channel && d.Status == DeliveryPending && d.LeaseOwner == "" && (!found || d.NextAt.Before(due)) {
 			due, found = d.NextAt, true
 		}
 	}

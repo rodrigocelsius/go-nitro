@@ -162,8 +162,8 @@ type Store interface {
 	// DigestKey and channel as skipped, folded into into.ID, and returns
 	// every delivery folded into it so far, oldest first.
 	FoldDigest(ctx context.Context, into *Delivery, now time.Time) ([]*Delivery, error)
-	// DigestDue returns when a pending delivery with digestKey on channel
-	// is due (ok false when there is none): new ones join it.
+	// DigestDue returns when an unleased pending delivery with digestKey on
+	// channel is due (ok false when there is none): new ones join it.
 	DigestDue(ctx context.Context, digestKey string, channel ChannelName) (time.Time, bool, error)
 	// Requeue makes a sent, failed or skipped delivery pending at now with
 	// a fresh schedule.
@@ -191,8 +191,9 @@ type Store interface {
 	ChatTargets(ctx context.Context, tenantID string) ([]*ChatTarget, error)
 	DeleteChatTarget(ctx context.Context, tenantID, id string) error
 
-	// Purge deletes notifications (with deliveries) and feed items created
-	// before before.
+	// Purge deletes notifications (with deliveries) created before before,
+	// except those with a pending delivery, and feed items created before
+	// before. It returns how many rows of both it deleted.
 	Purge(ctx context.Context, before time.Time) (int, error)
 }
 
