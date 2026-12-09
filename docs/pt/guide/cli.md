@@ -49,6 +49,8 @@ nitrogen install rabbitmq
 nitrogen install minio
 nitrogen install identity      # contas, sessões, MFA, papéis (depois do banco)
 nitrogen install webhooks      # webhooks de saída: catálogo, dispatcher, API de gestão (depois do identity)
+nitrogen install notify        # notificações: tipos, templates, API do feed; e-mails do identity pelo notify (depois do identity)
+nitrogen make:notification order.shipped --mail --inapp   # um tipo de notificação + templates
 nitrogen install auth-jwt       # aliases: jwt, auth
 nitrogen install auth-keycloak  # alias: keycloak
 ```
@@ -64,6 +66,7 @@ Efeitos:
 7. **Auth:** `internal/auth/{jwt,keycloak}.go` + rota protegida de exemplo (`/profile` ou `/api/me`) no `main`
 8. **Identity:** `IDENTITY_SECRET` (aleatório, só no `.env`), `IDENTITY_APP_URL`, `SMTP_URL`; `Identity identity.Config` no config; `internal/auth/identity.go` (store SQL migrado no boot quando há engine SQL instalada, memória caso contrário) e `internal/auth/roles.go`; `auth.SetupIdentity` antes das rotas no `main`. Todo Resource passa a exigir sessão. `nitrogen routes` / `openapi` listam as rotas de `/auth` e `/admin/accounts`. Guia: [identity.md](identity.md)
 9. **Webhooks:** `WEBHOOKS_SECRET` (aleatório, só no `.env`), `WEBHOOKS_DEVELOPMENT`; `Webhooks webhooks.Config` no config; `internal/webhooks/events.go` (catálogo) e `setup.go` (store SQL migrado no boot quando há engine SQL instalada, memória caso contrário; dispatcher iniciado); `webhooks.Setup(app, cfg[, db][, id.Middleware()])` no `main`. Com identity, a API de gestão é montada em `/webhooks` e `webhooks.read`/`webhooks.manage` entram em `internal/auth/roles.go`; `nitrogen routes` / `openapi` listam as rotas. Guia: [webhooks.md](webhooks.md)
+10. **Notify:** `NOTIFY_SECRET` (aleatório, só no `.env`), `NOTIFY_DEVELOPMENT`, `NOTIFY_APP_URL`; `Notify notify.Config` no config (lê também `SMTP_URL`/`SMTP_FROM`); `internal/notify/types.go` (catálogo), `templates/` e `setup.go` (store SQL migrado no boot quando há engine SQL; dispatcher iniciado; streams fechados no SIGINT/SIGTERM); `notify.Setup(app, cfg[, db][, id.Middleware()])` no `main`. Com identity, a API do feed é montada em `/notifications`, `notifications.manage` entra em `internal/auth/roles.go` e os e-mails do identity passam pelo notify (`identity.WithMailer(notify.AuthMailer)`). `make:notification <tipo> [--mail --inapp --chat --sms --push --whatsapp] [--category c] [--required]` declara um tipo e escreve os templates. Guia: [notify.md](notify.md)
 
 ### Troca de engine (SQL)
 

@@ -9,6 +9,7 @@ The contract is [`AGENTS.md`](AGENTS.md); recipes are in [`docs/ai/PLAYBOOK.en.m
 - Scaffold with the CLI: `nitrogen new` → `install` → `make:scaffold … --resource`.
 - Auth: apps with users → `nitrogen install identity` (accounts, sessions, MFA, roles; [`docs/guide/identity.md`](docs/guide/identity.md)); otherwise `SetDefaultResourceMiddleware(JWT…)`. Never blanket `Public: true`.
 - Webhooks: `nitrogen install webhooks` (after identity); declare event types in `internal/webhooks/events.go`, `wh.Publish` inside `db.InTx` (outbox); verify inbound with `webhooks.VerifyStandard`/`VerifyHMAC` ([`docs/guide/webhooks.md`](docs/guide/webhooks.md)). Never call receivers with a plain `http.Client`.
+- Notifications: `nitrogen install notify` (after identity) + `nitrogen make:notification <type> --mail --inapp`; edit `internal/notify/templates/<type>/`, `n.Send(ctx, type, notify.To(userID), data, notify.Key(id))` inside `db.InTx` ([`docs/guide/notify.md`](docs/guide/notify.md)). Security mails are `notify.Required()`; never send e-mail with `net/smtp` from a use case.
 - Multi-tenant: a `tenant_id` column auto-scopes the Resource (`make:scaffold … --tenant`); tenant comes from the JWT claim. `NoTenantScope` opts out.
 - Conventions (do not configure): env via `NITRO_ENV`, plural paths, snake_case, trusted proxies, `app.CORS().ETag().Compress()` — see [`docs/guide/conventions.md`](docs/guide/conventions.md).
 - Never keep `*nitro.Ctx` after the handler returns; use `c.Detach()` for goroutines.
@@ -20,4 +21,4 @@ The contract is [`AGENTS.md`](AGENTS.md); recipes are in [`docs/ai/PLAYBOOK.en.m
 - [ ] Migrations via `migrate:make`
 - [ ] No hand-made folder trees the CLI already generates
 
-Examples: `examples/v1/cli-shop` (CLI output), `examples/v1/conventions`, `examples/v1/cleanarch-blinq`, `blinq-hello`, `identity`, `webhooks`, `auth`, `resource-tenant-scoped`. CLI: [`docs/guide/cli.md`](docs/guide/cli.md).
+Examples: `examples/v1/cli-shop` (CLI output), `examples/v1/conventions`, `examples/v1/cleanarch-blinq`, `blinq-hello`, `identity`, `webhooks`, `notify`, `auth`, `resource-tenant-scoped`. CLI: [`docs/guide/cli.md`](docs/guide/cli.md).

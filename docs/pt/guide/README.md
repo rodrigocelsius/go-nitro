@@ -36,6 +36,7 @@ Validação (EN + PT): [English](../../guide/validation.md) · [Português](vali
 | [Authentication](authentication.md) | JWT, sessions, OAuth2 |
 | [Autorização](authorization.md) | `identity/authz`: permissões, papéis por tenant, políticas, `ResourceGuard` |
 | [Webhooks](webhooks.md) | `webhooks`: saída (outbox, novas tentativas, assinaturas, API de gestão) e verificação de entrada |
+| [Notificações](notify.md) | `notify`: e-mail, feed no app com SSE, chat, SMS, WhatsApp e push; templates, preferências, resumos |
 | [BFF](bff.md) | Backend-for-frontend |
 | [Data layer](data-layer.md) | **Padrão BLinq**: Store, Gateway, Resource |
 | [Transações](transactions.md) | `InTx` ambiente, hooks atômicos no Resource, `AfterCommit`, retentativas |
