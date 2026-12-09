@@ -20,4 +20,4 @@ ponta a ponta (cadastro → e-mail de verificação entregue pelo notify) ficam 
 ## Conclusão
 
 - Status: ✅
-- Commit: (este commit)
+- Commit: `dc24a26`
