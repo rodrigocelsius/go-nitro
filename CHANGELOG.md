@@ -26,6 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   actions behind `Sudo` and audited); entitlements `Of`, `RequireActive`, `Require`, `Within`; OpenTelemetry
   metrics and spans. `billing/sqlstore` (new module): Postgres/SQLite store with embedded migrations
   (`bil_*`).
+  Brazilian providers: `billing/asaas` (PIX, boleto and card with the saved card afterwards; token-checked
+  webhooks confirmed through the API) and `billing/mercadopago` (Checkout Pro; `x-signature` webhooks
+  confirmed through the API). Panel setup in `billing/PROVIDERS.md`.
 - **identity:** `(*Identity).RequireSudo()` middleware for other modules' sensitive routes (403
   `REAUTH_REQUIRED` outside the sudo window).
 - **`notify` module** (`github.com/rodrigocelsius/go-nitro/notify/v2`, new): notifications by e-mail,
