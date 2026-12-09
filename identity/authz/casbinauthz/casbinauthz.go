@@ -15,6 +15,7 @@ package casbinauthz
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/casbin/casbin/v2"
@@ -111,7 +112,7 @@ func (e *Engine) Can(_ context.Context, s *authz.Subject, perm string, obj any) 
 	}
 	names := s.Roles
 	if !e.noID && s.ID != "" {
-		names = append(names[:len(names):len(names)], s.ID)
+		names = append(slices.Clip(names), s.ID)
 	}
 	for _, name := range names {
 		if name == "" {

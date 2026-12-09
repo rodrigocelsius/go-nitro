@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`webhooks` module** (`github.com/rodrigocelsius/go-nitro/webhooks/v2`, in progress): outbound webhooks in
+  the Standard Webhooks format with retries, history and tenant management, and inbound verification. Decisions
+  in `webhooks/ADR.md`; contracts (`Config`/`WEBHOOKS_*`, `Define`/`Event` catalog, `Store`, `Hooks`).
+
 ## [2.4.0] - 2026-12-09
 
 Identity release. Moving from `nitro.AuthRoutes`: see "Migrating from `AuthRoutes`" in

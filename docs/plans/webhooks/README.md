@@ -20,7 +20,7 @@ Regras de execução: as mesmas do [índice de planos](../README.md).
 
 | Fase | Arquivo | Status | Commit |
 |------|---------|--------|--------|
-| W0 — Preparação | [`W0-preparacao.md`](W0-preparacao.md) | ⬜ pendente | — |
+| W0 — Preparação | [`W0-preparacao.md`](W0-preparacao.md) | ✅ concluída | (este commit) |
 | W1 — Núcleo | [`W1-nucleo.md`](W1-nucleo.md) | ⬜ pendente | — |
 | W2 — Persistência e produção | [`W2-persistencia.md`](W2-persistencia.md) | ⬜ pendente | — |
 | W3 — API de gestão e entrada | [`W3-api-entrada.md`](W3-api-entrada.md) | ⬜ pendente | — |
