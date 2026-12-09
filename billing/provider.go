@@ -69,8 +69,8 @@ type WebhookEvent struct {
 	// Ref is the provider's payment id; InvoiceID ours when the provider
 	// carries it back.
 	Ref, InvoiceID string
-	// Amount and Currency paid, checked against the invoice ("" / 0 when
-	// the provider does not say).
+	// Amount and Currency paid (minor units). A paid event must carry the
+	// amount: it is checked against the invoice's total.
 	Amount   int64
 	Currency Currency
 	Error    string

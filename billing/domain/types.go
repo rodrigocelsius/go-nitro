@@ -155,6 +155,10 @@ type Subscription struct {
 	CouponID          string     `json:"coupon_id,omitempty"`
 	// CouponPeriods counts the periods the coupon already discounted.
 	CouponPeriods int `json:"coupon_periods"`
+	// PendingPlan and PendingInterval take effect at the period end (an
+	// interval change).
+	PendingPlan     string   `json:"pending_plan,omitempty"`
+	PendingInterval Interval `json:"pending_interval,omitempty"`
 	// TrialNoticeSent: subscription.trial_will_end went out.
 	TrialNoticeSent bool      `json:"-"`
 	CreatedAt       time.Time `json:"created_at"`

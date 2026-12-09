@@ -33,6 +33,8 @@ type Store interface {
 	CreateSubscription(ctx context.Context, s *Subscription) error
 	UpdateSubscription(ctx context.Context, s *Subscription) error
 	Subscription(ctx context.Context, id string) (*Subscription, error)
+	// Subscriptions lists the customer's subscriptions, newest first.
+	Subscriptions(ctx context.Context, customerID string) ([]*Subscription, error)
 	// CurrentSubscription is the customer's subscription that is not canceled.
 	CurrentSubscription(ctx context.Context, customerID string) (*Subscription, error)
 	// DueSubscriptions are not-canceled subscriptions whose period ended by now.

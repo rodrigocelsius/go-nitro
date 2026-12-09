@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   providers, ported from pgharbor as a library. Decisions in `billing/ADR.md`; contracts (`Config`/`BILLING_*`
   with the owner, currency, invoice prefix, due and retry days; `Store`; `Provider` with the raw
   `WebhookRequest`; `Event`/`Hooks.OnEvent`); money as `int64` minor units in `billing/domain`.
+  Service: the plan catalog (`Define`/`Plan`), customers per owner, `Subscribe`/`ChangePlan` (with `Preview`)/
+  `Cancel`/`Resume`, idempotent `RecordUsage`, charges and `InvoiceNow`, the leased `RunRound` (periods,
+  numbered invoices, claimed collection, dunning, spend limit, trial notices), verified webhooks, admin
+  actions with audit events, the outbox delivered to `Hooks.OnEvent`, `MemoryStore` and `billingtest`.
 - **`notify` module** (`github.com/rodrigocelsius/go-nitro/notify/v2`, new): notifications by e-mail,
   in-app feed, chat, SMS and push with preferences, durable retries, idempotency, delays and digests. Decisions
   in `notify/ADR.md`; contracts (`Config`/`NOTIFY_*`, `Channel`, `Permanent`, `Recipient`/`Resolver`, `Store`,
