@@ -198,9 +198,9 @@ func deliveries(rows []deliveryRow) []*notify.Delivery {
 
 type deliveryCols struct {
 	ID, NotificationID, TenantID, RecipientID, Type, Channel, Status, LeaseOwner, DigestKey, FoldedInto, Error field.Field[string]
-	Attempts                                                                                               field.Field[int]
-	NextAt, CreatedAt, UpdatedAt                                                                           field.Field[time.Time]
-	LeaseUntil, SentAt                                                                                     field.Field[*time.Time]
+	Attempts                                                                                                   field.Field[int]
+	NextAt, CreatedAt, UpdatedAt                                                                               field.Field[time.Time]
+	LeaseUntil, SentAt                                                                                         field.Field[*time.Time]
 }
 
 func newDeliveryCols(t string) deliveryCols {

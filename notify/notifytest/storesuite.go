@@ -41,7 +41,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) notify.Store) {
 		t.Helper()
 		n := &notify.Notification{ID: notificationID(), TenantID: tenant, Type: typ, RecipientID: rcpt,
 			Recipient: notify.Recipient{ID: rcpt, TenantID: tenant, Email: rcpt + "@example.com", Name: "Ana", Locale: "pt-BR"},
-			Data: json.RawMessage(`{"n":1}`), Locale: "pt", IdempotencyKey: key, SendAt: at, CreatedAt: at}
+			Data:      json.RawMessage(`{"n":1}`), Locale: "pt", IdempotencyKey: key, SendAt: at, CreatedAt: at}
 		var ds []*notify.Delivery
 		for _, ch := range chans {
 			ds = append(ds, &notify.Delivery{ID: UUID(), NotificationID: n.ID, TenantID: tenant, RecipientID: rcpt, Type: typ,
