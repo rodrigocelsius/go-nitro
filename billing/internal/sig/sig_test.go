@@ -53,3 +53,21 @@ func FuzzVerify(f *testing.F) {
 		}
 	})
 }
+
+func TestDecimal(t *testing.T) {
+	for minor, s := range map[int64]string{4900: "49.00", 5: "0.05", 0: "0.00", 123456: "1234.56", -150: "-1.50"} {
+		if got := Decimal(minor); got != s {
+			t.Errorf("Decimal(%d) = %s", minor, got)
+		}
+	}
+	for s, want := range map[string]int64{"49": 4900, "49.9": 4990, "49.90": 4990, "0.01": 1, "1234.56": 123456} {
+		if got, err := ParseDecimal(s); err != nil || got != want {
+			t.Errorf("ParseDecimal(%s) = %d %v", s, got, err)
+		}
+	}
+	for _, bad := range []string{"", "-1", "1.234", "1e3", "abc", ".5", "1.2.3", "9999999999999999"} {
+		if _, err := ParseDecimal(bad); err == nil {
+			t.Errorf("ParseDecimal(%q) accepted", bad)
+		}
+	}
+}
