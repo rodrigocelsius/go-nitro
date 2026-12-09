@@ -167,10 +167,8 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) webhooks.Store) {
 			t.Fatalf("type filter: %d", len(list))
 		}
 		// Same timestamp: the cursor still moves by id.
-		same := []*webhooks.Message{}
 		for range 3 {
-			m, _ := newMessage(t, s, "t4", "", now)
-			same = append(same, m)
+			newMessage(t, s, "t4", "", now)
 		}
 		seen := map[string]bool{}
 		q := webhooks.MessageQuery{TenantID: "t4", Limit: 1}

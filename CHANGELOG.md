@@ -18,6 +18,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   sign/verify, spec vectors, fuzzed), `webhooks/safehttp` (anti-SSRF client: resolved-address check at dial,
   every special-purpose IPv4/IPv6 range, no redirects, no environment proxy; `ValidateURL`), `MemoryStore` and
   `webhookstest` (programmable receiver, fake clock, Kit).
+  Production: `webhooks/sqlstore` (BLinq on Postgres/SQLite, `wh_*` tables with a prefix, embedded goose
+  migrations, `Migrate`, leases by conditional UPDATE across replicas, outbox inside `db.InTx`),
+  `webhookstest.StoreSuite`, secret rotation with dual signatures for 24 h, endpoints disabled after
+  `DisableAfter` of failures (`endpoint.disabled`), `message.failed`, retention (`Maintain`), OTEL span per
+  attempt and metrics (`webhooks.attempts{result}`, latency, queue delay, pending, published).
 
 ## [2.4.0] - 2026-12-09
 
