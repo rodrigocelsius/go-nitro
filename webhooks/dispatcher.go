@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rodrigocelsius/go-nitro/domain/v2"
 	"github.com/rodrigocelsius/go-nitro/webhooks/v2/signature"
 )
 
@@ -101,6 +102,18 @@ type outcome struct {
 
 func (w *Webhooks) process(ctx context.Context, d *Delivery) {
 	now := w.now().UTC()
+	ctx, sp := domain.DefaultTracer().Start(ctx, "webhooks.attempt")
+	defer sp.End()
+	sp.SetAttribute("webhooks.delivery_id", d.ID)
+	sp.SetAttribute("webhooks.endpoint_id", d.EndpointID)
+	sp.SetAttribute("webhooks.message_id", d.MessageID)
+	sp.SetAttribute("webhooks.tenant_id", d.TenantID)
+	meter := domain.DefaultMeter()
+	meter.Histogram("webhooks.queue.delay_ms").Record(float64(now.Sub(d.NextAt).Milliseconds()))
+	result := func(r string) {
+		sp.SetAttribute("webhooks.result", r)
+		meter.Counter("webhooks.attempts").Add(1, "result", r)
+	}
 	finish := func(f Finish) {
 		if err := w.store.FinishDelivery(ctx, d.ID, w.owner, f); err != nil {
 			if errors.Is(err, ErrLeaseLost) {
@@ -112,16 +125,20 @@ func (w *Webhooks) process(ctx context.Context, d *Delivery) {
 	}
 	m, err := w.store.MessageByID(ctx, d.MessageID)
 	if err != nil {
+		result("skipped")
 		finish(Finish{Status: DeliveryFailed, Attempts: d.Attempts, LastStatus: d.LastStatus})
 		return
 	}
+	sp.SetAttribute("webhooks.event_type", m.EventType)
 	e, err := w.store.EndpointByID(ctx, d.EndpointID)
 	if err != nil || e.Status != EndpointActive {
 		// Deleted or disabled meanwhile: Recover sends it once re-enabled.
+		result("skipped")
 		finish(Finish{Status: DeliveryFailed, Attempts: d.Attempts, LastStatus: d.LastStatus})
 		return
 	}
 	if until, open := w.breaker.allow(e.ID, now); !open {
+		result("postponed")
 		finish(Finish{Status: DeliveryPending, Attempts: d.Attempts, LastStatus: d.LastStatus, NextAt: until})
 		return
 	}
@@ -132,6 +149,8 @@ func (w *Webhooks) process(ctx context.Context, d *Delivery) {
 		return
 	}
 	out := w.send(ctx, e, m, keys, now)
+	sp.SetAttribute("http.response.status_code", out.status)
+	meter.Histogram("webhooks.attempt.latency_ms").Record(float64(out.latency.Milliseconds()))
 	a := &Attempt{ID: newID(), DeliveryID: d.ID, MessageID: m.ID, EndpointID: e.ID, At: now,
 		StatusCode: out.status, LatencyMS: out.latency.Milliseconds(), Response: out.response}
 	if out.err != nil {
@@ -141,6 +160,7 @@ func (w *Webhooks) process(ctx context.Context, d *Delivery) {
 	switch {
 	case out.err == nil && out.status >= 200 && out.status < 300:
 		f.Status = DeliverySucceeded
+		result("succeeded")
 		w.breaker.success(e.ID)
 		if e.FailingSince != nil {
 			if err := w.store.SetEndpointFailing(ctx, e.ID, nil); err != nil {
@@ -151,6 +171,7 @@ func (w *Webhooks) process(ctx context.Context, d *Delivery) {
 		return
 	case out.status == http.StatusGone:
 		f.Status = DeliveryFailed
+		result("gone")
 		finish(f)
 		w.disable(ctx, e, "gone", now)
 		return
@@ -158,10 +179,12 @@ func (w *Webhooks) process(ctx context.Context, d *Delivery) {
 	w.breaker.failure(e.ID, now, w.cfg.BreakerThreshold, w.cfg.BreakerCooldown)
 	if f.Attempts > len(w.cfg.schedule) {
 		f.Status = DeliveryFailed
+		result("failed")
 		finish(f)
 		w.emit(ctx, Notice{Kind: EventMessageFailed, TenantID: e.TenantID, EndpointID: e.ID, MessageID: m.ID})
 	} else {
 		f.Status = DeliveryPending
+		result("retry")
 		f.NextAt = now.Add(w.wait(f.Attempts, out.retryAfter))
 		finish(f)
 	}

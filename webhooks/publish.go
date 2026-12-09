@@ -75,9 +75,12 @@ func (w *Webhooks) Publish(ctx context.Context, tenantID, eventType string, payl
 			return err
 		}
 		out = m
-		if len(ds) > 0 {
-			domain.AfterCommit(ctx, func(context.Context) { w.notify() })
-		}
+		domain.AfterCommit(ctx, func(context.Context) {
+			domain.DefaultMeter().Counter("webhooks.published").Add(1, "event_type", eventType)
+			if len(ds) > 0 {
+				w.notify()
+			}
+		})
 		return nil
 	})
 	if errors.Is(err, ErrDuplicateKey) && !domain.InTx(ctx) {
