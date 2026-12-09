@@ -33,7 +33,7 @@ func (n *Notify) ParseUnsubscribeToken(token string) (tenantID, recipientID, cat
 	if !ok || len(token) > 2048 {
 		return "", "", "", ErrTokenInvalid
 	}
-	got, err := base64.RawURLEncoding.DecodeString(sig)
+	got, err := base64.RawURLEncoding.Strict().DecodeString(sig)
 	if err != nil {
 		return "", "", "", ErrTokenInvalid
 	}

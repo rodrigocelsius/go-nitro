@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **`notify` module** (`github.com/rodrigocelsius/go-nitro/notify/v2`, in progress): notifications by e-mail,
+- **`notify` module** (`github.com/rodrigocelsius/go-nitro/notify/v2`, new): notifications by e-mail,
   in-app feed, chat, SMS and push with preferences, durable retries, idempotency, delays and digests. Decisions
   in `notify/ADR.md`; contracts (`Config`/`NOTIFY_*`, `Channel`, `Permanent`, `Recipient`/`Resolver`, `Store`,
   `Hooks`).
@@ -40,6 +40,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `/devices/config`) and `notify.WithPush`; submodules `notify/fcm` (FCM HTTP v1, service account JWT signed
   locally), `notify/webpush` (RFC 8030/8291/8292 with VAPID, checked against the RFC 8291 vector),
   `notify/twilio` (SMS) and `notify/whatsapp` (Cloud API templates), with no third-party dependencies.
+  CLI and docs: `nitrogen install notify` (types, embedded templates, setup with `notify/sqlstore` when the app
+  has a database, `/notifications` mounted and identity's e-mails routed through notify when identity is
+  installed) and `nitrogen make:notification <type> --mail --inapp …`; `nitrogen routes`/`openapi` expand
+  notify's `Mount`; `notify.Config.MailSender()` (`SMTP_URL`/`SMTP_FROM`); example `examples/v1/notify`; guides
+  `docs/guide/notify.md` (en/pt). Security tests: escaping, CRLF, forged unsubscribe tokens, SSRF, send limits,
+  fuzzed templates and tokens.
 - **`webhooks` module** (`github.com/rodrigocelsius/go-nitro/webhooks/v2`, new): outbound webhooks in
   the Standard Webhooks format with retries, history and tenant management, and inbound verification. Decisions
   in `webhooks/ADR.md`; contracts (`Config`/`WEBHOOKS_*`, `Define`/`Event` catalog, `Store`, `Hooks`).
@@ -74,6 +80,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **SSE streamed through the default middlewares**: the access log, `ETagMiddleware` and `CompressMiddleware`
   called fasthttp's `Response.Body()`, which drains a body stream to its end, so a `nitro.SSECreate` route on an
   app with the defaults sent nothing until its handler returned. They now skip streamed responses.
+- **`notify/mail.ParseURL` no longer leaks the SMTP password**: a malformed `SMTP_URL` returned `url.Parse`'s
+  error, which quotes the whole URL; only the cause is kept now.
 
 ## [2.4.0] - 2026-12-09
 
