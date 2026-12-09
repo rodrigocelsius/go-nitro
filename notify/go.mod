@@ -27,3 +27,7 @@ replace (
 	github.com/rodrigocelsius/go-nitro/usecases/v2 => ../usecases
 	github.com/rodrigocelsius/go-nitro/webhooks/v2 => ../webhooks
 )
+
+require github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.0
+
+require github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.0 // indirect

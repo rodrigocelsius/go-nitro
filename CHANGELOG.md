@@ -12,6 +12,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-app feed, chat, SMS and push with preferences, durable retries, idempotency, delays and digests. Decisions
   in `notify/ADR.md`; contracts (`Config`/`NOTIFY_*`, `Channel`, `Permanent`, `Recipient`/`Resolver`, `Store`,
   `Hooks`).
+  Core: `notify.Define(templatesFS, notify.Type("invoice.paid", notify.Category(…), notify.Channels(notify.Mail,
+  notify.InApp), notify.Required(), notify.Digest(d), notify.Sample(v)))` validated at boot (missing or broken
+  templates, fields absent from the sample, in every locale); per-channel templates with locale fallback
+  (`pt-BR` → `pt` → root), `html/template` for HTML, `money`/`date`/`url` and `.Link`; `n.Send(ctx, type,
+  notify.To(ids...), data, notify.Key/SendAt/Tenant/Locale/Via)` inside the app's transaction (in-app written at
+  once, idempotent per tenant × recipient × type); `n.Start(ctx)`/`n.Flush(ctx)` deliver with leases, the retry
+  schedule with jitter and `Permanent` errors; preferences, required types, per-recipient rate limit, digests and
+  signed one-click unsubscribe links. `notify/mail`: SMTP (STARTTLS/implicit TLS, ported from identity),
+  multipart text + HTML, stable `Message-ID`, `List-Unsubscribe`/`List-Unsubscribe-Post` (RFC 8058), header
+  injection refused (fuzzed), `LogSender`. `MemoryStore` (joins the app's transaction) and `notifytest` (Kit,
+  clock, recording channel/mailer/events, fake SMTP server).
 - **`webhooks` module** (`github.com/rodrigocelsius/go-nitro/webhooks/v2`, new): outbound webhooks in
   the Standard Webhooks format with retries, history and tenant management, and inbound verification. Decisions
   in `webhooks/ADR.md`; contracts (`Config`/`WEBHOOKS_*`, `Define`/`Event` catalog, `Store`, `Hooks`).
