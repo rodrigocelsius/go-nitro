@@ -24,7 +24,7 @@ Regras de execução: as mesmas do [índice de planos](../README.md).
 | N1 — Núcleo | [`N1-nucleo.md`](N1-nucleo.md) | ✅ concluída | `98a56af` |
 | N2 — Persistência, feed e preferências | [`N2-persistencia-feed.md`](N2-persistencia-feed.md) | ✅ concluída | `ea25883` |
 | N3 — Chat e integrações | [`N3-chat-identity.md`](N3-chat-identity.md) | ✅ concluída | `dc24a26` |
-| N4 — Canais extras | [`N4-canais-extras.md`](N4-canais-extras.md) | ✅ concluída | (este commit) |
+| N4 — Canais extras | [`N4-canais-extras.md`](N4-canais-extras.md) | ✅ concluída | `a566f6a`…`5d4dae1` |
 | N5 — CLI, docs e segurança | [`N5-cli-docs-seguranca.md`](N5-cli-docs-seguranca.md) | ⬜ pendente | — |
 
 Legenda: ⬜ pendente · ⏳ em andamento · ✅ concluída
