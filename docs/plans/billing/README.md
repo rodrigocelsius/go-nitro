@@ -20,7 +20,7 @@ Regras de execução: as mesmas do [índice de planos](../README.md).
 
 | Fase | Arquivo | Status | Commit |
 |------|---------|--------|--------|
-| B0 — Preparação | [`B0-preparacao.md`](B0-preparacao.md) | ✅ concluída | (este commit) |
+| B0 — Preparação | [`B0-preparacao.md`](B0-preparacao.md) | ✅ concluída | `9bd09b5` |
 | B1 — Domínio | [`B1-dominio.md`](B1-dominio.md) | ⬜ pendente | — |
 | B2 — Serviço | [`B2-servico.md`](B2-servico.md) | ⬜ pendente | — |
 | B3 — Provedores (manual, Stripe) | [`B3-provedores.md`](B3-provedores.md) | ⬜ pendente | — |
