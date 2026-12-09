@@ -223,8 +223,15 @@ func (b *Billing) collect(ctx context.Context, id string) (string, error) {
 	}
 	res, err := p.Charge(ctx, *c, *inv)
 	if err != nil {
+		// An outage is not a declined payment: retry the same attempt (same
+		// idempotency key) in an hour, without dunning.
 		b.log.Warn("billing: charge", "provider", p.Name(), "invoice", inv.Number, "err", err)
-		res = ChargeResult{Status: ChargeFailed, Error: "the payment provider failed"}
+		next := now.Add(time.Hour)
+		inv.NextAttemptAt = &next
+		if err := b.store.UpdateInvoice(ctx, inv, InvoiceOpen); err != nil && !errors.Is(err, ErrState) {
+			return "", err
+		}
+		return outcomePending, nil
 	}
 	var out string
 	err = b.inTx(ctx, func(ctx context.Context) error {

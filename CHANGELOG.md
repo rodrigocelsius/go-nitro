@@ -17,6 +17,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Cancel`/`Resume`, idempotent `RecordUsage`, charges and `InvoiceNow`, the leased `RunRound` (periods,
   numbered invoices, claimed collection, dunning, spend limit, trial notices), verified webhooks, admin
   actions with audit events, the outbox delivered to `Hooks.OnEvent`, `MemoryStore` and `billingtest`.
+  Providers over `net/http`: `billing/manual` (signed `X-Billing-Signature` webhooks; `+pay`/`+fail` in
+  development) and `billing/stripe` (Checkout setup, off-session PaymentIntents keyed per invoice × attempt,
+  Customer Portal, refunds, `Stripe-Signature` with tolerance); `MountWebhooks` serves
+  `POST /billing/webhooks/:provider`.
 - **`notify` module** (`github.com/rodrigocelsius/go-nitro/notify/v2`, new): notifications by e-mail,
   in-app feed, chat, SMS and push with preferences, durable retries, idempotency, delays and digests. Decisions
   in `notify/ADR.md`; contracts (`Config`/`NOTIFY_*`, `Channel`, `Permanent`, `Recipient`/`Resolver`, `Store`,

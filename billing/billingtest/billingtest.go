@@ -5,10 +5,13 @@ package billingtest
 import (
 	"context"
 	"fmt"
+	"net"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/rodrigocelsius/go-nitro/billing/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
 )
 
 // Clock is a settable clock (billing.WithClock(clock.Now)).
@@ -189,4 +192,25 @@ func (e *Events) Count(typ string) int {
 		}
 	}
 	return n
+}
+
+// Serve runs app on a loopback listener until the test ends and returns its
+// base URL.
+func Serve(t testing.TB, app *nitro.App) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("billingtest: listen: %v", err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = app.Serve(ln)
+	}()
+	t.Cleanup(func() {
+		_ = app.Shutdown()
+		_ = ln.Close()
+		<-done
+	})
+	return "http://" + ln.Addr().String()
 }

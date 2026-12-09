@@ -23,7 +23,7 @@ Regras de execução: as mesmas do [índice de planos](../README.md).
 | B0 — Preparação | [`B0-preparacao.md`](B0-preparacao.md) | ✅ concluída | `9bd09b5` |
 | B1 — Domínio | [`B1-dominio.md`](B1-dominio.md) | ✅ concluída | `15ce183` |
 | B2 — Serviço | [`B2-servico.md`](B2-servico.md) | ✅ concluída | `e88c832` |
-| B3 — Provedores (manual, Stripe) | [`B3-provedores.md`](B3-provedores.md) | ⬜ pendente | — |
+| B3 — Provedores (manual, Stripe) | [`B3-provedores.md`](B3-provedores.md) | ✅ concluída | `(este commit)` |
 | B4 — HTTP, entitlements e SQL | [`B4-http-entitlements.md`](B4-http-entitlements.md) | ⬜ pendente | — |
 | B5 — Provedores brasileiros | [`B5-provedores-br.md`](B5-provedores-br.md) | ⬜ pendente | — |
 | B6 — CLI, docs e segurança | [`B6-cli-docs-seguranca.md`](B6-cli-docs-seguranca.md) | ⬜ pendente | — |
