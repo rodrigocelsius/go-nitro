@@ -9,7 +9,7 @@ Módulos opcionais do go-nitro, cada um com o próprio `go.mod`, separados do n�
 | 2 | [`webhooks/`](webhooks/README.md) — webhooks de saída assinados e verificação de entrada | `webhooks/v2` | W0–W4 ✅ |
 | 3 | [`notify/`](notify/README.md) — notificações multicanal (e-mail, in-app, chat, SMS, push) | `notify/v2` | ✅ concluído (N0–N5) |
 | 4 | [`billing/`](billing/README.md) — planos, assinaturas, uso medido, faturas, cobrança | `billing/v2` | ✅ concluído (B0–B6) |
-| 5 | [`seguranca/`](seguranca/README.md) — testes de segurança extensivos dos quatro módulos | — | ⬜ pendente |
+| 5 | [`seguranca/`](seguranca/README.md) — testes de segurança extensivos dos quatro módulos | — | S1 ✅ · S2–S4 pendentes |
 | 6 | Release dos módulos novos (`v2.5.0`), mesmo roteiro do [`identity/F7`](identity/F7-release.md) | — | ⬜ pendente |
 
 ## Decisões de ordem e integração (2026-12-06)
