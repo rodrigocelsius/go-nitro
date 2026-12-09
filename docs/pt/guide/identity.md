@@ -290,7 +290,9 @@ Eventos: `registered`, `email_verified`, `login_succeeded`, `login_failed` (com 
 `logout_all`, `session_revoked`, `refresh_reused`, `password_reset`, `password_changed`, `sudo_confirmed`,
 `email_change_requested`, `email_changed`, `profile_updated`, `account_deleted`, `account_disabled`,
 `account_enabled`, `role_assigned`, `role_unassigned`, `tenant_switched`, `mfa_enabled`, `mfa_disabled`,
-`recovery_code_used`, `recovery_codes_regenerated`. Os templates de e-mail (en, pt-BR) são trocados com
+`recovery_code_used`, `recovery_codes_regenerated`, `identity_linked`, `identity_unlinked`, `passkey_added`,
+`passkey_removed`, `org_created`, `org_updated`, `member_invited`, `invitation_accepted`, `member_removed`,
+`api_key_created`, `api_key_revoked`. Os templates de e-mail (en, pt-BR) são trocados com
 `identity.WithMailTemplate(locale, kind, subject, body)`.
 
 ## Produção
@@ -302,6 +304,43 @@ Eventos: `registered`, `email_verified`, `login_succeeded`, `login_failed` (com 
 - **Segredo:** gere com `openssl rand -hex 32`, guarde num gerenciador de segredos e mantenha estável.
 - **Origens:** um SPA em outro subdomínio precisa de `IDENTITY_TRUSTED_ORIGINS` e CORS com credenciais.
 - **Administração de contas:** `MountAdmin`, ou `id.DisableAccount`, `id.AssignRole`, … no seu código.
+
+## Migrando de `AuthRoutes`
+
+O `nitro.AuthRoutes` (cadastro, login, refresh e logout sobre um `UserLookup`/`UserCreator`) continua
+funcionando; o `identity` o substitui quando o app precisa de verificação, recuperação, sessões, MFA ou papéis que
+mudam sem novo login.
+
+| Antes | Depois |
+|---|---|
+| `auth := nitro.NewAuth(cfg).WithStore(users, users)` | `id, _ := identity.New(cfg.Identity, identity.WithStore(sqlstore.New(db)))` + `sqlstore.Migrate` |
+| `app.AuthRoutes("/auth", auth)` | `id.Mount(app, "/auth")` |
+| `nitro.JWTMiddleware(auth.Provider())` | `id.Middleware()` — mesmos `c.Claims()`, `c.UserID()`, `c.TenantID()`, `nitro.RequireRole` |
+| outros serviços validam o segredo compartilhado | `identity.NewVerifier` + `nitro.JWTMiddleware`, chaves de `/.well-known/jwks.json` |
+| `POST /register` responde tokens | `202`, depois o link de verificação (`SkipEmailVerification` mantém o fluxo antigo) |
+| `POST /login` responde tokens | `{"email", "password", "mode": "token"}` responde tokens; sem `mode`, o cookie de sessão |
+| `POST /refresh`, `POST /logout` | mesmos caminhos; o refresh token gira e um reusado revoga a sessão |
+| `User.Roles`, `User.TenantID` | `id.AssignRole(ctx, accountID, role, tenantID)`; troca de tenant com `POST /auth/tenant` |
+| `User.Active = false` | `id.DisableAccount` |
+
+Os usuários existentes são copiados uma vez pelo store: mantenha o hash bcrypt e o identity o verifica e refaz o
+hash em argon2id no próximo login, então ninguém precisa redefinir a senha.
+
+```go
+for _, u := range oldUsers {
+    now := time.Now()
+    a := &identity.Account{ID: u.ID, Email: identity.NormalizeEmail(u.Email), Name: u.Name, PasswordHash: u.PasswordHash,
+        Status: identity.StatusActive, EmailVerifiedAt: &now, CreatedAt: u.CreatedAt, UpdatedAt: now}
+    if !u.Active { a.Status = identity.StatusDisabled }
+    if err := store.CreateAccount(ctx, a); err != nil { … }
+    for _, r := range u.Roles { _ = store.AssignRole(ctx, a.ID, r, u.TenantID) }
+}
+```
+
+Os ids do `sqlstore` são UUIDs: mantenha o id antigo quando já for um (as chaves estrangeiras das suas tabelas
+continuam valendo) ou mapeie ids inteiros para UUIDs novos. Marque endereços como verificados só quando o sistema
+antigo os verificou. Tokens emitidos pelo `AuthRoutes` não são aceitos pelo `id.Middleware()`: os clientes entram
+de novo uma vez após a troca (ou rode os dois middlewares lado a lado na transição).
 
 ## Testes
 

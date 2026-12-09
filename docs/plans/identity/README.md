@@ -28,7 +28,7 @@ checklist da fase marcado aqui e no arquivo da fase, e **um commit + push na `ma
 | F4 — MFA | [`F4-mfa.md`](F4-mfa.md) | ✅ concluída | `a5b46c0` |
 | F5 — CLI, exemplo e docs | [`F5-cli-exemplo-docs.md`](F5-cli-exemplo-docs.md) | ✅ concluída | `3e25b4a` |
 | F6 — Extras | [`F6-extras.md`](F6-extras.md) | ✅ concluída | F6.1 `3371eda`, F6.2 `bd9bc4e`, F6.3 `2bfd3c1`, F6.4 `7649631`, F6.5 `060dbc1`, F6.6 `cfab2b3` |
-| F7 — Release | [`F7-release.md`](F7-release.md) | ⬜ pendente | — |
+| F7 — Release | [`F7-release.md`](F7-release.md) | ⏳ pronta; tags aguardam confirmação | (este commit) |
 
 Legenda: ⬜ pendente · ⏳ em andamento · ✅ concluída
 

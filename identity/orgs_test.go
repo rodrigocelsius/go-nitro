@@ -11,7 +11,9 @@ import (
 	"github.com/rodrigocelsius/go-nitro/identity/v2"
 	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
 	"github.com/rodrigocelsius/go-nitro/identity/v2/identitytest"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/pkg/uuid/v2"
 	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	"golang.org/x/crypto/bcrypt"
 )
 
 var orgPerms = authz.Define(append(identity.OrgResources(), authz.Resource("posts", "read", "write"))...)
@@ -329,6 +331,24 @@ func TestAPIKeys(t *testing.T) {
 	if r := c.Do("GET", "/api/posts", nil, "Authorization", "Bearer nk_"+strings.Repeat("A", 43)); r.Status != 401 {
 		t.Fatalf("unknown key: %d", r.Status)
 	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if p, err := k.ID.AuthenticateAPIKey(ctx, key.Secret); err != nil || p.TenantID != o.ID {
+				t.Errorf("concurrent auth: %+v, %v", p, err)
+			}
+		}()
+	}
+	wg.Wait()
+	kp, _ := k.ID.AuthenticateAPIKey(ctx, key.Secret)
+	if _, _, err := k.ID.Me(ctx, kp); !errors.Is(err, identity.ErrSessionRequired) {
+		t.Fatalf("Me with a key: %v", err)
+	}
+	if _, err := k.ID.ChangePassword(ctx, kp, pw, pw+"x", meta()); !errors.Is(err, identity.ErrSessionRequired) {
+		t.Fatalf("ChangePassword with a key: %v", err)
+	}
 	keys, err := k.ID.APIKeys(ctx, ana, o.ID)
 	if err != nil || len(keys) != 1 || keys[0].LastUsedAt == nil {
 		t.Fatalf("APIKeys = %+v, %v", keys, err)
@@ -426,4 +446,29 @@ func TestOrgsHTTP(t *testing.T) {
 	if r := anon.Do("GET", "/auth/orgs/"+oid, nil); r.Status != 401 {
 		t.Fatalf("anonymous: %d", r.Status)
 	}
+}
+
+// TestImportedBcryptAccount follows the AuthRoutes migration notes: an
+// account copied with its bcrypt hash signs in and is re-hashed.
+func TestImportedBcryptAccount(t *testing.T) {
+	k := identitytest.New(t, identity.Config{})
+	b, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := k.Clock.Now()
+	a := &identity.Account{ID: nitrouuid.NewString(), Email: "old@example.com", Name: "Old", PasswordHash: string(b),
+		Status: identity.StatusActive, EmailVerifiedAt: &now, CreatedAt: now, UpdatedAt: now}
+	if err := k.Store.CreateAccount(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.Store.AssignRole(ctx, a.ID, "editor", ""); err != nil {
+		t.Fatal(err)
+	}
+	login(t, k, "old@example.com", identity.KindToken)
+	got, err := k.Store.AccountByID(ctx, a.ID)
+	if err != nil || !strings.HasPrefix(got.PasswordHash, "$argon2id$") {
+		t.Fatalf("not re-hashed: %q, %v", got.PasswordHash, err)
+	}
+	login(t, k, "old@example.com", identity.KindToken)
 }

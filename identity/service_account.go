@@ -9,6 +9,9 @@ import (
 
 // account loads the principal's account; a vanished account ends the session.
 func (id *Identity) account(ctx context.Context, p *Principal) (*Account, error) {
+	if err := sessionPrincipal(p); err != nil {
+		return nil, err
+	}
 	a, err := id.store.AccountByID(ctx, p.AccountID)
 	if errors.Is(err, ErrRecordNotFound) {
 		return nil, ErrSessionRevoked
@@ -22,6 +25,9 @@ func (id *Identity) account(ctx context.Context, p *Principal) (*Account, error)
 // currentSession loads the principal's session fresh from the store (never
 // the bearer cache): sudo and revocation decisions need the latest state.
 func (id *Identity) currentSession(ctx context.Context, p *Principal) (*Session, error) {
+	if err := sessionPrincipal(p); err != nil {
+		return nil, err
+	}
 	s, err := id.liveSession(ctx, p.SessionID)
 	if err != nil {
 		return nil, err

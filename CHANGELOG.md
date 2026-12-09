@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-09
+
+Identity release. Moving from `nitro.AuthRoutes`: see "Migrating from `AuthRoutes`" in
+`docs/guide/identity.md` (bcrypt hashes are kept and re-hashed at the next sign-in).
+
 ### Added
 
 - **`identity` module** (`github.com/rodrigocelsius/go-nitro/identity/v2`): complete, headless

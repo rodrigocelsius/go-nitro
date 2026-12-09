@@ -289,7 +289,9 @@ Events: `registered`, `email_verified`, `login_succeeded`, `login_failed` (with 
 `logout_all`, `session_revoked`, `refresh_reused`, `password_reset`, `password_changed`, `sudo_confirmed`,
 `email_change_requested`, `email_changed`, `profile_updated`, `account_deleted`, `account_disabled`,
 `account_enabled`, `role_assigned`, `role_unassigned`, `tenant_switched`, `mfa_enabled`, `mfa_disabled`,
-`recovery_code_used`, `recovery_codes_regenerated`. E-mail templates (en, pt-BR) are replaced with
+`recovery_code_used`, `recovery_codes_regenerated`, `identity_linked`, `identity_unlinked`, `passkey_added`,
+`passkey_removed`, `org_created`, `org_updated`, `member_invited`, `invitation_accepted`, `member_removed`,
+`api_key_created`, `api_key_revoked`. E-mail templates (en, pt-BR) are replaced with
 `identity.WithMailTemplate(locale, kind, subject, body)`.
 
 ## Production
@@ -301,6 +303,42 @@ Events: `registered`, `email_verified`, `login_succeeded`, `login_failed` (with 
 - **Secret:** generate with `openssl rand -hex 32`, keep it in a secret manager and keep it stable.
 - **Origins:** an SPA on another subdomain needs `IDENTITY_TRUSTED_ORIGINS` and CORS with credentials.
 - **Account administration:** `MountAdmin`, or `id.DisableAccount`, `id.AssignRole`, … from your code.
+
+## Migrating from `AuthRoutes`
+
+`nitro.AuthRoutes` (register, login, refresh, logout over a `UserLookup`/`UserCreator`) keeps working; `identity`
+replaces it when the app needs verification, recovery, sessions, MFA or roles that change without a new login.
+
+| Before | After |
+|---|---|
+| `auth := nitro.NewAuth(cfg).WithStore(users, users)` | `id, _ := identity.New(cfg.Identity, identity.WithStore(sqlstore.New(db)))` + `sqlstore.Migrate` |
+| `app.AuthRoutes("/auth", auth)` | `id.Mount(app, "/auth")` |
+| `nitro.JWTMiddleware(auth.Provider())` | `id.Middleware()` — same `c.Claims()`, `c.UserID()`, `c.TenantID()`, `nitro.RequireRole` |
+| other services validate the shared secret | `identity.NewVerifier` + `nitro.JWTMiddleware`, keys from `/.well-known/jwks.json` |
+| `POST /register` answers tokens | `202`, then the verification link (`SkipEmailVerification` keeps the old flow) |
+| `POST /login` answers tokens | `{"email", "password", "mode": "token"}` answers tokens; without `mode`, the session cookie |
+| `POST /refresh`, `POST /logout` | same paths; refresh tokens rotate and a reused one revokes the session |
+| `User.Roles`, `User.TenantID` | `id.AssignRole(ctx, accountID, role, tenantID)`; tenant switch with `POST /auth/tenant` |
+| `User.Active = false` | `id.DisableAccount` |
+
+Existing users are copied once with the store: keep the bcrypt hash and identity verifies it and re-hashes to
+argon2id at the next sign-in, so nobody resets a password.
+
+```go
+for _, u := range oldUsers {
+    now := time.Now()
+    a := &identity.Account{ID: u.ID, Email: identity.NormalizeEmail(u.Email), Name: u.Name, PasswordHash: u.PasswordHash,
+        Status: identity.StatusActive, EmailVerifiedAt: &now, CreatedAt: u.CreatedAt, UpdatedAt: now}
+    if !u.Active { a.Status = identity.StatusDisabled }
+    if err := store.CreateAccount(ctx, a); err != nil { … }
+    for _, r := range u.Roles { _ = store.AssignRole(ctx, a.ID, r, u.TenantID) }
+}
+```
+
+`sqlstore` ids are UUIDs: keep the old id when it is one (foreign keys in your tables keep working), or map
+integer ids to new UUIDs. Mark addresses verified only when the old system verified them. Tokens issued by
+`AuthRoutes` are not accepted by `id.Middleware()`: clients sign in once after the switch (or run both
+middlewares side by side during the transition).
 
 ## Tests
 

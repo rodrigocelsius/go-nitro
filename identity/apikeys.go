@@ -163,16 +163,16 @@ func (id *Identity) AuthenticateAPIKey(ctx context.Context, secret string) (*Pri
 	if !k.Active(now) {
 		return nil, ErrUnauthenticated
 	}
-	if k.LastUsedAt == nil || now.Sub(*k.LastUsedAt) >= apiKeyTouchEvery {
+	if id.keyCache.touch(h, k, now) {
 		if err := id.store.TouchAPIKey(ctx, k.ID, now); err != nil {
 			id.log.Error("identity: touch api key", "err", err)
 		}
-		k.LastUsedAt = &now
 	}
 	return &Principal{Kind: KindAPIKey, APIKeyID: k.ID, TenantID: k.OrgID, Permissions: slices.Clone(k.Permissions)}, nil
 }
 
-// apiKeyCache remembers API key lookups for a short TTL.
+// apiKeyCache remembers API key lookups for a short TTL. Cached keys are
+// shared between requests and never modified.
 type apiKeyCache struct {
 	mu  sync.Mutex
 	ttl time.Duration
@@ -182,6 +182,7 @@ type apiKeyCache struct {
 type cachedKey struct {
 	k       *APIKey
 	fetched time.Time
+	touched time.Time // last LastUsedAt written by this replica
 }
 
 const apiKeyCacheMax = 10_000
@@ -207,6 +208,25 @@ func (c *apiKeyCache) put(hash string, k *APIKey, now time.Time) {
 		clear(c.m)
 	}
 	c.m[hash] = cachedKey{k: k, fetched: now}
+}
+
+// touch reports whether k's last_used_at is due (once per
+// apiKeyTouchEvery), recording now when it is.
+func (c *apiKeyCache) touch(hash string, k *APIKey, now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	last := c.m[hash].touched
+	if last.IsZero() && k.LastUsedAt != nil {
+		last = *k.LastUsedAt
+	}
+	if !last.IsZero() && now.Sub(last) < apiKeyTouchEvery {
+		return false
+	}
+	if e, ok := c.m[hash]; ok {
+		e.touched = now
+		c.m[hash] = e
+	}
+	return true
 }
 
 func (c *apiKeyCache) clear() {
