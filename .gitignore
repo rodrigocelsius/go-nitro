@@ -19,6 +19,10 @@ examples/v1/blinq-hello/blinq-hello
 examples/v1/blinq-extras/blinq-extras
 examples/v1/db-blinq/db-blinq
 examples/v1/conventions/conventions
+examples/v1/billing/billing
+examples/v1/identity/identity
+examples/v1/notify/notify
+examples/v1/webhooks/webhooks
 examples/v1/sql-tx/sql-tx
 examples/v1/db-blinq-handlers/db-blinq-handlers
 examples/v1/db-linq/db-linq
