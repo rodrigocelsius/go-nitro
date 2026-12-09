@@ -174,6 +174,28 @@ type Engine interface {
 
 for Casbin, OpenFGA, SpiceDB or Cerbos. The middlewares, `ResourceGuard` and `Authorize` stay the same.
 
+### Casbin
+
+The `identity/authz/casbinauthz` submodule (`go get github.com/rodrigocelsius/go-nitro/identity/authz/casbinauthz/v2`)
+is that engine over a `casbin.IEnforcer`:
+
+```go
+e, _ := casbinauthz.NewEnforcer(gormadapter) // casbinauthz.DefaultModel; nil adapter: in memory
+e.AddPolicy("editor", "*", "posts", "*")              // (sub, dom, obj, act)
+e.AddPolicy("auditor", tenantID, "reports", "export") // only in one tenant
+e.AddGroupingPolicy("chief", "editor", tenantID)      // role inheritance per tenant
+if err := casbinauthz.Validate(e, perms); err != nil { // exact obj.act must be declared
+    log.Fatal(err)
+}
+az := authz.MustNew(perms, roles, authz.WithEngine(casbinauthz.New(e)))
+```
+
+`posts.write` becomes `(sub, tenant, "posts", "write")`, asked once per role of the Subject and once for its id,
+so policies can name the roles identity assigns or single accounts. `DefaultModel` is RBAC with domains (`*` as
+domain or action matches any; the object uses `keyMatch`). Bypass roles never reach Casbin; subjects with explicit
+permissions (API keys) keep exactly those. Other models: `casbinauthz.WithRequest(func(name, s, res, act, obj) []any)`
+builds the request, e.g. with an owner taken from `obj`. Use a synchronized enforcer when policies change at run time.
+
 ## Without `identity`
 
 ```go

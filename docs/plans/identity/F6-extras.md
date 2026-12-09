@@ -90,9 +90,18 @@ escalada, convites expirados/substituídos/revogados, limite, chaves em rotas da
 
 ## F6.6 — Casbin
 
-- [ ] Submódulo `identity/authz/casbinauthz`: `Authorizer` sobre um `casbin.IEnforcer` (sujeito = papéis + id, objeto = recurso, ação), com exemplo de modelo RBAC com domínios (tenant).
+- [x] Submódulo `identity/authz/casbinauthz`: `Authorizer` sobre um `casbin.IEnforcer` (sujeito = papéis + id, objeto = recurso, ação), com exemplo de modelo RBAC com domínios (tenant).
+
+Notas (F6.6): implementado como `authz.Engine` (o ponto de extensão que já existia), então middlewares,
+`ResourceGuard`, `Authorize` e o identity não mudaram. `DefaultModel` = RBAC com domínios (`*` no domínio/ação,
+`keyMatch` no objeto, `g` com herança por tenant); `NewEnforcer(adapter)` devolve um `SyncedEnforcer`; `Validate`
+recusa política com `obj.act` exato não declarado (o mesmo "falha no boot" do `authz.New`). Sujeitos com
+permissões explícitas (API keys) não passam pelo Casbin, para uma política nunca ampliar uma chave; bypass continua
+antes do motor; erro do enforcer é erro (não permite). Casbin v2.135.0 fica só no `go.mod` do submódulo. Testes:
+papéis, tenant, `*`, política por conta, herança por domínio, bypass, chave, modelo próprio com dono via `obj`,
+requisição incompatível, `Validate`, políticas mudando com 7 leitores concorrentes (race).
 
 ## Conclusão
 
-- Status: ⬜
-- Commits: —
+- Status: ✅
+- Commits: F6.1 `3371eda`, F6.2 `bd9bc4e`, F6.3 `2bfd3c1`, F6.4 `7649631`, F6.5 `060dbc1`, F6.6 (este commit)

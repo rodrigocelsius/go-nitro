@@ -175,6 +175,29 @@ type Engine interface {
 
 para Casbin, OpenFGA, SpiceDB ou Cerbos. Os middlewares, o `ResourceGuard` e o `Authorize` continuam iguais.
 
+### Casbin
+
+O submódulo `identity/authz/casbinauthz` (`go get github.com/rodrigocelsius/go-nitro/identity/authz/casbinauthz/v2`)
+é esse motor sobre um `casbin.IEnforcer`:
+
+```go
+e, _ := casbinauthz.NewEnforcer(gormadapter) // casbinauthz.DefaultModel; adapter nil: em memória
+e.AddPolicy("editor", "*", "posts", "*")              // (sub, dom, obj, act)
+e.AddPolicy("auditor", tenantID, "reports", "export") // só em um tenant
+e.AddGroupingPolicy("chief", "editor", tenantID)      // herança de papel por tenant
+if err := casbinauthz.Validate(e, perms); err != nil { // obj.act exatos precisam estar declarados
+    log.Fatal(err)
+}
+az := authz.MustNew(perms, roles, authz.WithEngine(casbinauthz.New(e)))
+```
+
+`posts.write` vira `(sub, tenant, "posts", "write")`, perguntado uma vez por papel do Subject e uma vez pelo id
+dele, então as políticas podem citar os papéis que o identity atribui ou contas específicas. O `DefaultModel` é
+RBAC com domínios (`*` no domínio ou na ação casa com qualquer um; o objeto usa `keyMatch`). Papéis de bypass nunca
+chegam ao Casbin; sujeitos com permissões explícitas (API keys) ficam só com elas. Outros modelos:
+`casbinauthz.WithRequest(func(name, s, res, act, obj) []any)` monta a requisição, por exemplo com o dono tirado de
+`obj`. Use um enforcer sincronizado quando as políticas mudarem em execução.
+
 ## Sem o `identity`
 
 ```go

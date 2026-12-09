@@ -40,6 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   matters), with alerts by e-mail and other sessions signed out. Wrong codes are throttled per account.
   `Config.MFARequiredRoles` and `authz.MFARoles` keep roles out of sessions without a second factor.
   `identitytest.TOTPCode` for tests.
+- **`identity/authz/casbinauthz`** (new submodule): an `authz.Engine` over a Casbin enforcer — `DefaultModel`
+  (RBAC with domains = tenants), `NewEnforcer`, `Validate` against the permission catalog, `WithRequest` for other
+  models. Asks per role and per subject id; bypass roles and API-key subjects keep their behavior.
 - **`identity` organizations and API keys**: `identity.WithOrganizations("owner")` (with `WithAuthorizer` and
   `identity.OrgResources()`) mounts `/orgs*` and `/invitations/*`: organizations are tenants, members are role
   assignments, invitations by e-mail are single use (accept signed in, or register verified), nobody grants more
