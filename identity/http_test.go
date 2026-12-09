@@ -37,6 +37,7 @@ func newServer(t *testing.T, cfg identity.Config, appCfg ...nitro.Config) *serve
 		return c.OK(nitro.Map{"user_id": c.UserID(), "email": claims.Email, "tenant": c.TenantID()})
 	})
 	api.Get("/admin", func(c *nitro.Ctx) error { return c.OK(nitro.Map{"ok": true}) }, nitro.RequireRole("admin"))
+	api.Post("/sensitive", func(c *nitro.Ctx) error { return c.OK(nitro.Map{"ok": true}) }, k.ID.RequireSudo())
 	app.Get("/public", func(c *nitro.Ctx) error {
 		if p := identity.PrincipalFrom(c); p != nil {
 			return c.OK(nitro.Map{"who": p.Email})
@@ -305,7 +306,13 @@ func TestHTTPSudoAndSessions(t *testing.T) {
 	auth := func(r *identitytest.Response) []string {
 		return []string{"Authorization", "Bearer " + r.Str("access_token")}
 	}
+	if r := c.Do("POST", "/api/sensitive", nil, auth(first)...); r.Status != 200 {
+		t.Fatalf("sensitive right after login: %d %s", r.Status, r.Raw)
+	}
 	s.k.Clock.Advance(11 * time.Minute)
+	if r := c.Do("POST", "/api/sensitive", nil, auth(first)...); r.Status != 403 || r.Code() != "REAUTH_REQUIRED" {
+		t.Fatalf("sensitive without sudo: %d %s", r.Status, r.Raw)
+	}
 	r := c.Do("POST", "/auth/email/change", map[string]any{"email": "new@example.com"}, auth(first)...)
 	if r.Status != 403 || r.Code() != "REAUTH_REQUIRED" {
 		t.Fatalf("change without sudo: %d %s", r.Status, r.Raw)
@@ -313,6 +320,9 @@ func TestHTTPSudoAndSessions(t *testing.T) {
 	r = c.Do("POST", "/auth/confirm-password", map[string]any{"password": pw}, auth(first)...)
 	if r.Status != 200 || r.Str("sudo_until") == "" {
 		t.Fatalf("confirm: %d %s", r.Status, r.Raw)
+	}
+	if r := c.Do("POST", "/api/sensitive", nil, auth(first)...); r.Status != 200 {
+		t.Fatalf("sensitive in sudo: %d %s", r.Status, r.Raw)
 	}
 	r = c.Do("POST", "/auth/email/change", map[string]any{"email": "new@example.com"}, auth(first)...)
 	if r.Status != 202 {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/rodrigocelsius/go-nitro/billing/v2/domain"
 	nitrodomain "github.com/rodrigocelsius/go-nitro/domain/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
 )
 
 // Billing is the module: build it with New.
@@ -26,6 +27,7 @@ type Billing struct {
 	now       func() time.Time
 	log       *slog.Logger
 	owner     string // this process, for leases
+	ownerOf   func(c *nitro.Ctx) (string, error)
 
 	syncMu sync.Mutex
 	synced bool

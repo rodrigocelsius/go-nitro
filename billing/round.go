@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	nitrodomain "github.com/rodrigocelsius/go-nitro/domain/v2"
 )
 
 // RoundResult counts what a round did.
@@ -21,7 +23,24 @@ const roundLock = "round"
 // invoices whose attempt is due. One replica runs it at a time (lease);
 // running it again is safe: periods close once and invoices are claimed
 // before each charge.
-func (b *Billing) RunRound(ctx context.Context) (RoundResult, error) {
+func (b *Billing) RunRound(ctx context.Context) (res RoundResult, err error) {
+	ctx, sp := span(ctx, "round")
+	start := time.Now()
+	defer func() {
+		sp.SetAttribute("billing.invoiced", res.Invoiced)
+		sp.SetAttribute("billing.charged", res.Charged)
+		if err != nil {
+			sp.SetAttribute("error", err.Error())
+		}
+		sp.End()
+		if !res.Skipped {
+			nitrodomain.DefaultMeter().Histogram("billing.round.duration_ms").Record(float64(time.Since(start).Milliseconds()))
+		}
+	}()
+	return b.runRound(ctx)
+}
+
+func (b *Billing) runRound(ctx context.Context) (RoundResult, error) {
 	var res RoundResult
 	if err := b.sync(ctx); err != nil {
 		return res, err

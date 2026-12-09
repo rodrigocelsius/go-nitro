@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} {{.Invoice.Number}}</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;color:#1f2328;max-width:760px;margin:2rem auto;padding:0 1rem}
+h1{font-size:1.4rem;margin:0}
+.meta{display:flex;justify-content:space-between;gap:2rem;margin:1.5rem 0;flex-wrap:wrap}
+.meta div{min-width:12rem}
+.muted{color:#59636e}
+table{width:100%;border-collapse:collapse;margin:1rem 0}
+th,td{padding:.5rem;border-bottom:1px solid #d1d9e0;text-align:left;vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+tfoot td{border:0}
+tfoot tr.total td{font-weight:600;font-size:1.1rem;border-top:2px solid #1f2328}
+.status{display:inline-block;padding:.1rem .6rem;border-radius:1rem;background:#eef1f4;font-size:.85rem}
+.status.paid{background:#dafbe1;color:#1a7f37}.status.open{background:#fff8c5;color:#9a6700}
+@media print{.noprint{display:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>{{.Title}} {{.Invoice.Number}} <span class="status {{.Invoice.Status}}">{{.Invoice.Status}}</span></h1>
+</header>
+<section class="meta">
+<div><div class="muted">Billed to</div>{{.Customer.Name}}{{if .Customer.Email}}<br>{{.Customer.Email}}{{end}}{{if .Customer.TaxID}}<br>{{.Customer.TaxID}}{{end}}</div>
+<div><div class="muted">Issued</div>{{date .Invoice.CreatedAt}}
+<div class="muted">Due</div>{{date .Invoice.DueAt}}{{if .Invoice.PaidAt}}
+<div class="muted">Paid</div>{{date .Invoice.PaidAt}}{{end}}</div>
+{{if not (.Invoice.PeriodStart.Equal .Invoice.PeriodEnd)}}<div><div class="muted">Period</div>{{date .Invoice.PeriodStart}} – {{date .Invoice.PeriodEnd}}</div>{{end}}
+</section>
+<table>
+<thead><tr><th>Description</th><th class="n">Quantity</th><th class="n">Amount</th></tr></thead>
+<tbody>
+{{range .Invoice.Lines}}<tr><td>{{.Description}}</td><td class="n">{{qty .QuantityMilli}}</td><td class="n">{{money .Amount}}</td></tr>
+{{end}}</tbody>
+<tfoot>
+<tr><td></td><td class="n">Subtotal</td><td class="n">{{money .Invoice.Subtotal}}</td></tr>
+{{if .Invoice.Discount}}<tr><td></td><td class="n">Discount</td><td class="n">−{{money .Invoice.Discount}}</td></tr>{{end}}
+{{if .Invoice.Credit}}<tr><td></td><td class="n">Credit</td><td class="n">−{{money .Invoice.Credit}}</td></tr>{{end}}
+<tr class="total"><td></td><td class="n">Total</td><td class="n">{{money .Invoice.Total}}</td></tr>
+{{if .Invoice.Refunded}}<tr><td></td><td class="n">Refunded</td><td class="n">{{money .Invoice.Refunded}}</td></tr>{{end}}
+</tfoot>
+</table>
+{{if and (eq .Invoice.Status "open") .PayURL}}<p class="noprint"><a href="{{.PayURL}}" rel="noopener noreferrer">Pay this invoice</a></p>{{end}}
+</body>
+</html>

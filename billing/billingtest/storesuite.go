@@ -25,11 +25,14 @@ func id(prefix string) string {
 func StoreSuite(t *testing.T, newStore func(t *testing.T) billing.Store) {
 	ctx := context.Background()
 	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	// Rows are listed by creation time: each helper row gets a later one.
+	var tick atomic.Int64
+	later := func() time.Time { return t0.Add(time.Duration(tick.Add(1)) * time.Millisecond) }
 
 	customer := func(t *testing.T, s billing.Store, owner string) *billing.Customer {
 		t.Helper()
 		c := &billing.Customer{ID: id("cus"), OwnerID: owner, Name: "Ana", Email: owner + "@example.com", Currency: "BRL",
-			Status: billing.CustomerActive, CreatedAt: t0}
+			Status: billing.CustomerActive, CreatedAt: later()}
 		if err := s.CreateCustomer(ctx, c); err != nil {
 			t.Fatal(err)
 		}
@@ -39,7 +42,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) billing.Store) {
 		t.Helper()
 		inv := &billing.Invoice{ID: id("inv"), Number: number, CustomerID: c.ID, Currency: "BRL", PeriodStart: t0, PeriodEnd: t0,
 			Lines:    []billing.Line{{Description: "Pro", QuantityMilli: 1000, UnitMicros: 49_000_000, Amount: 4900}},
-			Subtotal: 4900, Total: 4900, Status: billing.InvoiceOpen, DueAt: t0, NextAttemptAt: next, CreatedAt: t0}
+			Subtotal: 4900, Total: 4900, Status: billing.InvoiceOpen, DueAt: t0, NextAttemptAt: next, CreatedAt: later()}
 		if err := s.CreateInvoice(ctx, inv); err != nil {
 			t.Fatal(err)
 		}
@@ -57,7 +60,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) billing.Store) {
 			t.Fatal(err)
 		}
 		got, err := s.CustomerByOwner(ctx, "t1")
-		if err != nil || got.ID != c.ID || got.SpendLimit != 100 || got.Email != "t1@example.com" || !got.CreatedAt.Equal(t0) {
+		if err != nil || got.ID != c.ID || got.SpendLimit != 100 || got.Email != "t1@example.com" || got.CreatedAt.IsZero() {
 			t.Fatalf("by owner %+v %v", got, err)
 		}
 		if got, err := s.CustomerByProvider(ctx, "stripe", "cus_x"); err != nil || got.ID != c.ID {

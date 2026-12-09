@@ -66,6 +66,27 @@ func (id *Identity) Optional() nitro.Handler {
 	}
 }
 
+// RequireSudo lets the request through only inside the caller's sudo
+// window (a password or passkey confirmed in the last minutes); otherwise
+// 403 REAUTH_REQUIRED, and the client confirms with POST
+// /auth/confirm-password. API keys never pass. Put it after Middleware on
+// sensitive routes of other modules (billing refunds, credits):
+//
+//	billing.Sudo(id.RequireSudo())
+func (id *Identity) RequireSudo() nitro.Handler {
+	return func(c *nitro.Ctx) error {
+		p := PrincipalFrom(c)
+		if p == nil {
+			return ErrUnauthenticated
+		}
+		if p.Kind == KindAPIKey {
+			return ErrReauthRequired
+		}
+		_, err := id.requireSudo(c.Context(), p)
+		return err
+	}
+}
+
 func bearer(c *nitro.Ctx) string {
 	h := c.Header("Authorization")
 	if len(h) > 7 && strings.EqualFold(h[:7], "bearer ") {

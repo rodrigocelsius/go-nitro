@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/rodrigocelsius/go-nitro/billing/v2/domain"
+	nitrodomain "github.com/rodrigocelsius/go-nitro/domain/v2"
 )
 
 // claimFor is how long a collection holds an invoice.
@@ -150,6 +151,7 @@ func (b *Billing) issue(ctx context.Context, c *Customer, sub *Subscription, pri
 	if err := b.emit(ctx, EventInvoiceFinalized, c, map[string]any{"invoice": inv}); err != nil {
 		return nil, err
 	}
+	countAfterCommit(ctx, "billing.invoices.issued", 1, "currency", string(inv.Currency))
 	if inv.Status == InvoicePaid {
 		return &inv, b.emit(ctx, EventInvoicePaid, c, map[string]any{"invoice": inv})
 	}
@@ -195,7 +197,24 @@ const (
 )
 
 // collect claims an open invoice and tries to charge it once.
-func (b *Billing) collect(ctx context.Context, id string) (string, error) {
+func (b *Billing) collect(ctx context.Context, id string) (out string, err error) {
+	ctx, sp := span(ctx, "collect")
+	sp.SetAttribute("billing.invoice_id", id)
+	defer func() {
+		r := out
+		if err != nil {
+			r = "error"
+		}
+		sp.SetAttribute("billing.result", r)
+		sp.End()
+		if r != outcomeSkipped {
+			nitrodomain.DefaultMeter().Counter("billing.charges").Add(1, "result", r)
+		}
+	}()
+	return b.collectOnce(ctx, id)
+}
+
+func (b *Billing) collectOnce(ctx context.Context, id string) (string, error) {
 	now := b.clock()
 	ok, err := b.store.ClaimInvoice(ctx, id, now, now.Add(claimFor))
 	if err != nil || !ok {
@@ -282,6 +301,7 @@ func (b *Billing) markPaid(ctx context.Context, c *Customer, inv *Invoice) error
 	if err := b.emit(ctx, EventInvoicePaid, c, map[string]any{"invoice": inv}); err != nil {
 		return err
 	}
+	countAfterCommit(ctx, "billing.revenue", inv.Total, "currency", string(inv.Currency))
 	return b.reinstateIfClear(ctx, c)
 }
 

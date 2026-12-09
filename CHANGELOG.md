@@ -21,6 +21,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   development) and `billing/stripe` (Checkout setup, off-session PaymentIntents keyed per invoice × attempt,
   Customer Portal, refunds, `Stripe-Signature` with tolerance); `MountWebhooks` serves
   `POST /billing/webhooks/:provider`.
+  HTTP: `Mount` (owner routes: summary, plans, subscribe/change with `?preview=true`, cancel, resume, coupon,
+  payment method, invoices with an HTML view, pay link, usage) and `MountAdmin` (`billing.admin`; money
+  actions behind `Sudo` and audited); entitlements `Of`, `RequireActive`, `Require`, `Within`; OpenTelemetry
+  metrics and spans. `billing/sqlstore` (new module): Postgres/SQLite store with embedded migrations
+  (`bil_*`).
+- **identity:** `(*Identity).RequireSudo()` middleware for other modules' sensitive routes (403
+  `REAUTH_REQUIRED` outside the sudo window).
 - **`notify` module** (`github.com/rodrigocelsius/go-nitro/notify/v2`, new): notifications by e-mail,
   in-app feed, chat, SMS and push with preferences, durable retries, idempotency, delays and digests. Decisions
   in `notify/ADR.md`; contracts (`Config`/`NOTIFY_*`, `Channel`, `Permanent`, `Recipient`/`Resolver`, `Store`,
