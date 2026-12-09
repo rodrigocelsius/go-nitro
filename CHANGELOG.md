@@ -36,6 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   category; URLs validated per service, sealed at rest and shown masked. With `notify.TenantOf` and
   `notify.AuthorizeWith` (`notifications.manage`), `Mount` adds `/chat-targets`, `/deliveries` (filters, cursor)
   and `/deliveries/:id/resend`.
+  More channels: push devices (`ntf_devices`, sealed tokens, `GET/POST /devices`, `DELETE /devices/:id`,
+  `/devices/config`) and `notify.WithPush`; submodules `notify/fcm` (FCM HTTP v1, service account JWT signed
+  locally), `notify/webpush` (RFC 8030/8291/8292 with VAPID, checked against the RFC 8291 vector),
+  `notify/twilio` (SMS) and `notify/whatsapp` (Cloud API templates), with no third-party dependencies.
 - **`webhooks` module** (`github.com/rodrigocelsius/go-nitro/webhooks/v2`, new): outbound webhooks in
   the Standard Webhooks format with retries, history and tenant management, and inbound verification. Decisions
   in `webhooks/ADR.md`; contracts (`Config`/`WEBHOOKS_*`, `Define`/`Event` catalog, `Store`, `Hooks`).
