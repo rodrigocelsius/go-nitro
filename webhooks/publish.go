@@ -14,7 +14,11 @@ import (
 // PublishOption tunes Publish.
 type PublishOption func(*publishOptions)
 
-type publishOptions struct{ key string }
+type publishOptions struct {
+	key string
+	// only sends to this endpoint, subscribed or not (SendTest).
+	only string
+}
 
 // Key makes Publish idempotent per tenant: a second Publish with the same
 // key returns the first message and sends nothing new.
@@ -66,7 +70,7 @@ func (w *Webhooks) Publish(ctx context.Context, tenantID, eventType string, payl
 		}
 		var ds []*Delivery
 		for _, e := range eps {
-			if e.Status == EndpointActive && e.Subscribed(eventType) {
+			if e.Status == EndpointActive && (o.only == e.ID || o.only == "" && e.Subscribed(eventType)) {
 				ds = append(ds, &Delivery{ID: newID(), MessageID: m.ID, EndpointID: e.ID, TenantID: tenantID,
 					Status: DeliveryPending, NextAt: now, CreatedAt: now, UpdatedAt: now})
 			}

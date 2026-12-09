@@ -22,6 +22,7 @@ replace (
 	github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2 => ../../data/adapter/sql
 	github.com/rodrigocelsius/go-nitro/data/gateway/v2 => ../../data/gateway
 	github.com/rodrigocelsius/go-nitro/domain/v2 => ../../domain
+	github.com/rodrigocelsius/go-nitro/identity/v2 => ../../identity
 	github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 => ../../pkg/uuid
 	github.com/rodrigocelsius/go-nitro/pkg/v2 => ../../pkg
 	github.com/rodrigocelsius/go-nitro/ports/v2 => ../../ports
@@ -47,7 +48,7 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-sql-driver/mysql v1.11.0 // indirect
-	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
+	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/golang-sql/civil v0.0.0-20220223132316-b832511892a9 // indirect
 	github.com/golang-sql/sqlexp v0.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
@@ -82,6 +83,7 @@ require (
 	github.com/rodrigocelsius/go-nitro/codegen/openapi/v2 v2.4.0 // indirect
 	github.com/rodrigocelsius/go-nitro/data/gateway/v2 v2.4.0 // indirect
 	github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.0 // indirect
+	github.com/rodrigocelsius/go-nitro/identity/v2 v2.4.0 // indirect
 	github.com/rodrigocelsius/go-nitro/pkg/v2 v2.4.0 // indirect
 	github.com/rodrigocelsius/go-nitro/ports/v2 v2.4.0 // indirect
 	github.com/rodrigocelsius/go-nitro/queue/v2 v2.4.0 // indirect
@@ -102,7 +104,7 @@ require (
 	go.opentelemetry.io/otel/sdk/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect

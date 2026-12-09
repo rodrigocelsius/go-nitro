@@ -33,6 +33,7 @@ var (
 	ErrUnknownEventType = newError(http.StatusUnprocessableEntity, "UNKNOWN_EVENT_TYPE", "event type is not declared")
 	ErrPayloadTooLarge  = newError(http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "payload is too large")
 	ErrEndpointLimit    = newError(http.StatusConflict, "ENDPOINT_LIMIT", "too many endpoints")
+	ErrEndpointDisabled = newError(http.StatusConflict, "ENDPOINT_DISABLED", "the endpoint is disabled")
 	ErrNotFound         = newError(http.StatusNotFound, "NOT_FOUND", "not found")
 	ErrUnauthenticated  = newError(http.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
 	ErrForbidden        = newError(http.StatusForbidden, "FORBIDDEN", "forbidden")

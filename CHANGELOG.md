@@ -23,6 +23,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `webhookstest.StoreSuite`, secret rotation with dual signatures for 24 h, endpoints disabled after
   `DisableAfter` of failures (`endpoint.disabled`), `message.failed`, retention (`Maintain`), OTEL span per
   attempt and metrics (`webhooks.attempts{result}`, latency, queue delay, pending, published).
+  Management API: `wh.Mount(app, prefix)` (event types, endpoints CRUD, rotate-secret, enable/disable, test,
+  recover, messages with cursor paging, attempts, resend; tenant from the `authz.Subject` or `TenantOf`,
+  `webhooks.read`/`webhooks.manage` or `AuthorizeWith`; secrets only on create/rotate with `no-store`) and the
+  same operations in Go (`Messages`, `Message`, `Attempts`, `Resend`, `Recover`, `SendTest`). Inbound:
+  `VerifyStandard(secret, Tolerance, AlsoSecrets, RememberIn, MaxBody)` and `VerifyHMAC(header, prefix,
+  secret, ReplayHeader)` middlewares; a replayed id answers 409 `WEBHOOK_REPLAYED`.
 
 ## [2.4.0] - 2026-12-09
 
