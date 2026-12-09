@@ -23,7 +23,7 @@ Regras de execução: as mesmas do [índice de planos](../README.md).
 | W0 — Preparação | [`W0-preparacao.md`](W0-preparacao.md) | ✅ concluída | `5cd94f5` |
 | W1 — Núcleo | [`W1-nucleo.md`](W1-nucleo.md) | ✅ concluída | `d17ebea` |
 | W2 — Persistência e produção | [`W2-persistencia.md`](W2-persistencia.md) | ✅ concluída | `26530b2` + `2e6cc6c` |
-| W3 — API de gestão e entrada | [`W3-api-entrada.md`](W3-api-entrada.md) | ✅ concluída | (este commit) |
+| W3 — API de gestão e entrada | [`W3-api-entrada.md`](W3-api-entrada.md) | ✅ concluída | `26a6472` |
 | W4 — CLI, docs e segurança | [`W4-cli-docs-seguranca.md`](W4-cli-docs-seguranca.md) | ⬜ pendente | — |
 
 Legenda: ⬜ pendente · ⏳ em andamento · ✅ concluída

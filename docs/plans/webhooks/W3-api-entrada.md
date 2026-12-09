@@ -22,4 +22,4 @@ GO-2026-6859 no `net/http` do Go 1.26.10 da máquina (corrigido no 1.26.11): too
 ## Conclusão
 
 - Status: ✅
-- Commit: (este commit)
+- Commit: `26a6472`
