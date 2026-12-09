@@ -14,4 +14,4 @@ listagem do admin, para N2/N3; dispositivos (N4) entram com os canais de push.
 ## Conclusão
 
 - Status: ✅
-- Commit: (este commit)
+- Commit: `cebb545`
