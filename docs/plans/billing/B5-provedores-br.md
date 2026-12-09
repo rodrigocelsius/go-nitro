@@ -31,4 +31,4 @@ Cada provedor tem seu commit dentro da fase.
 ## Conclusão
 
 - Status: ✅
-- Commits: `7e6964e` (Asaas), `(este commit)` (Mercado Pago, documentação)
+- Commits: `7e6964e` (Asaas), `d68963f` (Mercado Pago, documentação)
