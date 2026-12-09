@@ -25,6 +25,9 @@ type MemoryStore struct {
 	external   map[string]*ExternalIdentity
 	passkeys   map[string]*Passkey
 	challenges map[string]*Challenge // hash → challenge
+	orgs       map[string]*Organization
+	invites    map[string]*Invitation
+	apiKeys    map[string]*APIKey
 	events     []Event
 }
 
@@ -47,6 +50,9 @@ func NewMemoryStore() *MemoryStore {
 		external:   map[string]*ExternalIdentity{},
 		passkeys:   map[string]*Passkey{},
 		challenges: map[string]*Challenge{},
+		orgs:       map[string]*Organization{},
+		invites:    map[string]*Invitation{},
+		apiKeys:    map[string]*APIKey{},
 	}
 }
 
@@ -718,4 +724,190 @@ func (m *MemoryStore) ConsumeChallenge(ctx context.Context, hash string, now tim
 	}
 	cp := *c
 	return &cp, nil
+}
+
+func (m *MemoryStore) CreateOrg(ctx context.Context, o *Organization) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c := *o
+	m.orgs[o.ID] = &c
+	m.record(ctx, func() { delete(m.orgs, o.ID) })
+	return nil
+}
+
+func (m *MemoryStore) OrgByID(_ context.Context, id string) (*Organization, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	o, ok := m.orgs[id]
+	if !ok {
+		return nil, ErrRecordNotFound
+	}
+	c := *o
+	return &c, nil
+}
+
+func (m *MemoryStore) UpdateOrg(ctx context.Context, o *Organization) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old, ok := m.orgs[o.ID]
+	if !ok {
+		return ErrRecordNotFound
+	}
+	c := *old
+	c.Name, c.UpdatedAt = o.Name, o.UpdatedAt
+	m.orgs[o.ID] = &c
+	m.record(ctx, func() { m.orgs[o.ID] = old })
+	return nil
+}
+
+func (m *MemoryStore) TenantRoles(_ context.Context, tenantID string) ([]RoleAssignment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []RoleAssignment
+	for k := range m.roles {
+		if k.tenant == tenantID {
+			out = append(out, RoleAssignment{AccountID: k.account, Role: k.role, TenantID: k.tenant})
+		}
+	}
+	slices.SortFunc(out, func(a, b RoleAssignment) int {
+		if c := strings.Compare(a.AccountID, b.AccountID); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Role, b.Role)
+	})
+	return out, nil
+}
+
+func (m *MemoryStore) CreateInvitation(ctx context.Context, inv *Invitation) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for id, o := range m.invites {
+		if o.OrgID == inv.OrgID && o.Email == inv.Email && o.AcceptedAt == nil {
+			delete(m.invites, id)
+			m.record(ctx, func() { m.invites[id] = o })
+		}
+	}
+	m.invites[inv.ID] = inv.clone()
+	m.record(ctx, func() { delete(m.invites, inv.ID) })
+	return nil
+}
+
+func (m *MemoryStore) InvitationByHash(_ context.Context, hash string) (*Invitation, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, inv := range m.invites {
+		if inv.Hash == hash {
+			return inv.clone(), nil
+		}
+	}
+	return nil, ErrRecordNotFound
+}
+
+func (m *MemoryStore) InvitationsOf(_ context.Context, orgID string) ([]*Invitation, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []*Invitation
+	for _, inv := range m.invites {
+		if inv.OrgID == orgID && inv.AcceptedAt == nil {
+			out = append(out, inv.clone())
+		}
+	}
+	slices.SortFunc(out, func(a, b *Invitation) int {
+		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return out, nil
+}
+
+func (m *MemoryStore) AcceptInvitation(ctx context.Context, id string, now time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	inv, ok := m.invites[id]
+	if !ok || inv.AcceptedAt != nil {
+		return false, nil
+	}
+	c := inv.clone()
+	c.AcceptedAt = &now
+	m.invites[id] = c
+	m.record(ctx, func() { m.invites[id] = inv })
+	return true, nil
+}
+
+func (m *MemoryStore) DeleteInvitation(ctx context.Context, orgID, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	inv, ok := m.invites[id]
+	if !ok || inv.OrgID != orgID || inv.AcceptedAt != nil {
+		return ErrRecordNotFound
+	}
+	delete(m.invites, id)
+	m.record(ctx, func() { m.invites[id] = inv })
+	return nil
+}
+
+func (m *MemoryStore) CreateAPIKey(ctx context.Context, k *APIKey) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.apiKeys[k.ID] = k.clone()
+	m.record(ctx, func() { delete(m.apiKeys, k.ID) })
+	return nil
+}
+
+func (m *MemoryStore) APIKeyByHash(_ context.Context, hash string) (*APIKey, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, k := range m.apiKeys {
+		if k.Hash == hash {
+			return k.clone(), nil
+		}
+	}
+	return nil, ErrRecordNotFound
+}
+
+func (m *MemoryStore) APIKeysOf(_ context.Context, orgID string) ([]*APIKey, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []*APIKey
+	for _, k := range m.apiKeys {
+		if k.OrgID == orgID && k.RevokedAt == nil {
+			out = append(out, k.clone())
+		}
+	}
+	slices.SortFunc(out, func(a, b *APIKey) int {
+		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return out, nil
+}
+
+func (m *MemoryStore) RevokeAPIKey(ctx context.Context, orgID, id string, now time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k, ok := m.apiKeys[id]
+	if !ok || k.OrgID != orgID || k.RevokedAt != nil {
+		return ErrRecordNotFound
+	}
+	c := k.clone()
+	c.RevokedAt = &now
+	m.apiKeys[id] = c
+	m.record(ctx, func() { m.apiKeys[id] = k })
+	return nil
+}
+
+func (m *MemoryStore) TouchAPIKey(ctx context.Context, id string, now time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k, ok := m.apiKeys[id]
+	if !ok {
+		return ErrRecordNotFound
+	}
+	c := k.clone()
+	c.LastUsedAt = &now
+	m.apiKeys[id] = c
+	m.record(ctx, func() { m.apiKeys[id] = k })
+	return nil
 }

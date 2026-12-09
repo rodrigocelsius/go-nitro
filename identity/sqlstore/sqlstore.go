@@ -43,6 +43,12 @@ type Store struct {
 	external   *sqladapter.Store[externalRow]
 	passkeys   *sqladapter.Store[passkeyRow]
 	challenges *sqladapter.Store[challengeRow]
+	orgs       *sqladapter.Store[orgRow]
+	invites    *sqladapter.Store[inviteRow]
+	keys       *sqladapter.Store[apiKeyRow]
+	o          orgCols
+	i          inviteCols
+	ak         apiKeyCols
 	k          passkeyCols
 	ch         challengeCols
 	a          accountCols
@@ -78,6 +84,12 @@ func New(db *sqladapter.DB, opts ...Option) *Store {
 		k:          newPasskeyCols(p + "passkeys"),
 		challenges: sqladapter.StoreOf[challengeRow](db, p+"challenges"),
 		ch:         newChallengeCols(p + "challenges"),
+		orgs:       sqladapter.StoreOf[orgRow](db, p+"orgs"),
+		invites:    sqladapter.StoreOf[inviteRow](db, p+"invitations"),
+		keys:       sqladapter.StoreOf[apiKeyRow](db, p+"api_keys"),
+		o:          newOrgCols(p + "orgs"),
+		i:          newInviteCols(p + "invitations"),
+		ak:         newAPIKeyCols(p + "api_keys"),
 		a:          newAccountCols(p + "accounts"),
 		t:          newTokenCols(p + "tokens"),
 		s:          newSessionCols(p + "sessions"),
@@ -1001,4 +1013,273 @@ func (s *Store) ConsumeChallenge(ctx context.Context, hash string, now time.Time
 		ID: r.ID.String(), Purpose: identity.TokenPurpose(r.Purpose), Hash: r.Hash, AccountID: r.AccountID,
 		SessionID: r.SessionID, State: r.State, ExpiresAt: utc(r.ExpiresAt), CreatedAt: utc(r.CreatedAt),
 	}, nil
+}
+
+// --- organizations ---
+
+type orgRow struct {
+	ID        nitrouuid.UUID `db:"id"`
+	Name      string         `db:"name"`
+	CreatedBy string         `db:"created_by"`
+	CreatedAt time.Time      `db:"created_at"`
+	UpdatedAt time.Time      `db:"updated_at"`
+}
+
+type orgCols struct {
+	ID, Name  field.Field[string]
+	UpdatedAt field.Field[time.Time]
+}
+
+func newOrgCols(t string) orgCols {
+	return orgCols{ID: field.Col[string](t, "id"), Name: field.Col[string](t, "name"), UpdatedAt: field.Col[time.Time](t, "updated_at")}
+}
+
+func (s *Store) CreateOrg(ctx context.Context, o *identity.Organization) error {
+	_, err := s.orgs.Insert(ctx, &orgRow{ID: uid(o.ID), Name: o.Name, CreatedBy: o.CreatedBy, CreatedAt: utc(o.CreatedAt), UpdatedAt: utc(o.UpdatedAt)})
+	return err
+}
+
+func (s *Store) OrgByID(ctx context.Context, id string) (*identity.Organization, error) {
+	if _, err := nitrouuid.Parse(id); err != nil {
+		return nil, identity.ErrRecordNotFound
+	}
+	r, err := s.orgs.FindOne(ctx, s.orgs.Query().Where(s.o.ID.Eq(id)))
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return &identity.Organization{ID: r.ID.String(), Name: r.Name, CreatedBy: r.CreatedBy, CreatedAt: utc(r.CreatedAt), UpdatedAt: utc(r.UpdatedAt)}, nil
+}
+
+func (s *Store) UpdateOrg(ctx context.Context, o *identity.Organization) error {
+	if _, err := nitrouuid.Parse(o.ID); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	n, err := s.orgs.UpdateWhere(ctx, s.orgs.Query().Where(s.o.ID.Eq(o.ID)), s.o.Name.Set(o.Name), s.o.UpdatedAt.Set(utc(o.UpdatedAt)))
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return identity.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (s *Store) TenantRoles(ctx context.Context, tenantID string) ([]identity.RoleAssignment, error) {
+	rows, err := s.roles.Find(ctx, s.roles.Query().Where(s.r.TenantID.Eq(tenantID)).
+		OrderBy(s.r.AccountID.OrderAsc(), s.r.Role.OrderAsc()))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]identity.RoleAssignment, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, identity.RoleAssignment{AccountID: r.AccountID.String(), Role: r.Role, TenantID: r.TenantID})
+	}
+	return out, nil
+}
+
+// --- invitations ---
+
+type inviteRow struct {
+	ID         nitrouuid.UUID `db:"id"`
+	OrgID      nitrouuid.UUID `db:"org_id"`
+	Email      string         `db:"email"`
+	Role       string         `db:"role"`
+	Hash       string         `db:"token_hash"`
+	InvitedBy  string         `db:"invited_by"`
+	ExpiresAt  time.Time      `db:"expires_at"`
+	AcceptedAt *time.Time     `db:"accepted_at"`
+	CreatedAt  time.Time      `db:"created_at"`
+}
+
+func (r *inviteRow) invitation() *identity.Invitation {
+	return &identity.Invitation{
+		ID: r.ID.String(), OrgID: r.OrgID.String(), Email: r.Email, Role: r.Role, Hash: r.Hash, InvitedBy: r.InvitedBy,
+		ExpiresAt: utc(r.ExpiresAt), AcceptedAt: utcPtr(r.AcceptedAt), CreatedAt: utc(r.CreatedAt),
+	}
+}
+
+type inviteCols struct {
+	ID, OrgID, Email, Hash field.Field[string]
+	AcceptedAt             field.Field[*time.Time]
+	CreatedAt              field.Field[time.Time]
+}
+
+func newInviteCols(t string) inviteCols {
+	return inviteCols{
+		ID: field.Col[string](t, "id"), OrgID: field.Col[string](t, "org_id"), Email: field.Col[string](t, "email"),
+		Hash: field.Col[string](t, "token_hash"), AcceptedAt: field.Col[*time.Time](t, "accepted_at"),
+		CreatedAt: field.Col[time.Time](t, "created_at"),
+	}
+}
+
+func (s *Store) CreateInvitation(ctx context.Context, inv *identity.Invitation) error {
+	return s.InTx(ctx, func(ctx context.Context) error {
+		if _, err := s.invites.DeleteWhere(ctx, s.invites.Query().Where(s.i.OrgID.Eq(inv.OrgID)).
+			Where(s.i.Email.Eq(inv.Email)).Where(s.i.AcceptedAt.IsNull())); err != nil {
+			return err
+		}
+		_, err := s.invites.Insert(ctx, &inviteRow{
+			ID: uid(inv.ID), OrgID: uid(inv.OrgID), Email: inv.Email, Role: inv.Role, Hash: inv.Hash, InvitedBy: inv.InvitedBy,
+			ExpiresAt: utc(inv.ExpiresAt), AcceptedAt: utcPtr(inv.AcceptedAt), CreatedAt: utc(inv.CreatedAt),
+		})
+		return err
+	})
+}
+
+func (s *Store) InvitationByHash(ctx context.Context, hash string) (*identity.Invitation, error) {
+	r, err := s.invites.FindOne(ctx, s.invites.Query().Where(s.i.Hash.Eq(hash)))
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return r.invitation(), nil
+}
+
+func (s *Store) InvitationsOf(ctx context.Context, orgID string) ([]*identity.Invitation, error) {
+	if _, err := nitrouuid.Parse(orgID); err != nil {
+		return nil, nil
+	}
+	rows, err := s.invites.Find(ctx, s.invites.Query().Where(s.i.OrgID.Eq(orgID)).Where(s.i.AcceptedAt.IsNull()).
+		OrderBy(s.i.CreatedAt.OrderAsc(), s.i.ID.OrderAsc()))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*identity.Invitation, 0, len(rows))
+	for i := range rows {
+		out = append(out, rows[i].invitation())
+	}
+	return out, nil
+}
+
+func (s *Store) AcceptInvitation(ctx context.Context, id string, now time.Time) (bool, error) {
+	if _, err := nitrouuid.Parse(id); err != nil {
+		return false, nil
+	}
+	at := utc(now)
+	n, err := s.invites.UpdateWhere(ctx, s.invites.Query().Where(s.i.ID.Eq(id)).Where(s.i.AcceptedAt.IsNull()), s.i.AcceptedAt.Set(&at))
+	return n == 1, err
+}
+
+func (s *Store) DeleteInvitation(ctx context.Context, orgID, id string) error {
+	if _, err := nitrouuid.Parse(orgID); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	if _, err := nitrouuid.Parse(id); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	n, err := s.invites.DeleteWhere(ctx, s.invites.Query().Where(s.i.ID.Eq(id)).Where(s.i.OrgID.Eq(orgID)).Where(s.i.AcceptedAt.IsNull()))
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return identity.ErrRecordNotFound
+	}
+	return nil
+}
+
+// --- API keys ---
+
+type apiKeyRow struct {
+	ID          nitrouuid.UUID `db:"id"`
+	OrgID       nitrouuid.UUID `db:"org_id"`
+	Name        string         `db:"name"`
+	Hash        string         `db:"key_hash"`
+	Hint        string         `db:"hint"`
+	Permissions string         `db:"permissions"`
+	CreatedBy   string         `db:"created_by"`
+	ExpiresAt   *time.Time     `db:"expires_at"`
+	RevokedAt   *time.Time     `db:"revoked_at"`
+	LastUsedAt  *time.Time     `db:"last_used_at"`
+	CreatedAt   time.Time      `db:"created_at"`
+}
+
+func (r *apiKeyRow) key() *identity.APIKey {
+	var perms []string
+	if r.Permissions != "" {
+		perms = strings.Split(r.Permissions, " ")
+	}
+	return &identity.APIKey{
+		ID: r.ID.String(), OrgID: r.OrgID.String(), Name: r.Name, Hash: r.Hash, Hint: r.Hint, Permissions: perms,
+		CreatedBy: r.CreatedBy, ExpiresAt: utcPtr(r.ExpiresAt), RevokedAt: utcPtr(r.RevokedAt),
+		LastUsedAt: utcPtr(r.LastUsedAt), CreatedAt: utc(r.CreatedAt),
+	}
+}
+
+type apiKeyCols struct {
+	ID, OrgID, Hash       field.Field[string]
+	RevokedAt, LastUsedAt field.Field[*time.Time]
+	CreatedAt             field.Field[time.Time]
+}
+
+func newAPIKeyCols(t string) apiKeyCols {
+	return apiKeyCols{
+		ID: field.Col[string](t, "id"), OrgID: field.Col[string](t, "org_id"), Hash: field.Col[string](t, "key_hash"),
+		RevokedAt: field.Col[*time.Time](t, "revoked_at"), LastUsedAt: field.Col[*time.Time](t, "last_used_at"),
+		CreatedAt: field.Col[time.Time](t, "created_at"),
+	}
+}
+
+func (s *Store) CreateAPIKey(ctx context.Context, k *identity.APIKey) error {
+	_, err := s.keys.Insert(ctx, &apiKeyRow{
+		ID: uid(k.ID), OrgID: uid(k.OrgID), Name: k.Name, Hash: k.Hash, Hint: k.Hint, Permissions: strings.Join(k.Permissions, " "),
+		CreatedBy: k.CreatedBy, ExpiresAt: utcPtr(k.ExpiresAt), RevokedAt: utcPtr(k.RevokedAt), LastUsedAt: utcPtr(k.LastUsedAt),
+		CreatedAt: utc(k.CreatedAt),
+	})
+	return err
+}
+
+func (s *Store) APIKeyByHash(ctx context.Context, hash string) (*identity.APIKey, error) {
+	r, err := s.keys.FindOne(ctx, s.keys.Query().Where(s.ak.Hash.Eq(hash)))
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return r.key(), nil
+}
+
+func (s *Store) APIKeysOf(ctx context.Context, orgID string) ([]*identity.APIKey, error) {
+	if _, err := nitrouuid.Parse(orgID); err != nil {
+		return nil, nil
+	}
+	rows, err := s.keys.Find(ctx, s.keys.Query().Where(s.ak.OrgID.Eq(orgID)).Where(s.ak.RevokedAt.IsNull()).
+		OrderBy(s.ak.CreatedAt.OrderAsc(), s.ak.ID.OrderAsc()))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*identity.APIKey, 0, len(rows))
+	for i := range rows {
+		out = append(out, rows[i].key())
+	}
+	return out, nil
+}
+
+func (s *Store) RevokeAPIKey(ctx context.Context, orgID, id string, now time.Time) error {
+	if _, err := nitrouuid.Parse(orgID); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	if _, err := nitrouuid.Parse(id); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	at := utc(now)
+	n, err := s.keys.UpdateWhere(ctx, s.keys.Query().Where(s.ak.ID.Eq(id)).Where(s.ak.OrgID.Eq(orgID)).Where(s.ak.RevokedAt.IsNull()), s.ak.RevokedAt.Set(&at))
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return identity.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (s *Store) TouchAPIKey(ctx context.Context, id string, now time.Time) error {
+	if _, err := nitrouuid.Parse(id); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	at := utc(now)
+	n, err := s.keys.UpdateWhere(ctx, s.keys.Query().Where(s.ak.ID.Eq(id)), s.ak.LastUsedAt.Set(&at))
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return identity.ErrRecordNotFound
+	}
+	return nil
 }

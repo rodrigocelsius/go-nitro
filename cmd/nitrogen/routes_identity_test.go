@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -13,14 +14,16 @@ import (
 func TestIdentityRouteTables(t *testing.T) {
 	root := filepath.Join("..", "..", "identity")
 	re := regexp.MustCompile(`(?m)^\s*g\.(Get|Post|Put|Patch|Delete)\("([^"]+)"`)
-	for file, table := range map[string][][2]string{"http.go": identityRoutes, "admin.go": identityAdminRoutes} {
-		b, err := os.ReadFile(filepath.Join(root, file))
-		if err != nil {
-			t.Skipf("identity sources not found: %v", err)
-		}
+	for file, table := range map[string][][2]string{"http.go+orgs_http.go": identityRoutes, "admin.go": identityAdminRoutes} {
 		var got [][2]string
-		for _, m := range re.FindAllStringSubmatch(string(b), -1) {
-			got = append(got, [2]string{map[string]string{"Get": "GET", "Post": "POST", "Put": "PUT", "Patch": "PATCH", "Delete": "DELETE"}[m[1]], m[2]})
+		for _, f := range strings.Split(file, "+") {
+			b, err := os.ReadFile(filepath.Join(root, f))
+			if err != nil {
+				t.Skipf("identity sources not found: %v", err)
+			}
+			for _, m := range re.FindAllStringSubmatch(string(b), -1) {
+				got = append(got, [2]string{map[string]string{"Get": "GET", "Post": "POST", "Put": "PUT", "Patch": "PATCH", "Delete": "DELETE"}[m[1]], m[2]})
+			}
 		}
 		if !slices.Equal(got, table) {
 			t.Errorf("%s routes changed:\n got  %v\n want %v", file, got, table)

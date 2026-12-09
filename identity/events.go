@@ -37,6 +37,13 @@ const (
 	EventIdentityUnlinked EventType = "identity_unlinked"
 	EventPasskeyAdded     EventType = "passkey_added"
 	EventPasskeyRemoved   EventType = "passkey_removed"
+	EventOrgCreated       EventType = "org_created"
+	EventOrgUpdated       EventType = "org_updated"
+	EventMemberInvited    EventType = "member_invited"
+	EventInvitationUsed   EventType = "invitation_accepted"
+	EventMemberRemoved    EventType = "member_removed"
+	EventAPIKeyCreated    EventType = "api_key_created"
+	EventAPIKeyRevoked    EventType = "api_key_revoked"
 )
 
 // Event is published after the change commits (see Hooks.OnEvent). It never

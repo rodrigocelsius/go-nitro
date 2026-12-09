@@ -1,0 +1,268 @@
+package identity
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// InviteInput invites an e-mail address to an organization with a role.
+type InviteInput struct {
+	Email string
+	Role  string
+}
+
+// Invite sends an invitation (members.manage; the caller must hold every
+// permission of the role). It replaces a pending invitation to the same
+// address and lasts Config.InvitationTTL. Sending is capped per address
+// like other e-mails, silently.
+func (id *Identity) Invite(ctx context.Context, p *Principal, orgID string, in InviteInput, m Meta) (*Invitation, error) {
+	ctx, sp := span(ctx, "invite")
+	defer sp.End()
+	sc, err := id.inOrg(ctx, p, orgID)
+	if err != nil {
+		return nil, err
+	}
+	if err := sc.require(PermMembersManage); err != nil {
+		return nil, err
+	}
+	email := NormalizeEmail(in.Email)
+	if email == "" {
+		return nil, invalidInput("a valid email address is required")
+	}
+	if err := id.checkRole(in.Role, orgID); err != nil {
+		return nil, err
+	}
+	if !id.az.Covers(sc.subject, in.Role) {
+		return nil, ErrForbidden
+	}
+	if a, err := id.store.AccountByEmail(ctx, email); err == nil {
+		if member, err := id.IsMember(ctx, a, orgID); err != nil {
+			return nil, internal(err)
+		} else if member {
+			return nil, ErrAlreadyMember
+		}
+	} else if !errors.Is(err, ErrRecordNotFound) {
+		return nil, internal(err)
+	}
+	pending, err := id.store.InvitationsOf(ctx, orgID)
+	if err != nil {
+		return nil, internal(err)
+	}
+	if len(pending) >= MaxInvitations {
+		return nil, ErrInvitationsLimit
+	}
+	secret := randomToken()
+	now := id.now()
+	inv := &Invitation{
+		ID: newID(), OrgID: orgID, Email: email, Role: in.Role, Hash: hashSecret(secret),
+		InvitedBy: sc.account.ID, ExpiresAt: now.Add(id.cfg.InvitationTTL), CreatedAt: now,
+	}
+	send := id.allowMail(ctx, email)
+	err = id.store.InTx(ctx, func(ctx context.Context) error {
+		if err := id.store.CreateInvitation(ctx, inv); err != nil {
+			return err
+		}
+		id.emit(ctx, Event{Type: EventMemberInvited, AccountID: sc.account.ID, SessionID: p.SessionID, Email: email, IP: m.IP, UserAgent: m.UserAgent, TenantID: orgID, Reason: in.Role})
+		if send {
+			id.deliverMail(ctx, MailInvitation, mailData{
+				App: id.appName(), Email: email, Org: sc.org.Name, Role: in.Role,
+				Link: id.cfg.link(id.cfg.Links.AcceptInvitation, secret),
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, internal(err)
+	}
+	return inv, nil
+}
+
+// Invitations lists an organization's pending invitations (members.manage).
+func (id *Identity) Invitations(ctx context.Context, p *Principal, orgID string) ([]*Invitation, error) {
+	sc, err := id.inOrg(ctx, p, orgID)
+	if err != nil {
+		return nil, err
+	}
+	if err := sc.require(PermMembersManage); err != nil {
+		return nil, err
+	}
+	list, err := id.store.InvitationsOf(ctx, orgID)
+	if err != nil {
+		return nil, internal(err)
+	}
+	if list == nil {
+		list = []*Invitation{}
+	}
+	return list, nil
+}
+
+// RevokeInvitation deletes a pending invitation (members.manage).
+func (id *Identity) RevokeInvitation(ctx context.Context, p *Principal, orgID, invitationID string) error {
+	sc, err := id.inOrg(ctx, p, orgID)
+	if err != nil {
+		return err
+	}
+	if err := sc.require(PermMembersManage); err != nil {
+		return err
+	}
+	err = id.store.DeleteInvitation(ctx, orgID, invitationID)
+	if errors.Is(err, ErrRecordNotFound) {
+		return ErrNotFound
+	}
+	return internal(err)
+}
+
+// InvitationInfo describes a pending invitation for the accept page.
+type InvitationInfo struct {
+	Org       string    `json:"org"`
+	Email     string    `json:"email"`
+	Role      string    `json:"role"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// pendingInvitation finds the live invitation of a token.
+func (id *Identity) pendingInvitation(ctx context.Context, token string) (*Invitation, *Organization, error) {
+	if err := id.orgsOn(); err != nil {
+		return nil, nil, err
+	}
+	if !validTokenShape(token) {
+		return nil, nil, ErrTokenInvalid
+	}
+	inv, err := id.store.InvitationByHash(ctx, hashSecret(token))
+	if errors.Is(err, ErrRecordNotFound) {
+		return nil, nil, ErrTokenInvalid
+	}
+	if err != nil {
+		return nil, nil, internal(err)
+	}
+	if inv.AcceptedAt != nil || !id.now().Before(inv.ExpiresAt) {
+		return nil, nil, ErrTokenInvalid
+	}
+	o, err := id.store.OrgByID(ctx, inv.OrgID)
+	if errors.Is(err, ErrRecordNotFound) {
+		return nil, nil, ErrTokenInvalid
+	}
+	if err != nil {
+		return nil, nil, internal(err)
+	}
+	return inv, o, nil
+}
+
+// Invitation describes the invitation of token without using it.
+func (id *Identity) Invitation(ctx context.Context, token string) (*InvitationInfo, error) {
+	inv, o, err := id.pendingInvitation(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	return &InvitationInfo{Org: o.Name, Email: inv.Email, Role: inv.Role, ExpiresAt: inv.ExpiresAt}, nil
+}
+
+// AcceptInvitation adds the caller to the organization with the invited
+// role. The caller's verified e-mail must be the invited address.
+func (id *Identity) AcceptInvitation(ctx context.Context, p *Principal, token string, m Meta) (*Organization, error) {
+	ctx, sp := span(ctx, "accept_invitation")
+	defer sp.End()
+	if err := id.orgsOn(); err != nil {
+		return nil, err
+	}
+	if err := sessionPrincipal(p); err != nil {
+		return nil, err
+	}
+	inv, o, err := id.pendingInvitation(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	a, err := id.account(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	if a.Email != inv.Email || (!a.EmailVerified() && !id.cfg.SkipEmailVerification) {
+		return nil, ErrInvitationEmail
+	}
+	if err := id.joinOrg(ctx, a, inv, p.SessionID, m); err != nil {
+		return nil, err
+	}
+	return o, nil
+}
+
+// joinOrg spends the invitation and gives a its role.
+func (id *Identity) joinOrg(ctx context.Context, a *Account, inv *Invitation, sid string, m Meta) error {
+	if !id.az.HasRole(inv.Role) {
+		return ErrTokenInvalid // the role was removed since
+	}
+	err := id.store.InTx(ctx, func(ctx context.Context) error {
+		won, err := id.store.AcceptInvitation(ctx, inv.ID, id.now())
+		if err != nil {
+			return err
+		}
+		if !won {
+			return ErrTokenInvalid
+		}
+		if err := id.store.AssignRole(ctx, a.ID, inv.Role, inv.OrgID); err != nil {
+			return err
+		}
+		id.emit(ctx, Event{Type: EventInvitationUsed, AccountID: a.ID, SessionID: sid, Email: a.Email, IP: m.IP, UserAgent: m.UserAgent, TenantID: inv.OrgID, Reason: inv.Role})
+		id.emit(ctx, Event{Type: EventRoleAssigned, AccountID: a.ID, Reason: inv.Role, TenantID: inv.OrgID})
+		return nil
+	})
+	id.azCache.forget(a.ID)
+	return internal(err)
+}
+
+// RegisterInvitedInput creates an account from an invitation.
+type RegisterInvitedInput struct {
+	Token    string
+	Name     string
+	Password string
+}
+
+// RegisterInvited creates the invited address's account, verified (the
+// invitation proved the address), and accepts the invitation; the user
+// then signs in. ErrEmailTaken when the address has an account: sign in
+// and accept instead.
+func (id *Identity) RegisterInvited(ctx context.Context, in RegisterInvitedInput, m Meta) (*Account, error) {
+	ctx, sp := span(ctx, "register_invited")
+	defer sp.End()
+	inv, _, err := id.pendingInvitation(ctx, in.Token)
+	if err != nil {
+		return nil, err
+	}
+	name, ok := normalizeName(in.Name)
+	if !ok {
+		return nil, invalidInput("name is too long or has invalid characters")
+	}
+	if err := id.cfg.Password.Check(ctx, in.Password, inv.Email, name); err != nil {
+		return nil, err
+	}
+	pw, _ := NormalizePassword(in.Password)
+	hash, err := id.hasher.Hash(pw)
+	if err != nil {
+		return nil, internal(err)
+	}
+	now := id.now()
+	a := &Account{
+		ID: newID(), Email: inv.Email, Name: name, PasswordHash: hash, Status: StatusActive,
+		EmailVerifiedAt: &now, CreatedAt: now, UpdatedAt: now,
+	}
+	err = id.store.InTx(ctx, func(ctx context.Context) error {
+		if err := id.store.CreateAccount(ctx, a); err != nil {
+			if errors.Is(err, ErrDuplicateEmail) {
+				return ErrEmailTaken
+			}
+			return err
+		}
+		if id.hooks.OnRegister != nil {
+			if err := id.hooks.OnRegister(ctx, a.clone()); err != nil {
+				return err
+			}
+		}
+		id.emit(ctx, Event{Type: EventRegistered, AccountID: a.ID, Email: a.Email, IP: m.IP, UserAgent: m.UserAgent})
+		id.emit(ctx, Event{Type: EventEmailVerified, AccountID: a.ID, Email: a.Email, IP: m.IP, UserAgent: m.UserAgent})
+		return id.joinOrg(ctx, a, inv, "", m)
+	})
+	if err != nil {
+		return nil, internal(err)
+	}
+	return a, nil
+}

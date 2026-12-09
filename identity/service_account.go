@@ -324,6 +324,11 @@ func (id *Identity) DeleteAccount(ctx context.Context, p *Principal, confirmEmai
 	if NormalizeEmail(confirmEmail) != a.Email {
 		return invalidInput("type your email address to confirm")
 	}
+	if orgs, err := id.soleOwnerOf(ctx, a.ID); err != nil {
+		return internal(err)
+	} else if len(orgs) > 0 {
+		return ErrLastOwner
+	}
 	err = id.store.InTx(ctx, func(ctx context.Context) error {
 		if id.hooks.OnDeleteAccount != nil {
 			if err := id.hooks.OnDeleteAccount(ctx, a.clone()); err != nil {

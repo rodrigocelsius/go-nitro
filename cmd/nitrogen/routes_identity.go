@@ -8,7 +8,7 @@ import (
 // identityRoutes are the routes identity's Mount registers (relative to its
 // prefix); identityAdminRoutes are MountAdmin's. TestIdentityRouteTables
 // keeps both in step with identity/http.go and identity/admin.go. Routes
-// behind a Config switch or option (/login/email*, /oauth/*, passkeys) are listed: the scan cannot see it.
+// behind a Config switch or option (/login/email*, /oauth/*, passkeys, orgs) are listed: the scan cannot see it.
 var identityRoutes = [][2]string{
 	{"POST", "/register"}, {"POST", "/verify-email"}, {"POST", "/verify-email/resend"},
 	{"POST", "/login"}, {"POST", "/refresh"}, {"POST", "/password/forgot"}, {"POST", "/password/reset"},
@@ -24,6 +24,13 @@ var identityRoutes = [][2]string{
 	{"GET", "/mfa"}, {"POST", "/mfa/totp"}, {"POST", "/mfa/totp/confirm"}, {"DELETE", "/mfa/totp"},
 	{"POST", "/mfa/recovery-codes"},
 	{"GET", "/sessions"}, {"DELETE", "/sessions/:id"},
+	// orgs_http.go (WithOrganizations)
+	{"POST", "/orgs"}, {"GET", "/orgs"}, {"GET", "/orgs/:org"}, {"PATCH", "/orgs/:org"},
+	{"GET", "/orgs/:org/members"}, {"DELETE", "/orgs/:org/members/:account"},
+	{"POST", "/orgs/:org/members/:account/roles"}, {"DELETE", "/orgs/:org/members/:account/roles/:role"},
+	{"GET", "/orgs/:org/invitations"}, {"POST", "/orgs/:org/invitations"}, {"DELETE", "/orgs/:org/invitations/:id"},
+	{"GET", "/orgs/:org/api-keys"}, {"POST", "/orgs/:org/api-keys"}, {"DELETE", "/orgs/:org/api-keys/:id"},
+	{"POST", "/invitations/info"}, {"POST", "/invitations/register"}, {"POST", "/invitations/accept"},
 }
 
 var identityAdminRoutes = [][2]string{

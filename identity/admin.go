@@ -33,7 +33,7 @@ func (id *Identity) MountAdmin(app *nitro.App, prefix, perm string) {
 	if prefix == "/" {
 		prefix = ""
 	}
-	g := app.Group(prefix, id.Middleware(), authz.Can(perm))
+	g := app.Group(prefix, id.sessionOnly(), authz.Can(perm))
 	g.Get("/accounts", id.handle(id.hAdminFind))
 	g.Get("/accounts/:id", id.handle(id.hAdminGet))
 	g.Post("/accounts/:id/roles", id.handle(id.hAdminAssign))

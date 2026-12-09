@@ -102,6 +102,41 @@ type Store interface {
 	// other gets ErrRecordNotFound.
 	ConsumeChallenge(ctx context.Context, hash string, now time.Time) (*Challenge, error)
 
+	// CreateOrg stores an organization.
+	CreateOrg(ctx context.Context, o *Organization) error
+	// OrgByID finds an organization (ErrRecordNotFound).
+	OrgByID(ctx context.Context, id string) (*Organization, error)
+	// UpdateOrg writes the organization's Name and UpdatedAt.
+	UpdateOrg(ctx context.Context, o *Organization) error
+	// TenantRoles lists the role assignments in tenantID, by account then role.
+	TenantRoles(ctx context.Context, tenantID string) ([]RoleAssignment, error)
+
+	// CreateInvitation stores an invitation and deletes the pending ones
+	// for the same organization and e-mail address.
+	CreateInvitation(ctx context.Context, inv *Invitation) error
+	// InvitationByHash finds an invitation by the hash of its token.
+	InvitationByHash(ctx context.Context, hash string) (*Invitation, error)
+	// InvitationsOf lists the organization's pending invitations, oldest first.
+	InvitationsOf(ctx context.Context, orgID string) ([]*Invitation, error)
+	// AcceptInvitation marks a pending invitation accepted at now,
+	// reporting whether it did (one winner under concurrency).
+	AcceptInvitation(ctx context.Context, id string, now time.Time) (bool, error)
+	// DeleteInvitation removes a pending invitation of the organization
+	// (ErrRecordNotFound when there is none with that id).
+	DeleteInvitation(ctx context.Context, orgID, id string) error
+
+	// CreateAPIKey stores an API key.
+	CreateAPIKey(ctx context.Context, k *APIKey) error
+	// APIKeyByHash finds an API key by the hash of its secret.
+	APIKeyByHash(ctx context.Context, hash string) (*APIKey, error)
+	// APIKeysOf lists the organization's keys that are not revoked, oldest first.
+	APIKeysOf(ctx context.Context, orgID string) ([]*APIKey, error)
+	// RevokeAPIKey revokes an unrevoked key of the organization at now
+	// (ErrRecordNotFound when there is none with that id).
+	RevokeAPIKey(ctx context.Context, orgID, id string, now time.Time) error
+	// TouchAPIKey sets the key's LastUsedAt.
+	TouchAPIKey(ctx context.Context, id string, now time.Time) error
+
 	// RecordEvent appends e to the account's audit trail (Config.Audit).
 	RecordEvent(ctx context.Context, e Event) error
 	// ListEvents returns the account's newest events, at most limit.

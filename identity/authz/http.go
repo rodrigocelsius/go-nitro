@@ -86,6 +86,10 @@ func From(c *nitro.Ctx) (*Subject, error) {
 	return s, nil
 }
 
+// Set makes s the Subject of the request: From returns it instead of
+// building one from the claims (API keys, service credentials).
+func Set(c *nitro.Ctx, s *Subject) { c.Set(subjectLocal, s) }
+
 type subjectKey struct{}
 
 // WithSubject stores s in ctx, for checks outside a request (jobs, tests).

@@ -66,9 +66,27 @@ chave forjada, assinatura adulterada, desafio de outra cerimônia, replay, clone
 
 ## F6.5 — Organizações e API keys
 
-- [ ] Organizações = tenants: criar, renomear, listar as minhas; membros com papel; convites por e-mail (token de uso único) com cadastro ou aceite.
-- [ ] API keys por organização com permissões (escopos), prefixo `nk_`, hash, dica, expiração, revogação, `last_used_at`; aceitas no `Middleware()` como bearer.
-- [ ] Rotas `{prefix}/orgs*` protegidas por `authz` (`orgs.manage`, `members.manage`, `api_keys.manage`).
+- [x] Organizações = tenants: criar, renomear, listar as minhas; membros com papel; convites por e-mail (token de uso único) com cadastro ou aceite.
+- [x] API keys por organização com permissões (escopos), prefixo `nk_`, hash, dica, expiração, revogação, `last_used_at`; aceitas no `Middleware()` como bearer.
+- [x] Rotas `{prefix}/orgs*` protegidas por `authz` (`orgs.manage`, `members.manage`, `api_keys.manage`).
+
+Notas (F6.5): `identity.WithOrganizations("owner")` exige `WithAuthorizer`, as permissões de
+`identity.OrgResources()` declaradas e o papel de dono concedendo as três (o `New` falha caso contrário). A
+organização é um tenant: membros são atribuições de papel com `tenant_id` = id da organização, então troca de
+tenant, `authz` e `c.TenantID()` não mudaram. Quem não é membro recebe `404` (não `403`) para não revelar ids;
+criação limitada a 10/h por conta. Convites: segredo de 256 bits (só o SHA-256), 7 dias
+(`IDENTITY_INVITATION_TTL`), um novo convite substitui o pendente do mesmo endereço, máximo 100 pendentes, e-mail
+sujeito ao limite por endereço; aceite exige sessão com o endereço convidado verificado, ou cadastro pelo convite
+(conta já verificada, hook `OnRegister`); o aceite é um UPDATE condicional (uma vence). Sem escalada: convidar,
+dar papel ou remover membro exige cobrir as permissões do papel (`Covers`); o último dono não sai, não perde o
+papel nem exclui a conta (`LAST_OWNER`). API keys: `nk_` + 256 bits, só hash e 4 últimos caracteres, permissões
+declaradas ou curinga de recurso que quem cria tem (nunca `*`), criação com sudo, máximo 100 ativas, expiração
+opcional, `last_used_at` no máximo 1×/min, cache com o TTL de sessão (revogação limpa o cache local). No
+`Middleware()` a chave vira `Principal{Kind: api_key}` sem usuário e um sujeito `authz` só com as permissões dela
+(`authz.PermissionSubject`); as rotas da conta e o admin usam um middleware só-sessão (`403 SESSION_REQUIRED`).
+Store ganhou 14 métodos e a migration `00004_orgs.sql`; suíte de conformidade (memória, SQLite, Postgres) cobre
+organizações, convites (substituição, aceite concorrente) e chaves; testes de serviço e HTTP cobrem ciclo de vida,
+escalada, convites expirados/substituídos/revogados, limite, chaves em rotas da aplicação, sudo e expiração.
 
 ## F6.6 — Casbin
 

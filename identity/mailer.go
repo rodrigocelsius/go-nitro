@@ -24,6 +24,7 @@ const (
 	MailLoginLink          = "login_link"
 	MailIdentityLinked     = "identity_linked"
 	MailPasskeyAdded       = "passkey_added"
+	MailInvitation         = "invitation"
 )
 
 // Message is one transactional e-mail.
@@ -73,6 +74,8 @@ type mailData struct {
 	Link     string
 	Code     string
 	Provider string
+	Org      string
+	Role     string
 }
 
 type mailTemplate struct {
@@ -131,6 +134,10 @@ var mailTemplates = map[string]map[string]mailTemplate{
 			"A passkey was added",
 			"Hello{{if .Name}} {{.Name}}{{end}},\n\nA passkey named \"{{.Provider}}\" can now sign in to your {{.App}} account.\nIf it was not you, remove it from your account and contact support now.\n",
 		},
+		MailInvitation: {
+			"You are invited to {{.Org}}",
+			"Hello,\n\nYou are invited to join {{.Org}} on {{.App}} as {{.Role}}:\n\n{{.Link}}\n\nSign in or create an account with this email address to accept. If you did not expect it, ignore this message.\n",
+		},
 		MailLoginLink: {
 			"Your sign-in link",
 			"Hello{{if .Name}} {{.Name}}{{end}},\n\nSign in to {{.App}}:\n\n{{.Link}}\n\nOr enter this code: {{.Code}}\n\nThe link and the code work once and expire soon. If you did not ask for them, ignore this message.\n",
@@ -184,6 +191,10 @@ var mailTemplates = map[string]map[string]mailTemplate{
 		MailPasskeyAdded: {
 			"Uma passkey foi adicionada",
 			"Olá{{if .Name}}, {{.Name}}{{end}}.\n\nUma passkey chamada \"{{.Provider}}\" agora pode entrar na sua conta no {{.App}}.\nSe não foi você, remova-a da sua conta e fale com o suporte agora.\n",
+		},
+		MailInvitation: {
+			"Você foi convidado para {{.Org}}",
+			"Olá.\n\nVocê foi convidado para entrar em {{.Org}} no {{.App}} como {{.Role}}:\n\n{{.Link}}\n\nEntre ou crie uma conta com este endereço de e-mail para aceitar. Se não esperava por isso, ignore esta mensagem.\n",
 		},
 		MailLoginLink: {
 			"Seu link de acesso",

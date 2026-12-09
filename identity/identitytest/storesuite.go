@@ -603,6 +603,185 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		}
 	})
 
+	t.Run("Organizations", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		b := newAccount(t, s, "bia@example.com")
+		o := &identity.Organization{ID: nitrouuid.NewString(), Name: "Acme", CreatedBy: a.ID, CreatedAt: now, UpdatedAt: now}
+		if err := s.CreateOrg(ctx, o); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.OrgByID(ctx, o.ID)
+		if err != nil || got.Name != "Acme" || got.CreatedBy != a.ID || !got.CreatedAt.Equal(now) {
+			t.Fatalf("OrgByID = %+v, %v", got, err)
+		}
+		if _, err := s.OrgByID(ctx, nitrouuid.NewString()); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("missing org: %v", err)
+		}
+		if _, err := s.OrgByID(ctx, "not-a-uuid"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("bad id: %v", err)
+		}
+		got.Name, got.UpdatedAt = "Acme Inc", now.Add(time.Hour)
+		if err := s.UpdateOrg(ctx, got); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ = s.OrgByID(ctx, o.ID); got.Name != "Acme Inc" || !got.UpdatedAt.Equal(now.Add(time.Hour)) {
+			t.Fatalf("after UpdateOrg: %+v", got)
+		}
+		if err := s.UpdateOrg(ctx, &identity.Organization{ID: nitrouuid.NewString(), Name: "x"}); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("update missing: %v", err)
+		}
+		for _, r := range []struct{ acc, role, tenant string }{{b.ID, "member", o.ID}, {a.ID, "owner", o.ID}, {a.ID, "admin", o.ID}, {a.ID, "admin", ""}} {
+			if err := s.AssignRole(ctx, r.acc, r.role, r.tenant); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rows, err := s.TenantRoles(ctx, o.ID)
+		if err != nil || len(rows) != 3 {
+			t.Fatalf("TenantRoles = %+v, %v", rows, err)
+		}
+		first := a.ID
+		if b.ID < a.ID {
+			first = b.ID
+		}
+		if rows[0].AccountID != first || rows[0].TenantID != o.ID {
+			t.Fatalf("TenantRoles order: %+v", rows)
+		}
+		if first == a.ID && (rows[0].Role != "admin" || rows[1].Role != "owner") {
+			t.Fatalf("roles not sorted: %+v", rows)
+		}
+	})
+
+	t.Run("Invitations", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		o := &identity.Organization{ID: nitrouuid.NewString(), Name: "Acme", CreatedAt: now, UpdatedAt: now}
+		o2 := &identity.Organization{ID: nitrouuid.NewString(), Name: "Other", CreatedAt: now, UpdatedAt: now}
+		for _, x := range []*identity.Organization{o, o2} {
+			if err := s.CreateOrg(ctx, x); err != nil {
+				t.Fatal(err)
+			}
+		}
+		inv := func(org, email, hash string, at time.Time) *identity.Invitation {
+			return &identity.Invitation{ID: nitrouuid.NewString(), OrgID: org, Email: email, Role: "member", Hash: hash, InvitedBy: a.ID, ExpiresAt: at.Add(time.Hour), CreatedAt: at}
+		}
+		i1 := inv(o.ID, "bia@example.com", "h1", now)
+		i2 := inv(o.ID, "cid@example.com", "h2", now.Add(time.Second))
+		i3 := inv(o2.ID, "bia@example.com", "h3", now)
+		for _, x := range []*identity.Invitation{i2, i1, i3} {
+			if err := s.CreateInvitation(ctx, x); err != nil {
+				t.Fatal(err)
+			}
+		}
+		list, err := s.InvitationsOf(ctx, o.ID)
+		if err != nil || len(list) != 2 || list[0].ID != i1.ID || list[1].ID != i2.ID {
+			t.Fatalf("InvitationsOf = %+v, %v", list, err)
+		}
+		// A new invitation to the same address replaces the pending one.
+		i4 := inv(o.ID, "bia@example.com", "h4", now.Add(2*time.Second))
+		if err := s.CreateInvitation(ctx, i4); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.InvitationByHash(ctx, "h1"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("replaced invitation: %v", err)
+		}
+		if _, err := s.InvitationByHash(ctx, "h3"); err != nil {
+			t.Fatalf("other org's invitation: %v", err)
+		}
+		got, err := s.InvitationByHash(ctx, "h4")
+		if err != nil || got.ID != i4.ID || got.OrgID != o.ID || got.Email != "bia@example.com" || got.Role != "member" || got.InvitedBy != a.ID || got.AcceptedAt != nil || !got.ExpiresAt.Equal(now.Add(2*time.Second+time.Hour)) {
+			t.Fatalf("InvitationByHash = %+v, %v", got, err)
+		}
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		wins := 0
+		for range 8 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if ok, err := s.AcceptInvitation(ctx, i4.ID, now); err == nil && ok {
+					mu.Lock()
+					wins++
+					mu.Unlock()
+				}
+			}()
+		}
+		wg.Wait()
+		if wins != 1 {
+			t.Fatalf("%d winners accepting one invitation", wins)
+		}
+		if got, _ := s.InvitationByHash(ctx, "h4"); got.AcceptedAt == nil {
+			t.Fatal("AcceptedAt not set")
+		}
+		if list, _ := s.InvitationsOf(ctx, o.ID); len(list) != 1 || list[0].ID != i2.ID {
+			t.Fatalf("accepted still pending: %+v", list)
+		}
+		if err := s.DeleteInvitation(ctx, o.ID, i4.ID); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("delete accepted: %v", err)
+		}
+		if err := s.DeleteInvitation(ctx, o2.ID, i2.ID); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("delete through another org: %v", err)
+		}
+		if err := s.DeleteInvitation(ctx, o.ID, i2.ID); err != nil {
+			t.Fatal(err)
+		}
+		if list, _ := s.InvitationsOf(ctx, o.ID); len(list) != 0 {
+			t.Fatalf("after delete: %+v", list)
+		}
+	})
+
+	t.Run("APIKeys", func(t *testing.T) {
+		s := newStore(t)
+		o := &identity.Organization{ID: nitrouuid.NewString(), Name: "Acme", CreatedAt: now, UpdatedAt: now}
+		o2 := &identity.Organization{ID: nitrouuid.NewString(), Name: "Other", CreatedAt: now, UpdatedAt: now}
+		for _, x := range []*identity.Organization{o, o2} {
+			if err := s.CreateOrg(ctx, x); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exp := now.Add(24 * time.Hour)
+		k1 := &identity.APIKey{ID: nitrouuid.NewString(), OrgID: o.ID, Name: "CI", Hash: "kh1", Hint: "abcd", Permissions: []string{"posts.read", "posts.write"}, CreatedBy: "acc", ExpiresAt: &exp, CreatedAt: now}
+		k2 := &identity.APIKey{ID: nitrouuid.NewString(), OrgID: o.ID, Name: "Bot", Hash: "kh2", Permissions: []string{"posts.read"}, CreatedAt: now.Add(time.Second)}
+		for _, k := range []*identity.APIKey{k2, k1} {
+			if err := s.CreateAPIKey(ctx, k); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := s.APIKeyByHash(ctx, "kh1")
+		if err != nil || got.ID != k1.ID || got.OrgID != o.ID || got.Name != "CI" || got.Hint != "abcd" || !slices.Equal(got.Permissions, k1.Permissions) ||
+			got.CreatedBy != "acc" || got.ExpiresAt == nil || !got.ExpiresAt.Equal(exp) || got.RevokedAt != nil || got.LastUsedAt != nil {
+			t.Fatalf("APIKeyByHash = %+v, %v", got, err)
+		}
+		if _, err := s.APIKeyByHash(ctx, "nope"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("missing key: %v", err)
+		}
+		list, err := s.APIKeysOf(ctx, o.ID)
+		if err != nil || len(list) != 2 || list[0].ID != k1.ID || list[1].ID != k2.ID {
+			t.Fatalf("APIKeysOf = %+v, %v", list, err)
+		}
+		if err := s.TouchAPIKey(ctx, k2.ID, now.Add(time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := s.APIKeyByHash(ctx, "kh2"); got.LastUsedAt == nil || !got.LastUsedAt.Equal(now.Add(time.Minute)) {
+			t.Fatalf("LastUsedAt = %v", got.LastUsedAt)
+		}
+		if err := s.RevokeAPIKey(ctx, o2.ID, k1.ID, now); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("revoke through another org: %v", err)
+		}
+		if err := s.RevokeAPIKey(ctx, o.ID, k1.ID, now); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.RevokeAPIKey(ctx, o.ID, k1.ID, now); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("revoke twice: %v", err)
+		}
+		if got, _ := s.APIKeyByHash(ctx, "kh1"); got.RevokedAt == nil {
+			t.Fatal("RevokedAt not set")
+		}
+		if list, _ := s.APIKeysOf(ctx, o.ID); len(list) != 1 || list[0].ID != k2.ID {
+			t.Fatalf("revoked still listed: %+v", list)
+		}
+	})
+
 	t.Run("Transactions", func(t *testing.T) {
 		s := newStore(t)
 		keep := newAccount(t, s, "keep@example.com")

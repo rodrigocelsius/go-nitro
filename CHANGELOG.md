@@ -40,6 +40,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   matters), with alerts by e-mail and other sessions signed out. Wrong codes are throttled per account.
   `Config.MFARequiredRoles` and `authz.MFARoles` keep roles out of sessions without a second factor.
   `identitytest.TOTPCode` for tests.
+- **`identity` organizations and API keys**: `identity.WithOrganizations("owner")` (with `WithAuthorizer` and
+  `identity.OrgResources()`) mounts `/orgs*` and `/invitations/*`: organizations are tenants, members are role
+  assignments, invitations by e-mail are single use (accept signed in, or register verified), nobody grants more
+  than they hold and the last owner stays. API keys (`nk_…`, hashed, scoped to declared permissions, expiring,
+  revocable) are accepted by `Middleware()` with an `authz` subject of exactly their permissions
+  (`authz.PermissionSubject`, `authz.Set`); account routes refuse them. Migration `00004_orgs.sql`.
 - **`identity` passkeys**: `identity.WithPasskeys(passkey.MustNew(passkey.FromIdentity(cfg)))` (submodule
   `identity/passkey`, go-webauthn) mounts `POST /login/passkey/begin` + `/finish` (discoverable credentials, no
   e-mail asked, user verification required, `amr` `hwk` counting as two factors) and `GET/POST/DELETE /passkeys`

@@ -24,6 +24,11 @@ import (
 //	POST   /oauth/:provider/link     GET /identities   DELETE /identities/:id   (WithOAuth)
 //	POST   /login/passkey/begin      POST /login/passkey/finish                (WithPasskeys)
 //	GET    /passkeys                 POST /passkeys/begin   POST /passkeys   DELETE /passkeys/:id
+//	POST   /orgs   GET /orgs   GET|PATCH /orgs/:org   GET /orgs/:org/members      (WithOrganizations)
+//	DELETE /orgs/:org/members/:account   POST|DELETE /orgs/:org/members/:account/roles[/:role]
+//	GET|POST /orgs/:org/invitations   DELETE /orgs/:org/invitations/:id
+//	GET|POST /orgs/:org/api-keys      DELETE /orgs/:org/api-keys/:id
+//	POST   /invitations/info         POST /invitations/register   POST /invitations/accept
 func (id *Identity) Mount(app *nitro.App, prefix string) {
 	prefix = "/" + strings.Trim(prefix, "/")
 	if prefix == "/" {
@@ -31,7 +36,7 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 	}
 	g := app.Group(prefix)
 	pub := id.limitIP()
-	auth := id.Middleware()
+	auth := id.sessionOnly()
 
 	g.Post("/register", id.handle(id.hRegister), pub)
 	g.Post("/verify-email", id.handle(id.hVerifyEmail), pub)
@@ -61,6 +66,9 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 		g.Post("/passkeys/begin", id.handle(id.hPasskeyBegin), auth)
 		g.Post("/passkeys", id.handle(id.hPasskeyFinish), auth)
 		g.Delete("/passkeys/:id", id.handle(id.hDeletePasskey), auth)
+	}
+	if id.orgs != nil {
+		id.mountOrgs(g, pub, auth)
 	}
 
 	g.Post("/logout", id.handle(id.hLogout), auth)

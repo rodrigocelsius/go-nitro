@@ -33,7 +33,9 @@ func PrincipalFromContext(ctx context.Context) *Principal {
 }
 
 // Middleware requires a signed-in caller: a bearer access token or the
-// session cookie. It fills the same request values as nitro.JWTMiddleware
+// session cookie; with WithOrganizations also an API key (Bearer nk_…),
+// whose Principal has Kind KindAPIKey, no account and the key's
+// permissions as its authz Subject. It fills the same request values as nitro.JWTMiddleware
 // (claims, user_id, email, roles, tenant_id), so c.Claims(), c.UserID(),
 // nitro.RequireRole and nitro.TenantMiddleware work unchanged.
 //
@@ -84,7 +86,11 @@ func (id *Identity) authenticate(c *nitro.Ctx) (*Principal, error) {
 	)
 	ctx := c.Context()
 	if tok := bearer(c); tok != "" {
-		p, err = id.AuthenticateBearer(ctx, tok)
+		if id.orgs != nil && strings.HasPrefix(tok, APIKeyPrefix) {
+			p, err = id.AuthenticateAPIKey(ctx, tok)
+		} else {
+			p, err = id.AuthenticateBearer(ctx, tok)
+		}
 	} else if v := c.Cookie(id.cfg.cookieName()); v != "" {
 		if !id.sameOrigin(c) {
 			return nil, ErrCrossOrigin
@@ -105,8 +111,33 @@ func (id *Identity) authenticate(c *nitro.Ctx) (*Principal, error) {
 	return p, nil
 }
 
+// sessionOnly is Middleware for the account routes: API keys are refused.
+func (id *Identity) sessionOnly() nitro.Handler {
+	return func(c *nitro.Ctx) error {
+		p, err := id.authenticate(c)
+		if err != nil {
+			return err
+		}
+		if p == nil {
+			return ErrUnauthenticated
+		}
+		return sessionPrincipal(p)
+	}
+}
+
 func (id *Identity) setPrincipal(c *nitro.Ctx, p *Principal) {
 	c.Set(principalLocal, p)
+	if p.Kind == KindAPIKey {
+		c.Set("claims", &domain.Claims{TenantID: p.TenantID})
+		c.Set("tenant_id", p.TenantID)
+		c.Set("api_key_id", p.APIKeyID)
+		if id.az != nil {
+			authz.Attach(c, id.az)
+			authz.Set(c, id.az.PermissionSubject("api_key:"+p.APIKeyID, p.TenantID, p.Permissions))
+		}
+		c.SetRequestContext(context.WithValue(c.RequestContext(), principalCtxKey{}, p))
+		return
+	}
 	c.Set("claims", &domain.Claims{UserID: p.AccountID, Email: p.Email, Roles: p.Roles, TenantID: p.TenantID})
 	c.Set("user_id", p.AccountID)
 	c.Set("email", p.Email)

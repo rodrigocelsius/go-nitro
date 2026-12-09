@@ -320,6 +320,17 @@ func roleKey(roles []string) string {
 	return strings.Join(slices.Compact(s), "\x00")
 }
 
+func (g *grants) add(p string) {
+	switch res, act, _ := strings.Cut(p, "."); {
+	case p == Wildcard:
+		g.all = true
+	case act == Wildcard:
+		g.res[res] = true
+	default:
+		g.exact[p] = true
+	}
+}
+
 func (a *Authorizer) resolve(roles []string) *grants {
 	key := roleKey(roles)
 	if g, ok := a.cache.Load(key); ok {
@@ -332,14 +343,7 @@ func (a *Authorizer) resolve(roles []string) *grants {
 			g.bypass = true
 		}
 		for _, p := range a.roles[r] {
-			switch res, act, _ := strings.Cut(p, "."); {
-			case p == Wildcard:
-				g.all = true
-			case act == Wildcard:
-				g.res[res] = true
-			default:
-				g.exact[p] = true
-			}
+			g.add(p)
 		}
 	}
 	a.mu.RUnlock()
@@ -360,6 +364,9 @@ type Subject struct {
 	Roles    []string
 	// AMR lists the authentication methods of the session ("pwd", "otp", …).
 	AMR []string
+	// Scoped marks a Subject built by PermissionSubject: its permissions
+	// are its own, not its roles'.
+	Scoped bool
 
 	az *Authorizer
 	g  *grants
@@ -368,6 +375,19 @@ type Subject struct {
 // Subject builds a Subject; its permissions come from roles.
 func (a *Authorizer) Subject(id, email, tenantID string, roles, amr []string) *Subject {
 	return &Subject{ID: id, Email: email, TenantID: tenantID, Roles: slices.Clone(roles), AMR: slices.Clone(amr), az: a, g: a.resolve(roles)}
+}
+
+// PermissionSubject builds a Subject that holds exactly perms and no role
+// (an API key, a service): undefined permissions are ignored and "*" is
+// not granted.
+func (a *Authorizer) PermissionSubject(id, tenantID string, perms []string) *Subject {
+	g := &grants{res: map[string]bool{}, exact: map[string]bool{}}
+	for _, p := range perms {
+		if p != Wildcard && a.perms.Has(p) {
+			g.add(p)
+		}
+	}
+	return &Subject{ID: id, TenantID: tenantID, Scoped: true, az: a, g: g}
 }
 
 // Can reports whether the role permissions cover perm. "res.*" and "*"

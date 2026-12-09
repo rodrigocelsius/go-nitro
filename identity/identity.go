@@ -41,6 +41,8 @@ type Identity struct {
 	azCache  *azCache
 	oauth    map[string]nitro.OAuthProvider
 	webauthn WebAuthn
+	orgs     *orgsOptions
+	keyCache *apiKeyCache
 
 	dummyOnce sync.Once
 	dummyHash string
@@ -83,7 +85,8 @@ func (id *Identity) Authorizer() *authz.Authorizer { return id.az }
 func WithLogger(l *slog.Logger) Option { return func(i *Identity) { i.log = l } }
 
 // WithMailTemplate overrides the subject and body (text/template, fields
-// .App .Name .Email .NewEmail .Link) of one mail kind in one locale.
+// .App .Name .Email .NewEmail .Link .Code .Provider .Org .Role) of one mail
+// kind in one locale.
 func WithMailTemplate(locale, kind, subject, body string) Option {
 	return func(i *Identity) {
 		if i.mails[locale] == nil {
@@ -147,6 +150,10 @@ func New(cfg Config, opts ...Option) (*Identity, error) {
 	id.verify.now = id.clock.Now
 	id.cache = newSessionCache(id.cfg.SessionCacheTTL)
 	id.azCache = newAZCache(id.cfg.SessionCacheTTL)
+	id.keyCache = newAPIKeyCache(id.cfg.SessionCacheTTL)
+	if err := id.validateOrgs(); err != nil {
+		return nil, err
+	}
 	return id, nil
 }
 

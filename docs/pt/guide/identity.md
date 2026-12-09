@@ -105,6 +105,12 @@ precisam vir da mesma origem (ou de `TrustedOrigins`).
 | `POST /oauth/:provider/link` · `GET /identities` · `DELETE /identities/:id` | `redirect` (sudo) · — · — (sudo) | `{"url"}` · provedores vinculados · `204` |
 | `POST /login/passkey/begin` · `/login/passkey/finish` | — · `ceremony`, `credential`, `remember`, `mode` | `{"ceremony", "options"}` · `200` credenciais (`WithPasskeys`) |
 | `GET /passkeys` · `POST /passkeys/begin` · `POST /passkeys` · `DELETE /passkeys/:id` | — · — (sudo) · `ceremony`, `credential`, `name` · — (sudo) | passkeys · `{"ceremony", "options"}` · `201` · `204` |
+| `POST /orgs` · `GET /orgs` · `GET`/`PATCH /orgs/:org` | `name` | organização · as minhas · uma (`WithOrganizations`) |
+| `GET /orgs/:org/members` · `DELETE /orgs/:org/members/:account` | — | membros com papéis · remove (ou sai) |
+| `POST /orgs/:org/members/:account/roles` · `DELETE …/roles/:role` | `role` | `204` |
+| `GET`/`POST /orgs/:org/invitations` · `DELETE …/invitations/:id` | `email`, `role` | pendentes · `201` · `204` |
+| `GET`/`POST /orgs/:org/api-keys` · `DELETE …/api-keys/:id` | `name`, `permissions`, `expires_at` (sudo) | chaves · `201` com `secret` (uma vez) · `204` |
+| `POST /invitations/info` · `/invitations/register` · `/invitations/accept` | `token` · `token`, `name`, `password` · `token` | organização, e-mail, papel · `201` conta · `200` organização |
 | `GET /.well-known/jwks.json` | — | chaves públicas (EdDSA) |
 
 Credenciais: `{"account", "session"}` e, no modo token, `access_token`, `refresh_token`, `token_type`,
@@ -115,7 +121,8 @@ Os erros usam o JSON de erro do framework com um `code`: `INVALID_CREDENTIALS`, 
 `TOO_MANY_ATTEMPTS` (com `Retry-After`), `TOKEN_INVALID`, `WEAK_PASSWORD`, `REAUTH_REQUIRED`, `SESSION_REVOKED`,
 `UNAUTHENTICATED`, `CROSS_ORIGIN_REJECTED`, `MFA_REQUIRED`, `MFA_INVALID_CODE`, `MFA_ALREADY_ENABLED`,
 `MFA_NOT_ENABLED`, `EMAIL_TAKEN`, `INVALID_INPUT`, `LAST_SIGN_IN_METHOD`, `PASSKEY_INVALID`, `PASSKEY_EXISTS`,
-`PASSKEY_LIMIT`.
+`PASSKEY_LIMIT`, `LAST_OWNER`, `ALREADY_MEMBER`, `INVITATION_EMAIL_MISMATCH`, `INVITATION_LIMIT`, `API_KEY_LIMIT`,
+`SESSION_REQUIRED`.
 
 ## Sessões
 
@@ -220,6 +227,40 @@ await post("/auth/login/passkey/finish", {ceremony: r.ceremony, credential: a.to
 - Até 20 passkeys por conta; cada uma adicionada manda um e-mail ao dono (`passkey_added`). Remover exige sudo e
   mantém a última forma de entrar. As passkeys ficam em `auth_passkeys` (migration `00003`).
 
+## Organizações e API keys
+
+```go
+perms := authz.Define(append(identity.OrgResources(), authz.Resource("posts", "read", "write"))...)
+az := authz.MustNew(perms, authz.Roles{
+    "owner":  {"orgs.*", "members.*", "api_keys.*", "posts.*"},
+    "admin":  {"members.manage", "posts.*"},
+    "member": {"posts.read"},
+})
+id, _ := identity.New(cfg.Identity, identity.WithAuthorizer(az), identity.WithOrganizations("owner"))
+```
+
+Uma organização é um tenant: o id dela é o `tenant_id` dos papéis dos membros, então `POST /auth/tenant`, as
+checagens do `authz` e `c.TenantID()` funcionam como em [authorization.md](authorization.md). O `New` falha se o
+papel de dono não conceder `orgs.manage`, `members.manage` e `api_keys.manage`.
+
+- **Criar:** qualquer conta logada (10 por hora) cria uma e vira dona. Os membros a veem em `GET /auth/orgs`; os
+  demais recebem `404` para o id dela.
+- **Convidar:** quem tem `members.manage` manda `{email, role}`; o e-mail leva `{AppURL}/invitations/accept?token=…`
+  (uso único, 7 dias, `IDENTITY_INVITATION_TTL`; um novo convite ao endereço substitui o anterior). A página mostra
+  `POST /auth/invitations/info` e depois `POST /auth/invitations/accept` (logado com o endereço convidado,
+  verificado) ou `POST /auth/invitations/register {token, name, password}` (cria a conta, já verificada, e entra).
+- **Papéis:** ninguém concede um papel com permissões que não tem, nem remove um membro que tem mais. O último dono
+  não sai, não perde o papel e não exclui a conta (`409 LAST_OWNER`).
+- **API keys:** `api_keys.manage` mais sudo cria chaves `nk_…` com parte das permissões de quem cria
+  (`posts.read`, `posts.*`; nunca `*`), com expiração opcional. O segredo aparece uma vez; só ficam o SHA-256 e os
+  4 últimos caracteres. `id.Middleware()` aceita `Authorization: Bearer nk_…`: a requisição recebe a organização
+  como tenant, `identity.PrincipalFrom(c).APIKeyID`, nenhum id de usuário e um sujeito `authz` com exatamente as
+  permissões da chave. As rotas da conta respondem `403 SESSION_REQUIRED` a chaves. A revogação chega às outras
+  réplicas em até `IDENTITY_SESSION_CACHE_TTL`; `last_used_at` é gravado no máximo uma vez por minuto.
+
+Tabelas `auth_orgs`, `auth_invitations` e `auth_api_keys` (migration `00004`); os membros são linhas de
+`auth_role_assignments`.
+
 ## MFA (TOTP)
 
 1. `POST /auth/mfa/totp` (sudo) devolve `secret`, `uri` (mostre como QR code) e `setup_token`.
@@ -293,6 +334,8 @@ Cada item aponta o teste que o cobre (em `identity/`, salvo indicação), agrupa
 | V6 | TOTP conforme a RFC 6238, uso único (também concorrente), ±1 passo, limitado | `otp: TestRFC6238Vectors`, `TestVerifyWindowAndReplay`; `TestMFAFlow`, `TestMFAConcurrentCode`, `TestMFABruteForceAndDrift` |
 | V6 | Segredos de MFA cifrados e presos à conta; códigos de recuperação com hash e de uso único | `TestSealBindsAccountAndPurpose`, `TestMFAChallengeIntegrity`, `TestMFAFlow`, `sqlstore: TestMFAOnPostgres` |
 | V6 | Passkeys resistentes a phishing: presas à origem e ao RP ID, verificação do usuário, cerimônias de uso único, detecção de clone | `passkey: TestSignInAttacks`, `TestRegistrationAttacks`, `TestCounterDetectsClones`; `TestPasskeyCeremonies`, `TestPasskeyRegistrationBinding` |
+| V8 | Organizações: membros só veem as suas; sem escalada por convites, papéis ou API keys; o último dono fica | `TestOrgLifecycle`, `TestInvitationEdges`, `TestAPIKeys` |
+| V8 | API keys: aleatórias, com hash, limitadas a permissões declaradas, revogáveis, com expiração, recusadas nas rotas da conta | `TestAPIKeys`, `TestOrgsHTTP` |
 | V6 | Reautenticação antes de ações sensíveis | `TestHTTPSudoAndSessions`, `TestSudoAndEmailChange`, `TestPasswordConfirmThrottle` |
 | V7 | Tokens de sessão aleatórios, com hash em repouso; cookie `HttpOnly`, `Secure`, `SameSite`, `__Host-` | `TestTokensAndSessionTokens`, `TestHTTPProductionCookieAttributes` |
 | V7 | Timeouts de inatividade e absoluto; logout e logout em todos os dispositivos | `TestSessionTimeouts`, `TestLogoutAndLogoutAll` |

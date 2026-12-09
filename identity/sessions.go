@@ -37,6 +37,10 @@ type Principal struct {
 	Kind         SessionKind
 	AMR          []string
 	AuthzVersion int64
+	// APIKeyID and Permissions describe an API key caller (Kind KindAPIKey):
+	// AccountID and SessionID are empty and TenantID is the organization.
+	APIKeyID    string
+	Permissions []string
 }
 
 // newSession builds (does not store) a session for a at now.

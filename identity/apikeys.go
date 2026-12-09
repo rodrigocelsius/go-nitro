@@ -1,0 +1,216 @@
+package identity
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
+)
+
+// APIKeyInput describes a new API key.
+type APIKeyInput struct {
+	Name string
+	// Permissions the key holds: declared permissions ("posts.read") or
+	// resource wildcards ("posts.*") the caller holds too; not "*".
+	Permissions []string
+	// ExpiresAt, when set, must be in the future.
+	ExpiresAt *time.Time
+}
+
+// NewAPIKey is a created key and its secret, shown once.
+type NewAPIKey struct {
+	*APIKey
+	Secret string `json:"secret"`
+}
+
+// CreateAPIKey mints an API key for the organization (api_keys.manage and
+// sudo). The caller must hold every permission given to the key.
+func (id *Identity) CreateAPIKey(ctx context.Context, p *Principal, orgID string, in APIKeyInput, m Meta) (*NewAPIKey, error) {
+	ctx, sp := span(ctx, "create_api_key")
+	defer sp.End()
+	sc, err := id.inOrg(ctx, p, orgID)
+	if err != nil {
+		return nil, err
+	}
+	if err := sc.require(PermAPIKeysManage); err != nil {
+		return nil, err
+	}
+	if _, err := id.requireSudo(ctx, p); err != nil {
+		return nil, err
+	}
+	name, ok := normalizeName(in.Name)
+	if !ok || name == "" {
+		return nil, invalidInput("name is required, up to 100 characters")
+	}
+	perms := slices.Compact(slices.Sorted(slices.Values(in.Permissions)))
+	if len(perms) == 0 || len(perms) > 100 {
+		return nil, invalidInput("permissions: give between 1 and 100")
+	}
+	for _, perm := range perms {
+		if perm == authz.Wildcard || !id.az.Permissions().Has(perm) {
+			return nil, invalidInput("unknown permission " + perm)
+		}
+		if !sc.subject.Can(perm) {
+			return nil, ErrForbidden
+		}
+	}
+	now := id.now()
+	if in.ExpiresAt != nil && !in.ExpiresAt.After(now) {
+		return nil, invalidInput("expires_at must be in the future")
+	}
+	keys, err := id.store.APIKeysOf(ctx, orgID)
+	if err != nil {
+		return nil, internal(err)
+	}
+	if len(keys) >= MaxAPIKeys {
+		return nil, ErrAPIKeyLimit
+	}
+	secret := APIKeyPrefix + randomToken()
+	k := &APIKey{
+		ID: newID(), OrgID: orgID, Name: name, Hash: hashSecret(secret), Hint: secret[len(secret)-4:],
+		Permissions: perms, CreatedBy: sc.account.ID, ExpiresAt: timePtr(in.ExpiresAt), CreatedAt: now,
+	}
+	if k.ExpiresAt != nil {
+		u := k.ExpiresAt.UTC()
+		k.ExpiresAt = &u
+	}
+	err = id.store.InTx(ctx, func(ctx context.Context) error {
+		if err := id.store.CreateAPIKey(ctx, k); err != nil {
+			return err
+		}
+		id.emit(ctx, Event{Type: EventAPIKeyCreated, AccountID: sc.account.ID, SessionID: p.SessionID, IP: m.IP, UserAgent: m.UserAgent, TenantID: orgID, Reason: k.ID})
+		return nil
+	})
+	if err != nil {
+		return nil, internal(err)
+	}
+	return &NewAPIKey{APIKey: k, Secret: secret}, nil
+}
+
+// APIKeys lists the organization's keys that are not revoked (api_keys.manage).
+func (id *Identity) APIKeys(ctx context.Context, p *Principal, orgID string) ([]*APIKey, error) {
+	sc, err := id.inOrg(ctx, p, orgID)
+	if err != nil {
+		return nil, err
+	}
+	if err := sc.require(PermAPIKeysManage); err != nil {
+		return nil, err
+	}
+	keys, err := id.store.APIKeysOf(ctx, orgID)
+	if err != nil {
+		return nil, internal(err)
+	}
+	if keys == nil {
+		keys = []*APIKey{}
+	}
+	return keys, nil
+}
+
+// RevokeAPIKey revokes one of the organization's keys (api_keys.manage).
+// Other replicas stop accepting it within Config.SessionCacheTTL.
+func (id *Identity) RevokeAPIKey(ctx context.Context, p *Principal, orgID, keyID string, m Meta) error {
+	sc, err := id.inOrg(ctx, p, orgID)
+	if err != nil {
+		return err
+	}
+	if err := sc.require(PermAPIKeysManage); err != nil {
+		return err
+	}
+	err = id.store.InTx(ctx, func(ctx context.Context) error {
+		err := id.store.RevokeAPIKey(ctx, orgID, keyID, id.now())
+		if errors.Is(err, ErrRecordNotFound) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		id.emit(ctx, Event{Type: EventAPIKeyRevoked, AccountID: sc.account.ID, SessionID: p.SessionID, IP: m.IP, UserAgent: m.UserAgent, TenantID: orgID, Reason: keyID})
+		return nil
+	})
+	id.keyCache.clear()
+	return internal(err)
+}
+
+func validAPIKeyShape(s string) bool {
+	rest, ok := strings.CutPrefix(s, APIKeyPrefix)
+	return ok && validTokenShape(rest)
+}
+
+// AuthenticateAPIKey resolves an API key (Bearer nk_…) to a Principal of
+// kind KindAPIKey. Lookups are cached for Config.SessionCacheTTL.
+func (id *Identity) AuthenticateAPIKey(ctx context.Context, secret string) (*Principal, error) {
+	if id.orgs == nil || !validAPIKeyShape(secret) {
+		return nil, ErrUnauthenticated
+	}
+	now := id.now()
+	h := hashSecret(secret)
+	k, ok := id.keyCache.get(h, now)
+	if !ok {
+		var err error
+		k, err = id.store.APIKeyByHash(ctx, h)
+		if errors.Is(err, ErrRecordNotFound) {
+			return nil, ErrUnauthenticated
+		}
+		if err != nil {
+			return nil, internal(err)
+		}
+		id.keyCache.put(h, k, now)
+	}
+	if !k.Active(now) {
+		return nil, ErrUnauthenticated
+	}
+	if k.LastUsedAt == nil || now.Sub(*k.LastUsedAt) >= apiKeyTouchEvery {
+		if err := id.store.TouchAPIKey(ctx, k.ID, now); err != nil {
+			id.log.Error("identity: touch api key", "err", err)
+		}
+		k.LastUsedAt = &now
+	}
+	return &Principal{Kind: KindAPIKey, APIKeyID: k.ID, TenantID: k.OrgID, Permissions: slices.Clone(k.Permissions)}, nil
+}
+
+// apiKeyCache remembers API key lookups for a short TTL.
+type apiKeyCache struct {
+	mu  sync.Mutex
+	ttl time.Duration
+	m   map[string]cachedKey
+}
+
+type cachedKey struct {
+	k       *APIKey
+	fetched time.Time
+}
+
+const apiKeyCacheMax = 10_000
+
+func newAPIKeyCache(ttl time.Duration) *apiKeyCache {
+	return &apiKeyCache{ttl: ttl, m: map[string]cachedKey{}}
+}
+
+func (c *apiKeyCache) get(hash string, now time.Time) (*APIKey, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.m[hash]
+	if !ok || now.Sub(e.fetched) >= c.ttl {
+		return nil, false
+	}
+	return e.k, true
+}
+
+func (c *apiKeyCache) put(hash string, k *APIKey, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.m) >= apiKeyCacheMax {
+		clear(c.m)
+	}
+	c.m[hash] = cachedKey{k: k, fetched: now}
+}
+
+func (c *apiKeyCache) clear() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	clear(c.m)
+}

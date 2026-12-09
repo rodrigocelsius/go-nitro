@@ -108,6 +108,8 @@ type Config struct {
 	// OAuthDisableSignUp keeps OAuth sign-in (WithOAuth) to accounts that
 	// exist already: unknown provider users get ?error=signup_disabled.
 	OAuthDisableSignUp bool `env:"IDENTITY_OAUTH_DISABLE_SIGNUP"`
+	// InvitationTTL bounds organization invitations. Default 168h (7 days).
+	InvitationTTL time.Duration `env:"IDENTITY_INVITATION_TTL"`
 
 	// SMTPURL configures the SMTP mailer: smtp://user:pass@host:587 (STARTTLS)
 	// or smtps://user:pass@host:465 (TLS). Without it, mails go to the log.
@@ -144,6 +146,8 @@ type Links struct {
 	EmailLogin    string `env:"IDENTITY_LINK_EMAIL_LOGIN"`    // default /login/email
 	// OAuthError receives ?error= when an OAuth callback has no valid state.
 	OAuthError string `env:"IDENTITY_LINK_OAUTH_ERROR"` // default /login
+	// AcceptInvitation receives organization invitations (WithOrganizations).
+	AcceptInvitation string `env:"IDENTITY_LINK_ACCEPT_INVITATION"` // default /invitations/accept
 }
 
 // Signing algorithms.
@@ -222,6 +226,10 @@ func (c *Config) applyDefaults() {
 	if c.Links.OAuthError == "" {
 		c.Links.OAuthError = "/login"
 	}
+	if c.Links.AcceptInvitation == "" {
+		c.Links.AcceptInvitation = "/invitations/accept"
+	}
+	def(&c.InvitationTTL, 7*24*time.Hour)
 	c.Password.applyDefaults()
 	if c.HIBP && c.Password.Breached == nil {
 		c.Password.Breached = HIBP()

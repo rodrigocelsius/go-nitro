@@ -61,6 +61,8 @@ const (
 	KindCookie SessionKind = "cookie"
 	// KindToken: an API or mobile client holding an access JWT and a refresh token.
 	KindToken SessionKind = "token"
+	// KindAPIKey: an organization API key (Principal only; no session).
+	KindAPIKey SessionKind = "api_key"
 )
 
 // Authentication method references (RFC 8176) recorded in Session.AMR.

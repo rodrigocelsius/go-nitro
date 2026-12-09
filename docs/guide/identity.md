@@ -105,6 +105,12 @@ come from the same origin (or `TrustedOrigins`).
 | `POST /oauth/:provider/link` · `GET /identities` · `DELETE /identities/:id` | `redirect` (sudo) · — · — (sudo) | `{"url"}` · linked providers · `204` |
 | `POST /login/passkey/begin` · `/login/passkey/finish` | — · `ceremony`, `credential`, `remember`, `mode` | `{"ceremony", "options"}` · `200` credentials (`WithPasskeys`) |
 | `GET /passkeys` · `POST /passkeys/begin` · `POST /passkeys` · `DELETE /passkeys/:id` | — · — (sudo) · `ceremony`, `credential`, `name` · — (sudo) | passkeys · `{"ceremony", "options"}` · `201` · `204` |
+| `POST /orgs` · `GET /orgs` · `GET`/`PATCH /orgs/:org` | `name` | organization · mine · one (`WithOrganizations`) |
+| `GET /orgs/:org/members` · `DELETE /orgs/:org/members/:account` | — | members with roles · remove (or leave) |
+| `POST /orgs/:org/members/:account/roles` · `DELETE …/roles/:role` | `role` | `204` |
+| `GET`/`POST /orgs/:org/invitations` · `DELETE …/invitations/:id` | `email`, `role` | pending · `201` · `204` |
+| `GET`/`POST /orgs/:org/api-keys` · `DELETE …/api-keys/:id` | `name`, `permissions`, `expires_at` (sudo) | keys · `201` with `secret` (once) · `204` |
+| `POST /invitations/info` · `/invitations/register` · `/invitations/accept` | `token` · `token`, `name`, `password` · `token` | org, e-mail, role · `201` account · `200` org |
 | `GET /.well-known/jwks.json` | — | public keys (EdDSA) |
 
 Credentials: `{"account", "session"}` plus, in token mode, `access_token`, `refresh_token`, `token_type`,
@@ -115,7 +121,8 @@ Errors use the framework's JSON error with a `code`: `INVALID_CREDENTIALS`, `EMA
 `TOO_MANY_ATTEMPTS` (with `Retry-After`), `TOKEN_INVALID`, `WEAK_PASSWORD`, `REAUTH_REQUIRED`, `SESSION_REVOKED`,
 `UNAUTHENTICATED`, `CROSS_ORIGIN_REJECTED`, `MFA_REQUIRED`, `MFA_INVALID_CODE`, `MFA_ALREADY_ENABLED`,
 `MFA_NOT_ENABLED`, `EMAIL_TAKEN`, `INVALID_INPUT`, `LAST_SIGN_IN_METHOD`, `PASSKEY_INVALID`, `PASSKEY_EXISTS`,
-`PASSKEY_LIMIT`.
+`PASSKEY_LIMIT`, `LAST_OWNER`, `ALREADY_MEMBER`, `INVITATION_EMAIL_MISMATCH`, `INVITATION_LIMIT`, `API_KEY_LIMIT`,
+`SESSION_REQUIRED`.
 
 ## Sessions
 
@@ -218,6 +225,41 @@ await post("/auth/login/passkey/finish", {ceremony: r.ceremony, credential: a.to
 - Up to 20 passkeys per account; each one added sends the owner an e-mail (`passkey_added`). Removal needs sudo
   and keeps the last way to sign in. Passkeys live in `auth_passkeys` (migration `00003`).
 
+## Organizations and API keys
+
+```go
+perms := authz.Define(append(identity.OrgResources(), authz.Resource("posts", "read", "write"))...)
+az := authz.MustNew(perms, authz.Roles{
+    "owner":  {"orgs.*", "members.*", "api_keys.*", "posts.*"},
+    "admin":  {"members.manage", "posts.*"},
+    "member": {"posts.read"},
+})
+id, _ := identity.New(cfg.Identity, identity.WithAuthorizer(az), identity.WithOrganizations("owner"))
+```
+
+An organization is a tenant: its id is the `tenant_id` of its members' roles, so `POST /auth/tenant`, `authz`
+checks and `c.TenantID()` work as in [authorization.md](authorization.md). `New` fails unless the owner role
+grants `orgs.manage`, `members.manage` and `api_keys.manage`.
+
+- **Create:** any signed-in account (10 per hour) creates one and becomes its owner. Members list it at
+  `GET /auth/orgs`; others get `404` for its id.
+- **Invite:** `members.manage` sends `{email, role}`; the e-mail carries `{AppURL}/invitations/accept?token=…`
+  (single use, 7 days, `IDENTITY_INVITATION_TTL`; a new invitation to the address replaces the old one). The page
+  shows `POST /auth/invitations/info`, then either `POST /auth/invitations/accept` (signed in with the invited,
+  verified address) or `POST /auth/invitations/register {token, name, password}` (creates the account, verified,
+  and joins).
+- **Roles:** nobody hands out a role with permissions they lack, or removes a member who holds more. The last owner
+  cannot leave, lose the role or delete the account (`409 LAST_OWNER`).
+- **API keys:** `api_keys.manage` plus sudo mints `nk_…` keys holding some of the caller's permissions
+  (`posts.read`, `posts.*`; never `*`), optionally expiring. The secret is shown once; only its SHA-256 and last 4
+  characters are kept. `id.Middleware()` accepts `Authorization: Bearer nk_…`: the request gets the organization
+  as tenant, `identity.PrincipalFrom(c).APIKeyID`, no user id and an `authz` subject with exactly the key's
+  permissions. Account routes answer `403 SESSION_REQUIRED` to keys. Revocation reaches other replicas within
+  `IDENTITY_SESSION_CACHE_TTL`; `last_used_at` is written at most once a minute.
+
+Tables `auth_orgs`, `auth_invitations` and `auth_api_keys` (migration `00004`); members are rows of
+`auth_role_assignments`.
+
 ## MFA (TOTP)
 
 1. `POST /auth/mfa/totp` (sudo) returns `secret`, `uri` (render it as a QR code) and `setup_token`.
@@ -302,4 +344,6 @@ Each item lists the test that covers it (`identity/` unless noted), grouped by t
 | V8 | Per-record policies (ownership) on routes and Resources | `authz: TestPolicies`, `TestResourceGuard`; `examples/v1/identity` |
 | V8 | Tenant isolation; roles per tenant; tenant admins confined | `TestTenantRolesAndSwitch`, `TestTenantIsolationOnResource`, `TestMountAdmin` |
 | V8 | Role changes reach live tokens; no privilege escalation by admins | `TestRoleChangesReachLiveTokens`, `authz: TestCoversPreventsEscalation` |
+| V8 | Organizations: members only see their own; no escalation through invitations, roles or API keys; the last owner stays | `TestOrgLifecycle`, `TestInvitationEdges`, `TestAPIKeys` |
+| V8 | API keys: random, hashed, scoped to declared permissions, revocable, expiring, refused on account routes | `TestAPIKeys`, `TestOrgsHTTP` |
 | V8 | Sensitive roles require MFA | `TestMFARoles`, `TestMFARequiredRoles`, `authz: TestBypassAndMFA` |
