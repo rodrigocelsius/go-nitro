@@ -408,6 +408,9 @@ func (s *Store) MessageByKey(ctx context.Context, tenantID, key string) (*webhoo
 }
 
 func (s *Store) Messages(ctx context.Context, q webhooks.MessageQuery) ([]*webhooks.Message, error) {
+	if q.EndpointID != "" {
+		return s.messagesTo(ctx, q)
+	}
 	qq := s.messages.Query().Where(s.m.TenantID.Eq(q.TenantID))
 	if q.EventType != "" {
 		qq = qq.Where(s.m.EventType.Eq(q.EventType))
@@ -432,6 +435,57 @@ func (s *Store) Messages(ctx context.Context, q webhooks.MessageQuery) ([]*webho
 		out = append(out, rows[i].message())
 	}
 	return out, nil
+}
+
+// messagesTo pages through an endpoint's deliveries (created with their
+// message, so the cursor is the same) and loads their messages.
+func (s *Store) messagesTo(ctx context.Context, q webhooks.MessageQuery) ([]*webhooks.Message, error) {
+	out := []*webhooks.Message{}
+	afterAt, afterID := q.AfterAt, q.AfterID
+	batch := max(q.Limit, 50)
+	for {
+		dq := s.deliveries.Query().Where(s.d.TenantID.Eq(q.TenantID)).Where(s.d.EndpointID.Eq(q.EndpointID))
+		if !q.Since.IsZero() {
+			dq = dq.Where(s.d.CreatedAt.Gte(utc(q.Since)))
+		}
+		if afterID != "" {
+			at := utc(afterAt)
+			dq = dq.Where(s.d.CreatedAt.Lt(at).Or(s.d.CreatedAt.Eq(at).And(s.d.MessageID.Lt(afterID))))
+		}
+		rows, err := s.deliveries.Find(ctx, dq.OrderBy(s.d.CreatedAt.OrderDesc(), s.d.MessageID.OrderDesc()).Take(batch))
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) == 0 {
+			return out, nil
+		}
+		ids := make([]string, len(rows))
+		for i := range rows {
+			ids[i] = rows[i].MessageID
+		}
+		msgs, err := s.messages.Find(ctx, s.messages.Query().Where(s.m.TenantID.Eq(q.TenantID)).Where(s.m.ID.In(ids...)))
+		if err != nil {
+			return nil, err
+		}
+		byID := make(map[string]*webhooks.Message, len(msgs))
+		for i := range msgs {
+			byID[msgs[i].ID] = msgs[i].message()
+		}
+		for i := range rows {
+			m := byID[rows[i].MessageID]
+			if m == nil || (q.EventType != "" && m.EventType != q.EventType) {
+				continue
+			}
+			out = append(out, m)
+			if q.Limit > 0 && len(out) == q.Limit {
+				return out, nil
+			}
+		}
+		if len(rows) < batch {
+			return out, nil
+		}
+		afterAt, afterID = rows[len(rows)-1].CreatedAt, rows[len(rows)-1].MessageID
+	}
 }
 
 func (s *Store) Deliveries(ctx context.Context, messageID string) ([]*webhooks.Delivery, error) {

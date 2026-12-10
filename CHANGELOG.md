@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - identity: `ImportTOTP` turns TOTP on with a secret the account already has, for migrations and provisioning.
 - billing: `SetPlans` replaces the catalog at run time (plans kept in the app's database), validated and synced
   before it takes effect.
+- webhooks: `MessageFilter.EndpointID` (and `GET /messages?endpoint_id=`) lists the messages sent to one endpoint,
+  for a per-endpoint delivery log.
 - billing: `Collect` charges an open invoice now with the saved payment method ("pay now"), one attempt a minute
   per invoice.
 

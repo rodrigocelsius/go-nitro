@@ -107,7 +107,7 @@ signing key).
 | `GET` · `PATCH` · `DELETE /endpoints/:id` | `webhooks.read` · `webhooks.manage` |
 | `POST /endpoints/:id/rotate-secret` · `/enable` · `/disable` · `/test` | `webhooks.manage` |
 | `POST /endpoints/:id/recover {"since"}` (sends again what failed since a date) | `webhooks.manage` |
-| `GET /messages?event_type=&since=&cursor=&limit=` · `GET /messages/:id` (with deliveries) | `webhooks.read` |
+| `GET /messages?event_type=&endpoint_id=&since=&cursor=&limit=` · `GET /messages/:id` (with deliveries) | `webhooks.read` |
 | `GET /messages/:id/attempts` · `POST /messages/:id/resend {"endpoint_id"}` | `webhooks.read` · `webhooks.manage` |
 
 The endpoint secret (`whsec_…`) is returned only by `POST /endpoints` and `rotate-secret`, with

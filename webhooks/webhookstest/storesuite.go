@@ -183,6 +183,32 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) webhooks.Store) {
 		if page, _ := s.Messages(ctx, q); len(page) != 0 {
 			t.Fatalf("past the end: %+v", page)
 		}
+		// By endpoint: only what was sent to it, newest first, with the cursor.
+		e1, e2 := newEndpoint(t, s, "t5", now), newEndpoint(t, s, "t5", now)
+		var to1 []*webhooks.Message
+		for i := range 4 {
+			at := now.Add(time.Duration(i) * time.Minute)
+			if i%2 == 0 {
+				m, _ := newMessage(t, s, "t5", "", at, e1, e2)
+				to1 = append(to1, m)
+			} else {
+				newMessage(t, s, "t5", "", at, e2)
+			}
+		}
+		page, err := s.Messages(ctx, webhooks.MessageQuery{TenantID: "t5", EndpointID: e1.ID, Limit: 1})
+		if err != nil || len(page) != 1 || page[0].ID != to1[1].ID {
+			t.Fatalf("endpoint page 1 = %+v, %v", page, err)
+		}
+		page, _ = s.Messages(ctx, webhooks.MessageQuery{TenantID: "t5", EndpointID: e1.ID, Limit: 5, AfterAt: page[0].CreatedAt, AfterID: page[0].ID})
+		if len(page) != 1 || page[0].ID != to1[0].ID {
+			t.Fatalf("endpoint page 2 = %+v", page)
+		}
+		if page, _ := s.Messages(ctx, webhooks.MessageQuery{TenantID: "t5", EndpointID: e2.ID}); len(page) != 4 {
+			t.Fatalf("endpoint 2: %d", len(page))
+		}
+		if page, _ := s.Messages(ctx, webhooks.MessageQuery{TenantID: "t1", EndpointID: e1.ID}); len(page) != 0 {
+			t.Fatalf("another tenant's endpoint: %d", len(page))
+		}
 	})
 
 	t.Run("Claim", func(t *testing.T) {

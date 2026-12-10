@@ -121,8 +121,10 @@ type Attempt struct {
 // MessageQuery selects a tenant's messages, newest first.
 type MessageQuery struct {
 	TenantID  string
-	EventType string    // "" = any
-	Since     time.Time // zero = any
+	EventType string // "" = any
+	// EndpointID keeps the messages sent to one endpoint ("" = any).
+	EndpointID string
+	Since      time.Time // zero = any
 	// After continues a listing: messages older than this (CreatedAt, ID).
 	AfterAt time.Time
 	AfterID string

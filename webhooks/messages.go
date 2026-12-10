@@ -13,8 +13,10 @@ import (
 
 // MessageFilter selects a tenant's messages.
 type MessageFilter struct {
-	EventType string    // "" = any
-	Since     time.Time // zero = any
+	EventType string // "" = any
+	// EndpointID keeps the messages sent to one endpoint ("" = any).
+	EndpointID string
+	Since      time.Time // zero = any
 	// Cursor continues a listing (MessagePage.Next); "" starts at the newest.
 	Cursor string
 	// Limit per page: 1–100, default 50.
@@ -66,7 +68,12 @@ func (w *Webhooks) Messages(ctx context.Context, tenantID string, f MessageFilte
 		limit = defaultPage
 	}
 	limit = min(limit, maxPage)
-	q := MessageQuery{TenantID: tenantID, EventType: f.EventType, Since: f.Since, Limit: limit + 1}
+	if f.EndpointID != "" {
+		if _, err := w.Endpoint(ctx, tenantID, f.EndpointID); err != nil {
+			return nil, err
+		}
+	}
+	q := MessageQuery{TenantID: tenantID, EventType: f.EventType, EndpointID: f.EndpointID, Since: f.Since, Limit: limit + 1}
 	if f.Cursor != "" {
 		at, id, err := decodeCursor(f.Cursor)
 		if err != nil {

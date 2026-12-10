@@ -263,9 +263,17 @@ func (m *MemoryStore) Messages(_ context.Context, q MessageQuery) ([]*Message, e
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cursor := &Message{CreatedAt: q.AfterAt, ID: q.AfterID}
+	sentTo := map[string]bool{}
+	if q.EndpointID != "" {
+		for _, d := range m.deliveries {
+			if d.EndpointID == q.EndpointID {
+				sentTo[d.MessageID] = true
+			}
+		}
+	}
 	var out []*Message
 	for _, msg := range m.messages {
-		if msg.TenantID != q.TenantID || (q.EventType != "" && msg.EventType != q.EventType) ||
+		if msg.TenantID != q.TenantID || (q.EventType != "" && msg.EventType != q.EventType) || (q.EndpointID != "" && !sentTo[msg.ID]) ||
 			(!q.Since.IsZero() && msg.CreatedAt.Before(q.Since)) || (q.AfterID != "" && !newer(cursor, msg)) {
 			continue
 		}

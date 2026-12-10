@@ -249,7 +249,8 @@ func (w *Webhooks) hRecover(c *nitro.Ctx, tenant string) error {
 }
 
 func (w *Webhooks) hMessages(c *nitro.Ctx, tenant string) error {
-	f := MessageFilter{EventType: strings.Clone(c.Query("event_type")), Cursor: strings.Clone(c.Query("cursor"))}
+	f := MessageFilter{EventType: strings.Clone(c.Query("event_type")), EndpointID: strings.Clone(c.Query("endpoint_id")),
+		Cursor: strings.Clone(c.Query("cursor"))}
 	if s := c.Query("since"); s != "" {
 		t, err := time.Parse(time.RFC3339, s)
 		if err != nil {
