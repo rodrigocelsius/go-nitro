@@ -36,7 +36,7 @@ var routePolicy = map[string]string{
 
 	"POST /auth/logout": self, "POST /auth/logout-all": self, "GET /auth/me": self, "PATCH /auth/me": self,
 	"DELETE /auth/me": self, "POST /auth/password/change": self, "POST /auth/email/change": self,
-	"POST /auth/confirm-password": self, "GET /auth/me/activity": self, "POST /auth/tenant": self,
+	"POST /auth/confirm-password": self, "GET /auth/me/activity": self, "GET /auth/me/export": self, "POST /auth/tenant": self,
 	"GET /auth/mfa": self, "POST /auth/mfa/totp": self, "POST /auth/mfa/totp/confirm": self,
 	"DELETE /auth/mfa/totp": self, "POST /auth/mfa/recovery-codes": self, "GET /auth/sessions": self,
 	"DELETE /auth/sessions/:id": self, "POST /auth/orgs": self, "GET /auth/orgs": self, "GET /auth/orgs/deleted": self,

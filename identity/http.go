@@ -15,7 +15,7 @@ import (
 //	GET    /me                       PATCH /me               DELETE /me
 //	POST   /password/forgot          POST /password/reset    POST /password/change
 //	POST   /email/change             POST /email/confirm     POST /confirm-password
-//	GET    /sessions                 DELETE /sessions/:id    GET /me/activity
+//	GET    /sessions                 DELETE /sessions/:id    GET /me/activity    GET /me/export (sudo)
 //	POST   /tenant                   POST /login/mfa
 //	GET    /mfa                      POST /mfa/totp          POST /mfa/totp/confirm
 //	DELETE /mfa/totp                 POST /mfa/recovery-codes
@@ -81,6 +81,7 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 	g.Post("/email/change", id.handle(id.hChangeEmail), auth)
 	g.Post("/confirm-password", id.handle(id.hConfirmPassword), auth)
 	g.Get("/me/activity", id.handle(id.hActivity), auth)
+	g.Get("/me/export", id.handle(id.hExport), auth)
 	g.Post("/tenant", id.handle(id.hSwitchTenant), auth)
 	g.Get("/mfa", id.handle(id.hMFA), auth)
 	g.Post("/mfa/totp", id.handle(id.hStartTOTP), auth)

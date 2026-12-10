@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **identity: account data export** (`ExportAccount`, `GET {prefix}/me/export`, sudo): the account, memberships,
+  sessions, passkeys, linked identities and activity as JSON, never a secret; `Hooks.OnExportAccount` adds the
+  app's data (LGPD art. 18 / GDPR art. 15).
 - **`identity/sso` and the module `identity/saml`: enterprise single sign-on**, ported from Berth. Per-organization
   SAML 2.0 identity providers, e-mail domains proved by DNS TXT records (one organization per verified domain),
   just-in-time accounts joining with a default role, optional enforcement (`SSO_REQUIRED` for other sign-in

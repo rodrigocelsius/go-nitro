@@ -20,7 +20,7 @@ var identityRoutes = [][2]string{
 	{"POST", "/logout"}, {"POST", "/logout-all"},
 	{"GET", "/me"}, {"PATCH", "/me"}, {"DELETE", "/me"},
 	{"POST", "/password/change"}, {"POST", "/email/change"}, {"POST", "/confirm-password"},
-	{"GET", "/me/activity"}, {"POST", "/tenant"},
+	{"GET", "/me/activity"}, {"GET", "/me/export"}, {"POST", "/tenant"},
 	{"GET", "/mfa"}, {"POST", "/mfa/totp"}, {"POST", "/mfa/totp/confirm"}, {"DELETE", "/mfa/totp"},
 	{"POST", "/mfa/recovery-codes"},
 	{"GET", "/sessions"}, {"DELETE", "/sessions/:id"},

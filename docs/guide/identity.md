@@ -388,6 +388,13 @@ svc.Mount(app, "/sso")                      // discover, start, metadata, acs
 - Extensions can reuse the pieces: `StartFederated`/`FinishFederated` (round trip, account linking, MFA, token
   mode), `AddSignInCheck`, `JoinOrg`.
 
+## Data export
+
+`GET /auth/me/export` (sudo) returns everything identity keeps about the caller (account, memberships and roles,
+sessions, passkeys, linked identities, activity) as a JSON attachment, without secrets. `Hooks.OnExportAccount`
+returns the app's own data about the account, added under `"app"`. With `DELETE /me` and `Hooks.OnDeleteAccount`
+it covers the data subject's rights of access and deletion.
+
 ## MFA (TOTP)
 
 1. `POST /auth/mfa/totp` (sudo) returns `secret`, `uri` (render it as a QR code) and `setup_token`.

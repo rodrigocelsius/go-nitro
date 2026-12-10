@@ -80,6 +80,9 @@ type Hooks struct {
 	// OnDeleteAccount runs inside the deletion transaction, before the
 	// account row goes: delete or anonymize the app's data. An error aborts.
 	OnDeleteAccount func(ctx context.Context, a *Account) error
+	// OnExportAccount adds the app's data about the account to its export
+	// (GET {prefix}/me/export), as JSON-encodable data.
+	OnExportAccount func(ctx context.Context, a *Account) (any, error)
 	// OnEvent receives every event after its transaction commits (audit log,
 	// metrics, queue). It runs synchronously: keep it fast.
 	OnEvent func(ctx context.Context, e Event)

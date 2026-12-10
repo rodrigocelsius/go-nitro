@@ -9,8 +9,10 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rodrigocelsius/go-nitro/identity/v2"
+	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
 	"github.com/rodrigocelsius/go-nitro/identity/v2/identitytest"
 	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
 )
@@ -219,5 +221,54 @@ func TestSessionCheck(t *testing.T) {
 	}
 	if checkB(ctx) == nil {
 		t.Error("check passes after the account was disabled")
+	}
+}
+
+func TestExportAccount(t *testing.T) {
+	az := authz.MustNew(authz.Define(identity.OrgResources()...), authz.Roles{"owner": {"orgs.*", "members.*", "api_keys.*"}})
+	k := identitytest.New(t, identity.Config{IPRateLimit: -1, Audit: true}, identity.WithAuthorizer(az), identity.WithOrganizations("owner"),
+		identity.WithHooks(identity.Hooks{OnExportAccount: func(_ context.Context, a *identity.Account) (any, error) {
+			return map[string]string{"plan": "pro", "email": a.Email}, nil
+		}}))
+	app := nitro.New()
+	k.ID.Mount(app, "/auth")
+	c := identitytest.NewClient(t, identitytest.Serve(t, app))
+	ctx := context.Background()
+	if err := k.ID.Register(ctx, identity.RegisterInput{Email: "ana@example.com", Password: "correct horse battery staple 42", Name: "Ana"}, identity.Meta{}); err != nil {
+		t.Fatal(err)
+	}
+	k.ID.Flush()
+	if err := k.ID.VerifyEmail(ctx, k.Mailer.Token("ana@example.com", identity.MailVerifyEmail)); err != nil {
+		t.Fatal(err)
+	}
+	cr, err := k.ID.Login(ctx, identity.LoginInput{Email: "ana@example.com", Password: "correct horse battery staple 42", Kind: identity.KindToken}, identity.Meta{IP: "1.2.3.4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := k.ID.AuthenticateBearer(ctx, cr.AccessToken)
+	if _, err := k.ID.CreateOrg(ctx, p, "Acme", identity.Meta{}); err != nil {
+		t.Fatal(err)
+	}
+	h := []string{"Authorization", "Bearer " + cr.AccessToken}
+	r := c.Do("GET", "/auth/me/export", nil, h...)
+	if r.Status != 200 || r.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("export = %d %s", r.Status, r.Raw)
+	}
+	raw := string(r.Raw)
+	for _, want := range []string{`"email":"ana@example.com"`, `"name":"Acme"`, `"owner"`, `"login_succeeded"`, `"plan":"pro"`, `"sessions":[{`} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("export lacks %s: %s", want, raw)
+		}
+	}
+	for _, secret := range []string{"$argon2", "password_hash", "credential"} {
+		if strings.Contains(strings.ToLower(raw), secret) {
+			t.Errorf("export carries %s", secret)
+		}
+	}
+	// Without sudo, no export.
+	k.Clock.Advance(2 * time.Hour)
+	cr2, _ := k.ID.Refresh(ctx, cr.RefreshToken, identity.Meta{})
+	if r := c.Do("GET", "/auth/me/export", nil, "Authorization", "Bearer "+cr2.AccessToken); r.Status != 401 && r.Status != 403 {
+		t.Fatalf("export without sudo = %d %s", r.Status, r.Raw)
 	}
 }
