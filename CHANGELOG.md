@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-10
+
 ### Added
 
 - **identity:** `Config.APIKeyPrefix` (`IDENTITY_API_KEY_PREFIX`) sets the prefix of the API keys an instance issues
