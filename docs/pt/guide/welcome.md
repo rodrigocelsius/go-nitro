@@ -90,7 +90,7 @@ repo := nitro.NewMemoryRepo[Todo]()
 nitro.Resource(app, "/todos", repo, &nitro.ResourceConfig{NoCache: true})
 ```
 
-Com Postgres o padrão é **BLinq** (`StoreOf` + `modelgen`): [`examples/v1/blinq-hello`](../../examples/v1/blinq-hello/). GORM/sqlx/sqlc só se o requisito pedir.
+Com Postgres o padrão é **BLinq** (`StoreOf` + `modelgen`): [`examples/v1/blinq-hello`](../../../examples/v1/blinq-hello/). GORM/sqlx/sqlc só se o requisito pedir.
 
 ## Zero Allocation
 

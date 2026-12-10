@@ -233,7 +233,7 @@ func TestFlow(t *testing.T) {
 	}
 }
 
-// FuzzWebhook (S3): any event body with the right token, and any payment
+// FuzzWebhook: any event body with the right token, and any payment
 // the API returns for it, is refused or yields a well-formed event.
 func FuzzWebhook(f *testing.F) {
 	f.Add([]byte(`{"id":"evt_1","event":"PAYMENT_RECEIVED","payment":{"id":"pay_1"}}`),

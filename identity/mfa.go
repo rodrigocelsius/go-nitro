@@ -41,7 +41,7 @@ func (id *Identity) seal(purpose, ad string, plaintext []byte) (string, error) {
 
 func (id *Identity) open(purpose, ad, sealed string) ([]byte, error) {
 	raw, ok := strings.CutPrefix(sealed, "v1.")
-	if !ok {
+	if !ok || strings.ContainsAny(raw, "\r\n") { // one sealed value, one form
 		return nil, errors.New("identity: unknown sealed format")
 	}
 	b, err := b64.DecodeString(raw)
@@ -110,7 +110,8 @@ func (id *Identity) challenge(a *Account, kind SessionKind, remember bool, first
 
 func (id *Identity) readChallenge(s string) (*mfaChallenge, error) {
 	payload, mac, ok := strings.Cut(s, ".")
-	if !ok || len(s) > 1024 {
+	// base64 decoding skips \r and \n: refuse them, so one token has one form.
+	if !ok || len(s) > 1024 || strings.ContainsAny(s, "\r\n") {
 		return nil, ErrTokenInvalid
 	}
 	got, err := b64.DecodeString(mac)

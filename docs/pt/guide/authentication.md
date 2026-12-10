@@ -2,7 +2,7 @@
 
 **Idioma:** [Português](authentication.md) · [English](../../guide/authentication.md)
 
-JWT, sessions, OAuth2 e RBAC. Exemplo canônico: [`examples/v1/auth`](../../examples/v1/auth/).
+JWT, sessions, OAuth2 e RBAC. Exemplo canônico: [`examples/v1/auth`](../../../examples/v1/auth/).
 
 > **Apps com usuários próprios** (cadastro, verificação de e-mail, reset de senha, sessões por dispositivo, MFA,
 > papéis): use o [`identity`](identity.md) — `nitrogen install identity`. Esta página cobre as peças de baixo
@@ -121,7 +121,7 @@ api := app.Group("/api", nitro.JWTMiddleware(provider))
 
 ## Keycloak
 
-Password grant + Admin API + JWKS. Exemplo: [`examples/v1/auth-keycloak`](../../examples/v1/auth-keycloak/).
+Password grant + Admin API + JWKS. Exemplo: [`examples/v1/auth-keycloak`](../../../examples/v1/auth-keycloak/).
 
 ```go
 kc, err := nitro.NewKeycloak(nitro.KeycloakConfig{

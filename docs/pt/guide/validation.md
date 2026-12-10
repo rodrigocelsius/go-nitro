@@ -186,7 +186,7 @@ usecases/transform/               ← tags transform: (titlecase=pt, digits)
 domain/                           ← ValidationError; money/temporal/locale (format)
 ```
 
-Exemplo completo: [`examples/v1/validation`](../../examples/v1/validation/).
+Exemplo completo: [`examples/v1/validation`](../../../examples/v1/validation/).
 
 ## API pública (`nitro`)
 

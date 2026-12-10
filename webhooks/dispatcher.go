@@ -279,7 +279,7 @@ func parseRetryAfter(v string, now time.Time) time.Duration {
 // query (which may carry tokens).
 func errorText(err error) string {
 	// The receiver's resolved address stays private: naming it would turn
-	// the attempt log into an oracle for internal DNS names (S2).
+	// the attempt log into an oracle for internal DNS names.
 	if errors.Is(err, safehttp.ErrBlockedAddress) {
 		return safehttp.ErrBlockedAddress.Error()
 	}

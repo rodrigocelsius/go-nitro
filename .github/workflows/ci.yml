@@ -187,7 +187,7 @@ jobs:
         if: always()
         run: docker compose -f adapters/kafka/testdata/docker-compose.yml down -v
 
-  # Security of the modules (docs/plans/seguranca, S3): gosec on the shipped
+  # Security of the modules (docs/security): gosec on the shipped
   # code (false positives carry a #nosec with the reason) and 1 min of fuzzing
   # per target. The nightly workflow fuzzes 30 min per target.
   security:

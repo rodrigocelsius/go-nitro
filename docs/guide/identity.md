@@ -62,6 +62,7 @@ Every zero value is the secure default: `identity.Config{Secret: s}` is a comple
 | `IDENTITY_SUDO_TTL` | `10m` | How long a password confirmation unlocks sensitive actions. |
 | `IDENTITY_SKIP_EMAIL_VERIFICATION` | `false` | Let unverified accounts sign in (internal apps). |
 | `IDENTITY_TRUSTED_ORIGINS` | — | Origins allowed to write with the cookie (SPA on another subdomain). |
+| `IDENTITY_NATIVE_REDIRECTS` | — | Native app landings for token-mode OAuth (RFC 8252): `com.example.app:/oauth`, `http://127.0.0.1` (desktop, any port). |
 | `IDENTITY_IP_RATE_LIMIT` | `30` per `1m` | Requests per IP to the public routes. |
 | `IDENTITY_LOGIN_MAX_FAILURES` | `10` per `15m` | Wrong passwords per account before `429`. |
 | `IDENTITY_MFA_MAX_FAILURES` | `5` | Wrong codes per account per login window. |
@@ -100,7 +101,7 @@ come from the same origin (or `TrustedOrigins`).
 | `GET /mfa` | — | `totp`, `enabled_at`, `recovery_codes_left` |
 | `POST /mfa/totp` · `/mfa/totp/confirm` | — (sudo) · `setup_token`, `code` | secret + `otpauth://` URI · 10 recovery codes |
 | `DELETE /mfa/totp` · `POST /mfa/recovery-codes` | `code` (sudo) | TOTP off · new recovery codes |
-| `GET /oauth/:provider` · `/oauth/:provider/callback` | `?redirect=`, `mode`, `remember`, `code_challenge` · provider's `code`, `state` | `302` to the provider · `303` to the app (`WithOAuth`) |
+| `GET /oauth/:provider` · `/oauth/:provider/callback` (`POST` for form_post providers: Apple) | `?redirect=`, `mode`, `remember`, `code_challenge` · provider's `code`, `state` | `302` to the provider · `303` to the app (`WithOAuth`) |
 | `POST /oauth/exchange` | `login_code`, `code_verifier` | `200` credentials (token mode) |
 | `POST /oauth/:provider/link` · `GET /identities` · `DELETE /identities/:id` | `redirect` (sudo) · — · — (sudo) | `{"url"}` · linked providers · `204` |
 | `POST /login/passkey/begin` · `/login/passkey/finish` | — · `ceremony`, `credential`, `remember`, `mode` | `{"ceremony", "options"}` · `200` credentials (`WithPasskeys`) |
@@ -156,9 +157,19 @@ link, or `{"email", "code"}` when the user types the code.
 ```go
 id, _ := identity.New(cfg.Identity, identity.WithOAuth(
     nitro.GoogleOAuth(nitro.OAuthConfig{ClientID: …, ClientSecret: …, RedirectURL: "https://api.example.com/auth/oauth/google/callback"}),
-    nitro.GitHubOAuth(…), // or nitro.NewOAuthProvider for any provider with a user-info endpoint
+    nitro.GitHubOAuth(…),
+    nitro.MicrosoftOAuth(…), // Entra ID and personal accounts ("common" tenant)
+    apple,                   // apple, err := nitro.AppleOAuth(nitro.AppleOAuthConfig{…})
+    // or nitro.NewOAuthProvider for any provider with a user-info endpoint
 ))
 ```
+
+| Provider | Notes |
+|----------|-------|
+| Google | OIDC user info; `verified_email` decides the link by e-mail. PKCE. |
+| GitHub | `user:email`; the public or primary verified address. PKCE. |
+| Microsoft | The user comes from the ID token, checked against Microsoft's JWKS (RS256), client id, expiry and issuer `login.microsoftonline.com/{tid}/v2.0`. Entra lets directory admins set any e-mail on a user, so it counts as verified only for personal accounts or with the optional claim `xms_edov` (add it in the app registration); otherwise the account must be linked from a signed-in session (the "nOAuth" takeover is closed). For one directory set `Endpoints.AuthURL`/`TokenURL` to `…/{tenant}/oauth2/v2.0/…`. PKCE. |
+| Apple | `nitro.AppleOAuthConfig{ClientID: <Services ID>, TeamID, KeyID, PrivateKey: <.p8 PEM>, RedirectURL}`. Apple POSTs the callback (`response_mode=form_post`): identity serves `POST /auth/oauth/apple/callback` and sends that provider's state cookie with `SameSite=None; Secure`. The client secret is an ES256 JWT made per exchange; the ID token is checked against Apple's JWKS. Apple verifies every address, private relay ones included. HTTPS only (no local http callback). |
 
 1. A sign-in button links to `GET /auth/oauth/google?redirect=/dashboard`. The answer sets a short HttpOnly
    cookie with the `state` and the PKCE verifier (sealed) and redirects to the provider.
@@ -173,7 +184,13 @@ id, _ := identity.New(cfg.Identity, identity.WithOAuth(
    `POST /auth/oauth/exchange {"login_code", "code_verifier"}` within 2 minutes. With MFA on, the landing URL has
    `#mfa_challenge=…` for `POST /auth/login/mfa`. Secrets go after `#`, so they reach no server log or `Referer`.
 
-`redirect` is a path of `IDENTITY_APP_URL` or a URL of its origin or of `IDENTITY_TRUSTED_ORIGINS`; anything else
+**Native apps** (iOS, Android, desktop) open `GET /auth/oauth/{provider}?mode=token&code_challenge=…&redirect=…` in
+the system browser (`ASWebAuthenticationSession`, Custom Tabs) and land on a Universal/App Link (an HTTPS URL of the
+app's origin) or on an entry of `IDENTITY_NATIVE_REDIRECTS` (`com.example.app:/oauth`, or `http://127.0.0.1` with any
+port); then `POST /auth/oauth/exchange` with the verifier. E-mail and password, MFA, passkeys and refresh
+(`mode: "token"`) work the same way, and every session shows in `GET /auth/sessions` for the user to revoke.
+
+`redirect` is a path of `IDENTITY_APP_URL` or a URL of its origin or of `IDENTITY_TRUSTED_ORIGINS` (or, in token mode, a native redirect); anything else
 is `422`. Errors land on `redirect?error=` (`oauth_denied`, `oauth_failed`, `email_not_verified`,
 `account_disabled`, `identity_in_use`, `signup_disabled`). The session's `amr` is `["fed"]`.
 

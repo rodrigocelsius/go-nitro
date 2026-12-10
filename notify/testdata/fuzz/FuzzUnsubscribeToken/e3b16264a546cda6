@@ -1,0 +1,2 @@
+go test fuzz v1
+string("MQB0MQBhbmEAYmlsbGluZw.gKA--t09ESJJngp9\nZH_oGd4cwDgSQvFRkNSKlkDdGhE")

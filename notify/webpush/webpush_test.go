@@ -84,8 +84,10 @@ func verifyVAPID(t *testing.T, header, origin string) {
 		t.Fatalf("header %q", header)
 	}
 	pub, _ := b64.DecodeString(kPart)
-	x, y := elliptic.Unmarshal(elliptic.P256(), pub)
-	key := &ecdsa.PublicKey{Curve: elliptic.P256(), X: x, Y: y}
+	key, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), pub)
+	if err != nil {
+		t.Fatal(err)
+	}
 	parts := strings.Split(tPart, ".")
 	sig, _ := b64.DecodeString(parts[2])
 	sum := sha256.Sum256([]byte(parts[0] + "." + parts[1]))

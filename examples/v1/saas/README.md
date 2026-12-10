@@ -24,8 +24,8 @@ go run ./cmd/server
 
 ## Security suites
 
-`cmd/server/security_*_test.go` are the attack suites of the modules (phase S2 of
-`docs/plans/seguranca`): the authorization matrix over every route, SSRF, forged payment notifications and
+`cmd/server/security_*_test.go` are the attack suites of the modules (see
+`docs/security/threat-model-modules.md`): the authorization matrix over every route, SSRF, forged payment notifications and
 unsubscribe tokens, XSS/CRLF/mass assignment/malformed bodies, limits and abuse, and the integrations between
 modules. They run on SQLite, and also on Postgres when `NITRO_TEST_POSTGRES_URL` is set:
 

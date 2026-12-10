@@ -708,4 +708,4 @@ The low-level pattern (`pgx.New` + `gateway.New` + `BaseRepository`) still exist
 - [`examples/v1/db-sqlx/`](../../examples/v1/db-sqlx/) — sqlx + Gateway (`OpenSQL`)  
 - [`examples/v1/db-sqlc/`](../../examples/v1/db-sqlc/) — sqlc + Gateway (`AdaptDBTX`)  
 - [`examples/v1/README-db.md`](../../examples/v1/README-db.md) — overview  
-- [`examples/cleanarch/`](../../examples/cleanarch/) — Clean architecture with data layer
+- [`examples/v1/cleanarch/`](../../examples/v1/cleanarch/) — Clean architecture with data layer

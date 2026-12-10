@@ -194,7 +194,7 @@ func mustSecret(f *testing.F) *notify.Notify {
 	return n
 }
 
-// TestSecuritySensitiveData (S2, T-16): a Sensitive type's data is sealed
+// TestSecuritySensitiveData (T-16): a Sensitive type's data is sealed
 // at rest and opened only to render; a Sensitive type cannot reach the feed.
 func TestSecuritySensitiveData(t *testing.T) {
 	fs := fstest.MapFS{
@@ -239,7 +239,7 @@ func TestSecuritySensitiveData(t *testing.T) {
 	}
 }
 
-// TestSecurityMoneyRange (S3, gosec G115): an amount outside int64 is a
+// TestSecurityMoneyRange (gosec G115): an amount outside int64 is a
 // render error, never a wrapped (negative) value.
 func TestSecurityMoneyRange(t *testing.T) {
 	type amount struct{ N uint64 }

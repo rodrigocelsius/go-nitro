@@ -6,7 +6,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
+	"sync"
 
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/bcrypt"
@@ -29,6 +31,27 @@ type Argon2id struct {
 	Threads uint8
 	SaltLen uint32
 	KeyLen  uint32
+	// Concurrency caps the hashes computed at once (each holds Memory KiB):
+	// a login burst queues instead of exhausting memory. Hashing is CPU
+	// bound, so more than the CPUs adds no throughput. Default GOMAXPROCS.
+	Concurrency int
+
+	once sync.Once
+	sem  chan struct{}
+}
+
+// key runs argon2id under the concurrency cap.
+func (h *Argon2id) key(password, salt []byte, t, m uint32, p uint8, n uint32) []byte {
+	h.once.Do(func() {
+		c := h.Concurrency
+		if c <= 0 {
+			c = runtime.GOMAXPROCS(0)
+		}
+		h.sem = make(chan struct{}, c)
+	})
+	h.sem <- struct{}{}
+	defer func() { <-h.sem }()
+	return argon2.IDKey(password, salt, t, m, p, n)
 }
 
 // DefaultArgon2id uses the OWASP baseline: 19 MiB, 2 iterations, 1 lane.
@@ -44,7 +67,7 @@ func (h *Argon2id) Hash(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	key := argon2.IDKey([]byte(password), salt, h.Time, h.Memory, h.Threads, h.KeyLen)
+	key := h.key([]byte(password), salt, h.Time, h.Memory, h.Threads, h.KeyLen)
 	b64 := base64.RawStdEncoding
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, h.Memory, h.Time, h.Threads, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
@@ -97,7 +120,7 @@ func (h *Argon2id) verifyArgon(password, encoded string) (bool, bool, error) {
 	if err != nil || len(want) == 0 || len(want) > 1024 {
 		return false, false, errMalformedHash
 	}
-	got := argon2.IDKey([]byte(password), salt, t, m, p, uint32(len(want))) // #nosec G115 -- len(want) ≤ 1024, checked above
+	got := h.key([]byte(password), salt, t, m, p, uint32(len(want))) // #nosec G115 -- len(want) ≤ 1024, checked above
 	if subtle.ConstantTimeCompare(got, want) != 1 {
 		return false, false, nil
 	}

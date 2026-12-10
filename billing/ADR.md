@@ -1,7 +1,6 @@
 # ADR — `billing` module
 
 - Status: accepted (2026-12-09)
-- Full analysis and plan: [`docs/plans/billing/00-plano-geral.md`](../docs/plans/billing/00-plano-geral.md) (pt-BR)
 
 ## Context
 

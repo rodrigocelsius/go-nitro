@@ -103,7 +103,7 @@ func TestE2E_InstallNotify(t *testing.T) {
 					strings.Count(id, "notify.Sessions.Store(id)") != 1 {
 					t.Errorf("identity.go:\n%s", id)
 				}
-				// S2: feed streams end with their session; identity's links are sealed at rest.
+				// Feed streams end with their session; identity's links are sealed at rest.
 				if !strings.Contains(setup, "nitronotify.StreamCheck(streamCheck)") || !strings.Contains(types, "nitronotify.Sensitive()") {
 					t.Errorf("setup.go / types.go miss StreamCheck or Sensitive:\n%s\n%s", setup, types)
 				}

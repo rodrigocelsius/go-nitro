@@ -177,7 +177,7 @@ func FuzzManualWebhook(f *testing.F) {
 	})
 }
 
-// TestSecurityBusinessLogic (S2, T-14/T-15): plan ping-pong earns nothing,
+// TestSecurityBusinessLogic (T-14, T-15): plan ping-pong earns nothing,
 // a coupon gives its discount once, cancellation and resumption at the
 // period edge, and entitlements after cancel, downgrade and suspension.
 func TestSecurityBusinessLogic(t *testing.T) {

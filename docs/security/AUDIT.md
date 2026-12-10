@@ -11,7 +11,7 @@
 | **Fixes applied** | **1.2.1** — see [8. Fix status](#8-fix-status-121) |
 | **Classification** | Internal findings — do **not** open a public issue with an exploit PoC |
 
-Complementary report to the policy in [`SECURITY.md`](../SECURITY.md).  
+Complementary report to the policy in [`SECURITY.md`](../../SECURITY.md).  
 To report vulnerabilities: `security@nitro.dev` (or GitHub private vulnerability reporting).
 
 ---
@@ -429,7 +429,7 @@ Checklist:
 
 ## 7. Internal references
 
-- Policy: [`SECURITY.md`](../SECURITY.md)
+- Policy: [`SECURITY.md`](../../SECURITY.md)
 - Defaults: `pkg/defaults.go`
 - CLI security probes: `cmd/nitrogen/security.go`
 - Auth example: `examples/v1/auth`, `examples/v1/auth-keycloak`

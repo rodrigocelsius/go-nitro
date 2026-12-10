@@ -118,4 +118,4 @@ res := nitro.ExecuteNamed(r, ctx, tenant+":SP", func(ctx context.Context) (any, 
 }, nitro.WithTimeout(10*time.Second), nitro.WithRetry(3, time.Second), nitro.WithCircuitBreaker(5, 30*time.Second))
 ```
 
-Veja também: [`examples/v1/worker-amqp`](../../examples/v1/worker-amqp/).
+Veja também: [`examples/v1/worker-amqp`](../../../examples/v1/worker-amqp/).

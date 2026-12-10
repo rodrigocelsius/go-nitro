@@ -79,7 +79,7 @@ type Sale struct {
 ## Protecting fields from mass assignment (`readonly`)
 
 `app.Resource` binds the request body directly onto the persistence model
-for `Create`/`Update` (see [Resources](resources.md)). This is convenient,
+for `Create`/`Update` (see [Resources](business-resource.md)). This is convenient,
 but it means **any exported field the client can guess the JSON name of is
 writable from the request body** unless you protect it — a classic mass
 assignment / overposting bug (CWE-915): a client could send

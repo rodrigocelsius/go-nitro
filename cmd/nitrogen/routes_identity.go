@@ -13,7 +13,7 @@ var identityRoutes = [][2]string{
 	{"POST", "/register"}, {"POST", "/verify-email"}, {"POST", "/verify-email/resend"},
 	{"POST", "/login"}, {"POST", "/refresh"}, {"POST", "/password/forgot"}, {"POST", "/password/reset"},
 	{"POST", "/email/confirm"}, {"POST", "/login/mfa"}, {"POST", "/login/email"}, {"POST", "/login/email/verify"},
-	{"GET", "/oauth/:provider"}, {"GET", "/oauth/:provider/callback"}, {"POST", "/oauth/exchange"},
+	{"GET", "/oauth/:provider"}, {"GET", "/oauth/:provider/callback"}, {"POST", "/oauth/:provider/callback"}, {"POST", "/oauth/exchange"},
 	{"POST", "/oauth/:provider/link"}, {"GET", "/identities"}, {"DELETE", "/identities/:id"},
 	{"POST", "/login/passkey/begin"}, {"POST", "/login/passkey/finish"},
 	{"GET", "/passkeys"}, {"POST", "/passkeys/begin"}, {"POST", "/passkeys"}, {"DELETE", "/passkeys/:id"},

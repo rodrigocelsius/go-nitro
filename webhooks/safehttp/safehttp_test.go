@@ -90,7 +90,7 @@ func TestValidateURL(t *testing.T) {
 		"https://localhost/":                   ErrBlockedAddress,
 		"https://api.localhost./":              ErrBlockedAddress,
 		"https://intranet/":                    ErrBlockedAddress,
-		"https://0x7f.0.0.1/":                  ErrBlockedAddress, // inet_aton forms (S2)
+		"https://0x7f.0.0.1/":                  ErrBlockedAddress, // inet_aton forms
 		"https://127.1/":                       ErrBlockedAddress,
 		"https://0177.0.0.1/":                  ErrBlockedAddress,
 		"https://127.000.000.001/":             ErrBlockedAddress,

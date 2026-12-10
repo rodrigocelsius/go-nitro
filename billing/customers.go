@@ -142,7 +142,7 @@ func (b *Billing) allowedReturn(u string) bool {
 	}
 	if b.cfg.AppURL == "" {
 		// Without BILLING_APP_URL there is nothing to keep the redirect on:
-		// only development accepts any URL (S2: no open redirect in production).
+		// only development accepts any URL (no open redirect in production).
 		return b.cfg.Development && (strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "http://"))
 	}
 	return u == b.cfg.AppURL || strings.HasPrefix(u, b.cfg.AppURL+"/") || strings.HasPrefix(u, b.cfg.AppURL+"?")

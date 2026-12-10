@@ -67,6 +67,15 @@ type Config struct {
 	// TrustedOrigins may send cookie-authenticated writes cross-origin
 	// (e.g. https://app.example.com when the API lives on api.example.com).
 	TrustedOrigins []string `env:"IDENTITY_TRUSTED_ORIGINS"`
+	// NativeRedirects are where token-mode OAuth may land for native apps
+	// (RFC 8252): a private-use scheme in reverse-DNS form with an optional
+	// path prefix ("com.example.app:/oauth"), or the loopback
+	// "http://127.0.0.1" / "http://[::1]" (any port: desktop apps). The
+	// login code travels after # and only the app holding the PKCE verifier
+	// redeems it, so another app claiming the scheme gets nothing.
+	// Universal / App Links need nothing here: they are HTTPS URLs of
+	// AppURL or a TrustedOrigin.
+	NativeRedirects []string `env:"IDENTITY_NATIVE_REDIRECTS"`
 	// Development relaxes the cookie (no Secure, no __Host- prefix) for plain
 	// HTTP on localhost. Default: NITRO_ENV is development, dev or local.
 	Development bool `env:"IDENTITY_DEVELOPMENT"`
@@ -254,6 +263,11 @@ func (c *Config) validate() error {
 	}
 	if c.Password.MinLength > c.Password.MaxLength {
 		errs = append(errs, errors.New("Password.MinLength exceeds Password.MaxLength"))
+	}
+	for _, r := range c.NativeRedirects {
+		if !validNativeRedirect(r) {
+			errs = append(errs, fmt.Errorf("NativeRedirects: %q is neither a reverse-DNS scheme (com.example.app:/path) nor http://127.0.0.1 or http://[::1]", r))
+		}
 	}
 	for _, o := range c.TrustedOrigins {
 		if u, err := url.Parse(o); err != nil || u.Scheme == "" || u.Host == "" || u.Path != "" {

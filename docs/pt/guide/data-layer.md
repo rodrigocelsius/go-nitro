@@ -698,13 +698,13 @@ Padrão de baixo nível (`pgx.New` + `gateway.New` + `BaseRepository`) ainda exi
 ## See Also
 
 - [`docs/guide/blinq.md`](blinq.md) — DSL, providers, migrate, Elastic/GraphQL/Mongo  
-- [`examples/v1/blinq-hello/`](../../examples/v1/blinq-hello/) — hello world BLinq + Resource  
-- [`examples/v1/db-blinq/`](../../examples/v1/db-blinq/) — BLinq + Store + Gateway + Resource  
-- [`examples/v1/db-blinq-handlers/`](../../examples/v1/db-blinq-handlers/) — BLinq com rotas custom (DSL / WhereIf)  
-- [`examples/v1/blinq-extras/`](../../examples/v1/blinq-extras/) — MERGE / compile Mongo·ES·GQL / migrate  
-- [`examples/v1/db-linq/`](../../examples/v1/db-linq/) — mesmo CRUD (nome legado; já é BLinq)  
-- [`examples/v1/db-gorm/`](../../examples/v1/db-gorm/) — GORM + Gateway (`OpenSQL`)  
-- [`examples/v1/db-sqlx/`](../../examples/v1/db-sqlx/) — sqlx + Gateway (`OpenSQL`)  
-- [`examples/v1/db-sqlc/`](../../examples/v1/db-sqlc/) — sqlc + Gateway (`AdaptDBTX`)  
-- [`examples/v1/README-db.md`](../../examples/v1/README-db.md) — overview  
-- [`examples/cleanarch/`](../../examples/cleanarch/) — Clean architecture with data layer
+- [`examples/v1/blinq-hello/`](../../../examples/v1/blinq-hello/) — hello world BLinq + Resource  
+- [`examples/v1/db-blinq/`](../../../examples/v1/db-blinq/) — BLinq + Store + Gateway + Resource  
+- [`examples/v1/db-blinq-handlers/`](../../../examples/v1/db-blinq-handlers/) — BLinq com rotas custom (DSL / WhereIf)  
+- [`examples/v1/blinq-extras/`](../../../examples/v1/blinq-extras/) — MERGE / compile Mongo·ES·GQL / migrate  
+- [`examples/v1/db-linq/`](../../../examples/v1/db-linq/) — mesmo CRUD (nome legado; já é BLinq)  
+- [`examples/v1/db-gorm/`](../../../examples/v1/db-gorm/) — GORM + Gateway (`OpenSQL`)  
+- [`examples/v1/db-sqlx/`](../../../examples/v1/db-sqlx/) — sqlx + Gateway (`OpenSQL`)  
+- [`examples/v1/db-sqlc/`](../../../examples/v1/db-sqlc/) — sqlc + Gateway (`AdaptDBTX`)  
+- [`examples/v1/README-db.md`](../../../examples/v1/README-db.md) — overview  
+- [`examples/v1/cleanarch/`](../../../examples/v1/cleanarch/) — Clean architecture with data layer

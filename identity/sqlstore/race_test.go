@@ -14,7 +14,7 @@ import (
 	"github.com/rodrigocelsius/go-nitro/identity/v2/identitytest"
 )
 
-// Races on the SQL stores (S3, T-21): every one-time secret wins once
+// Races on the SQL stores (T-21): every one-time secret wins once
 // under 16 concurrent callers. Run with -race -count=50 on Postgres.
 const racers = 16
 

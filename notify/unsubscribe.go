@@ -30,7 +30,8 @@ func (n *Notify) UnsubscribeToken(tenantID, recipientID, category string) string
 // ParseUnsubscribeToken checks a token from UnsubscribeToken.
 func (n *Notify) ParseUnsubscribeToken(token string) (tenantID, recipientID, category string, err error) {
 	payload, sig, ok := strings.Cut(token, ".")
-	if !ok || len(token) > 2048 {
+	// base64 decoding skips \r and \n: refuse them, so one token has one form.
+	if !ok || len(token) > 2048 || strings.ContainsAny(token, "\r\n") {
 		return "", "", "", ErrTokenInvalid
 	}
 	got, err := base64.RawURLEncoding.Strict().DecodeString(sig)

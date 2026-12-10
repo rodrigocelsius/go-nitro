@@ -1,7 +1,6 @@
 # ADR — `identity` module
 
 - Status: accepted (2026-12-05)
-- Full analysis and plan: [`docs/plans/identity/00-plano-geral.md`](../docs/plans/identity/00-plano-geral.md) (pt-BR)
 
 ## Context
 

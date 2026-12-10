@@ -1,9 +1,11 @@
 package identity_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rodrigocelsius/go-nitro/domain/v2"
 	"github.com/rodrigocelsius/go-nitro/identity/v2"
 	"github.com/rodrigocelsius/go-nitro/identity/v2/identitytest"
 	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
@@ -452,5 +455,120 @@ func TestOAuthSignUpDisabled(t *testing.T) {
 	e.signUp(t, c, "ana@example.com")
 	if loc := e.signIn(t, c, "google", "", ana); loc != "https://app.test/" {
 		t.Fatalf("existing account: %q", loc)
+	}
+}
+
+// fakeApple is a form_post provider (as Sign in with Apple): the callback
+// is a cross-site POST.
+type fakeApple struct{}
+
+func (fakeApple) Name() string   { return "apple" }
+func (fakeApple) FormPost() bool { return true }
+func (fakeApple) AuthURL(state string) string {
+	return "https://apple.test/auth?state=" + url.QueryEscape(state)
+}
+func (fakeApple) Callback(_ context.Context, code string) (*domain.User, error) {
+	if code != "good" {
+		return nil, errors.New("invalid_grant")
+	}
+	return &domain.User{ID: "000123.apple", Email: "x1@privaterelay.appleid.com", EmailVerified: true}, nil
+}
+
+func TestOAuthFormPost(t *testing.T) {
+	f := newFakeOAuth(t)
+	k := identitytest.New(t, identity.Config{Development: true}, identity.WithOAuth(append(f.providers(), fakeApple{})...))
+	app := nitro.New(nitro.Config{DisableTelemetry: true})
+	k.ID.Mount(app, "/auth")
+	base := identitytest.Serve(t, app)
+	c := identitytest.NewClient(t, base)
+	start := get(t, c, "GET", "/auth/oauth/apple")
+	loc, _ := url.Parse(start.Header.Get("Location"))
+	if start.StatusCode != 302 || loc.Host != "apple.test" {
+		t.Fatalf("start: %d %s", start.StatusCode, loc)
+	}
+	post := func(c *identitytest.Client, provider string, form url.Values) *http.Response {
+		t.Helper()
+		req, _ := http.NewRequest("POST", base+"/auth/oauth/"+provider+"/callback", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Origin", "https://appleid.apple.com")
+		req.Header.Set("Sec-Fetch-Site", "cross-site")
+		hc := &http.Client{Jar: c.HTTP.Jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		resp, err := hc.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	// Another browser's POST (no state cookie) is login CSRF.
+	if r := post(identitytest.NewClient(t, base), "apple", url.Values{"state": {loc.Query().Get("state")}, "code": {"good"}}); !strings.Contains(r.Header.Get("Location"), "error=oauth_state") {
+		t.Fatalf("foreign POST: %d %s", r.StatusCode, r.Header.Get("Location"))
+	}
+	// A provider that does not use form_post has no POST callback.
+	if r := post(c, "google", url.Values{"state": {"x"}, "code": {"good"}}); r.StatusCode != 404 {
+		t.Fatalf("POST callback for google: %d", r.StatusCode)
+	}
+	r := post(c, "apple", url.Values{"state": {loc.Query().Get("state")}, "code": {"good"}, "user": {`{"name":{"firstName":"Ana"}}`}})
+	if r.StatusCode != 303 || r.Header.Get("Location") != "https://app.test/" {
+		t.Fatalf("callback: %d %s", r.StatusCode, r.Header.Get("Location"))
+	}
+	if me := c.Do("GET", "/auth/me", nil); me.Status != 200 || !strings.Contains(string(me.Raw), "privaterelay.appleid.com") {
+		t.Fatalf("me: %d %s", me.Status, me.Raw)
+	}
+
+	// In production the state cookie of a form_post provider is
+	// SameSite=None; Secure (a cross-site POST carries it), the others Lax.
+	kp := identitytest.New(t, identity.Config{}, identity.WithOAuth(append(f.providers(), fakeApple{})...))
+	appP := nitro.New(nitro.Config{DisableTelemetry: true})
+	kp.ID.Mount(appP, "/auth")
+	cp := identitytest.NewClient(t, identitytest.Serve(t, appP))
+	for provider, want := range map[string]string{"apple": "samesite=none", "google": "samesite=lax"} {
+		sc := strings.ToLower(get(t, cp, "GET", "/auth/oauth/"+provider).Header.Get("Set-Cookie"))
+		if !strings.Contains(sc, "__host-nitro_oauth=") || !strings.Contains(sc, want) || !strings.Contains(sc, "secure") || !strings.Contains(sc, "httponly") {
+			t.Errorf("%s state cookie: %s", provider, sc)
+		}
+	}
+}
+
+// TestOAuthNativeApps: mobile and desktop apps (RFC 8252) land on their
+// private-use scheme or the loopback in token mode only, and redeem the
+// code with their PKCE verifier.
+func TestOAuthNativeApps(t *testing.T) {
+	e := newOAuthServer(t, identity.Config{NativeRedirects: []string{"com.example.app:/oauth", "http://127.0.0.1"}})
+	c := identitytest.NewClient(t, e.url)
+	verifier := "a-native-app-verifier-of-enough-length-0123456789"
+	sum := sha256.Sum256([]byte(verifier))
+	token := "?mode=token&code_challenge=" + base64.RawURLEncoding.EncodeToString(sum[:]) + "&redirect="
+	for _, landing := range []string{"com.example.app:/oauth", "com.example.app:/oauth/done", "http://127.0.0.1:53211/cb"} {
+		loc := e.signIn(t, c, "google", token+url.QueryEscape(landing), ana)
+		code, ok := strings.CutPrefix(loc, landing+"#login_code=")
+		if !ok {
+			t.Fatalf("%s: landed on %q", landing, loc)
+		}
+		r := c.Do("POST", "/auth/oauth/exchange", map[string]any{"login_code": code, "code_verifier": verifier})
+		if r.Status != 200 || r.Str("access_token") == "" || r.Str("refresh_token") == "" {
+			t.Fatalf("%s: exchange %d %s", landing, r.Status, r.Raw)
+		}
+	}
+	// Not listed, a path outside the prefix, the loopback without a port,
+	// cookie mode, or a fragment: refused before the provider.
+	for _, q := range []string{
+		token + url.QueryEscape("com.evil.app:/oauth"),
+		token + url.QueryEscape("com.example.app:/oauthX"),
+		token + url.QueryEscape("com.example.app:/other"),
+		token + url.QueryEscape("http://127.0.0.1/cb"),
+		token + url.QueryEscape("http://localhost:5000/cb"),
+		token + url.QueryEscape("com.example.app:/oauth#x"),
+		"?redirect=" + url.QueryEscape("com.example.app:/oauth"),
+	} {
+		if r := get(t, c, "GET", "/auth/oauth/google"+q); r.StatusCode != 422 {
+			t.Errorf("%s: %d", q, r.StatusCode)
+		}
+	}
+	for _, bad := range []string{"myapp:/cb", "https://app.test", "javascript:alert(1)", "http://localhost", "com.example.app://host/cb", "com.example.app:/cb?x=1"} {
+		_, err := identity.New(identity.Config{Secret: identitytest.Secret, AppURL: "https://app.test", NativeRedirects: []string{bad}})
+		if err == nil || !strings.Contains(err.Error(), "NativeRedirects") {
+			t.Errorf("NativeRedirects %q: %v", bad, err)
+		}
 	}
 }

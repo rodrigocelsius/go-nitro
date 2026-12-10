@@ -16,8 +16,25 @@ func (c *Config) oauthCookieName() string {
 	return "__Host-nitro_oauth"
 }
 
-func (id *Identity) setOAuthCookie(c *nitro.Ctx, value string, maxAge int) {
-	c.SetCookieWithSameSite(id.cfg.oauthCookieName(), value, maxAge, "/", "", !id.cfg.Development, true, fasthttp.CookieSameSiteLaxMode)
+// formPostProvider is a provider whose callback is a cross-site POST
+// (response_mode=form_post, as Sign in with Apple).
+type formPostProvider interface{ FormPost() bool }
+
+func (id *Identity) formPost(provider string) bool {
+	fp, ok := id.oauth[provider].(formPostProvider)
+	return ok && fp.FormPost()
+}
+
+// setOAuthCookie sets the state cookie: SameSite=Lax, or None for a
+// form_post provider, whose callback is a cross-site POST that Lax cookies
+// do not reach (Secure is required with None; the state, sealed and bound
+// to the cookie, still stops login CSRF).
+func (id *Identity) setOAuthCookie(c *nitro.Ctx, provider, value string, maxAge int) {
+	same := fasthttp.CookieSameSiteLaxMode
+	if id.formPost(provider) && !id.cfg.Development {
+		same = fasthttp.CookieSameSiteNoneMode
+	}
+	c.SetCookieWithSameSite(id.cfg.oauthCookieName(), value, maxAge, "/", "", !id.cfg.Development, true, same)
 }
 
 // param and query copy request values: the server reuses their bytes.
@@ -34,15 +51,24 @@ func (id *Identity) hOAuthStart(c *nitro.Ctx) error {
 	if err != nil {
 		return err
 	}
-	id.setOAuthCookie(c, start.Cookie, int(oauthStateTTL.Seconds()))
+	id.setOAuthCookie(c, param(c, "provider"), start.Cookie, int(oauthStateTTL.Seconds()))
 	c.SetHeader("Cache-Control", "no-store")
 	return c.Redirect(start.URL, fasthttp.StatusFound)
 }
 
 func (id *Identity) hOAuthCallback(c *nitro.Ctx) error {
-	res := id.FinishOAuth(c.Context(), param(c, "provider"), strings.Clone(c.Cookie(id.cfg.oauthCookieName())),
-		query(c, "state"), query(c, "code"), query(c, "error"), meta(c))
-	id.setOAuthCookie(c, "", -1)
+	provider := param(c, "provider")
+	value := query
+	if c.Method() == fasthttp.MethodPost {
+		// Only form_post providers answer with a POST.
+		if !id.formPost(provider) {
+			return ErrNotFound
+		}
+		value = func(c *nitro.Ctx, name string) string { return strings.Clone(c.FormValue(name)) }
+	}
+	res := id.FinishOAuth(c.Context(), provider, strings.Clone(c.Cookie(id.cfg.oauthCookieName())),
+		value(c, "state"), value(c, "code"), value(c, "error"), meta(c))
+	id.setOAuthCookie(c, provider, "", -1)
 	if res.Credentials != nil {
 		id.setCookie(c, res.Credentials.CookieValue, res.Credentials.CookieMaxAge)
 	}
@@ -77,7 +103,7 @@ func (id *Identity) hOAuthLink(c *nitro.Ctx) error {
 	if err != nil {
 		return err
 	}
-	id.setOAuthCookie(c, start.Cookie, int(oauthStateTTL.Seconds()))
+	id.setOAuthCookie(c, param(c, "provider"), start.Cookie, int(oauthStateTTL.Seconds()))
 	c.SetHeader("Cache-Control", "no-store")
 	return c.OK(nitro.Map{"url": start.URL})
 }

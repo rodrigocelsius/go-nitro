@@ -54,6 +54,7 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 	if len(id.oauth) > 0 {
 		g.Get("/oauth/:provider", id.handle(id.hOAuthStart), pub)
 		g.Get("/oauth/:provider/callback", id.handle(id.hOAuthCallback), pub)
+		g.Post("/oauth/:provider/callback", id.handle(id.hOAuthCallback), pub) // form_post (Apple)
 		g.Post("/oauth/exchange", id.handle(id.hOAuthExchange), pub)
 		g.Post("/oauth/:provider/link", id.handle(id.hOAuthLink), auth)
 		g.Get("/identities", id.handle(id.hIdentities), auth)

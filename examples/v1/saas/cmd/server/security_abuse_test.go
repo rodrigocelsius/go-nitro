@@ -70,7 +70,7 @@ func TestLimits(t *testing.T) {
 
 	acc, _ := e.s.id.AccountByEmail(ctx, a.email)
 	before := len(e.mails(a.email))
-	// Sent all at once and flushed by 8 workers: the limit holds (S3, F6).
+	// Sent all at once and flushed by 8 workers: the limit holds (F6).
 	for i := range 12 {
 		if _, err := e.s.ntf.Send(ctx, "example.created", []nitronotify.Recipient{{ID: acc.ID, TenantID: a.org, Email: a.email}},
 			map[string]any{"id": fmt.Sprint(i), "name": "x"}); err != nil {
@@ -196,10 +196,14 @@ func TestSlowAndHugeReceivers(t *testing.T) {
 	if d := time.Since(start); d > 4*time.Second {
 		t.Errorf("one round of deliveries took %v with WEBHOOKS_TIMEOUT=1s", d)
 	}
-	r := a.send("GET", "/webhooks/messages/"+msg.ID+"/attempts", nil).must(t, "attempts")
-	list, _ := r.body["attempts"].([]any)
-	if len(list) < 3 {
-		t.Fatalf("attempts: %s", r)
+	// The app's own dispatcher may hold one of them past Flush: wait for it.
+	var list []any
+	if !e.eventually(func() bool {
+		r := a.send("GET", "/webhooks/messages/"+msg.ID+"/attempts", nil).must(t, "attempts")
+		list, _ = r.body["attempts"].([]any)
+		return len(list) >= 3
+	}) {
+		t.Fatalf("attempts: %d of 3", len(list))
 	}
 	for _, x := range list {
 		m, _ := x.(map[string]any)

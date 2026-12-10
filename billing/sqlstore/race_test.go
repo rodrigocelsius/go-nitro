@@ -16,7 +16,7 @@ import (
 	"github.com/rodrigocelsius/go-nitro/billing/v2/manual"
 )
 
-// Races on the SQL store (S3, T-21), 16 concurrent callers over two
+// Races on the SQL store (T-21), 16 concurrent callers over two
 // Billing instances (replicas). Run with -race -count=50 on Postgres.
 const racers = 16
 

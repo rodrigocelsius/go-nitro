@@ -1,5 +1,5 @@
-# gitleaks: test fixtures and documentation placeholders, reviewed in S3
-# (docs/plans/seguranca/S3-fuzz-ferramentas.md). Format: commit:file:rule:line.
+# gitleaks: test fixtures and documentation placeholders, reviewed one by one
+# (docs/security/2026-12-modules.md). Format: commit:file:rule:line.
 98a56afc3831ff3daac7fa769296ab91100ded59:notify/notifytest/notifytest.go:generic-api-key:17
 c2f5f1d68b201160d1178be0c9e0ba8927ae6ccd:examples/v1/webhooks/README.md:curl-auth-header:18
 c2f5f1d68b201160d1178be0c9e0ba8927ae6ccd:examples/v1/webhooks/README.md:curl-auth-header:25

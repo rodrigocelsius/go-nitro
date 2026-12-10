@@ -31,7 +31,7 @@ nitrogen make:scaffold Product name:string price:float64 active:bool --resource
 nitrogen up
 ```
 
-See the [CLI guide](../guide/cli.md) and [examples matrix](../../examples/README.md). Ergonomics work that shipped: [`ERGONOMICS_ROADMAP.md`](../../ERGONOMICS_ROADMAP.md) (Phases 0–5).
+See the [CLI guide](../guide/cli.md) and [examples matrix](../../examples/README.md).
 
 ### How do I open the database?
 

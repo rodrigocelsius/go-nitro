@@ -440,6 +440,27 @@ func GitHubOAuth(cfg domain.OAuthConfig) OAuthProvider {
 	return oauth2adapter.GitHub(cfg)
 }
 
+// MicrosoftOAuth returns a Microsoft identity platform provider (Entra ID
+// and personal accounts, "common" tenant by default): the user comes from
+// the ID token, checked against Microsoft's JWKS.
+func MicrosoftOAuth(cfg domain.OAuthConfig) OAuthProvider {
+	return oauth2adapter.Microsoft(cfg)
+}
+
+// AppleOAuthConfig configures Sign in with Apple (Services ID, team, key).
+type AppleOAuthConfig = oauth2adapter.AppleConfig
+
+// AppleOAuth returns the Sign in with Apple provider (form_post callback,
+// ES256 client secret, ID token checked against Apple's JWKS). It fails on
+// a missing setting or a key that is not the .p8 P-256 key.
+func AppleOAuth(cfg AppleOAuthConfig) (OAuthProvider, error) {
+	p, err := oauth2adapter.Apple(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
 // NewOAuthProvider creates a generic OAuth2 provider.
 func NewOAuthProvider(name string, cfg domain.OAuthConfig, userFunc oauth2adapter.UserFunc) OAuthProvider {
 	return oauth2adapter.New(name, cfg, userFunc)

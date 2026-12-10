@@ -1,6 +1,6 @@
 package main
 
-// Harness of the security suites (docs/plans/seguranca/S2): the whole app,
+// Harness of the security suites (docs/security/threat-model-modules.md): the whole app,
 // built by build() exactly as main does, served on loopback, with a test
 // SMTP server receiving the e-mails identity sends through notify. Every
 // suite runs on SQLite; with NITRO_TEST_POSTGRES_URL also on Postgres (one

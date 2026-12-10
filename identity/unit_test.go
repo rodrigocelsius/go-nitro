@@ -435,3 +435,26 @@ func TestSealBindsAccountAndPurpose(t *testing.T) {
 		t.Fatal("recovery hash is not keyed")
 	}
 }
+
+// TestArgon2idConcurrencyCap: a hash waits while Concurrency hashes run,
+// so a burst of logins cannot multiply the memory without bound.
+func TestArgon2idConcurrencyCap(t *testing.T) {
+	h := &Argon2id{Memory: 64, Time: 1, Threads: 1, SaltLen: 16, KeyLen: 32, Concurrency: 1}
+	if _, err := h.Hash("warm-up"); err != nil {
+		t.Fatal(err)
+	}
+	h.sem <- struct{}{} // one hash "running"
+	done := make(chan struct{})
+	go func() { _, _ = h.Hash("pw"); close(done) }()
+	select {
+	case <-done:
+		t.Fatal("hash ran over the cap")
+	case <-time.After(100 * time.Millisecond):
+	}
+	<-h.sem
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("hash never ran")
+	}
+}

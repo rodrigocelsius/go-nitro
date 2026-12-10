@@ -1,7 +1,6 @@
 # ADR — `notify` module
 
 - Status: accepted (2026-12-09)
-- Full analysis and plan: [`docs/plans/notify/00-plano-geral.md`](../docs/plans/notify/00-plano-geral.md) (pt-BR)
 
 ## Context
 

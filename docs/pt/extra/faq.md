@@ -31,7 +31,7 @@ nitrogen make:scaffold Product name:string price:float64 active:bool --resource
 nitrogen up
 ```
 
-Ver [guia da CLI](../guide/cli.md) e [matriz de exemplos](../../examples/README.md). Itens de ergonomia entregues: [`ERGONOMICS_ROADMAP.md`](../../ERGONOMICS_ROADMAP.md) (fases 0–5).
+Ver [guia da CLI](../guide/cli.md) e [matriz de exemplos](../../../examples/README.md).
 
 ### Como abro o banco?
 

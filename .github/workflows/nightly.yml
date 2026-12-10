@@ -1,6 +1,6 @@
 name: Nightly security
 
-# Long runs of the modules' security tests (docs/plans/seguranca, S3):
+# Long runs of the modules' security tests (docs/security):
 # 30 min of fuzzing per target and the race suites 50 times on Postgres.
 
 on:

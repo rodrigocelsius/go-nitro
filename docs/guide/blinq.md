@@ -254,8 +254,6 @@ _ = r.Up(ctx)
 
 Generation: `codegen/migration`. Runner: `blinq/migrate`. Demo: [`examples/v1/blinq-hello`](../../examples/v1/blinq-hello/).
 
-Full plan: [`plan_blinq.md`](../../plan_blinq.md).
-
 ## See also
 
 - [Data layer guide](data-layer.md) — Store, Gateway, Repository, Pool  

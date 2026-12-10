@@ -1,7 +1,6 @@
 # Security review of identity, webhooks, notify and billing (December 2026)
 
-Phases S1–S4 of [`docs/plans/seguranca`](../plans/seguranca/README.md), before the `v2.5.0` release. Threat
-model and test cases: [`threat-model-modules.md`](threat-model-modules.md).
+Done before the `v2.5.0` release. Threat model and test cases: [`threat-model-modules.md`](threat-model-modules.md).
 
 ## Scope
 
@@ -19,16 +18,16 @@ model and test cases: [`threat-model-modules.md`](threat-model-modules.md).
 References: OWASP ASVS 5.0 (V6–V8, input validation, API, configuration, business logic), the OWASP Webhook
 Security and SSRF Prevention cheat sheets.
 
-1. **Threat model (S1):** assets, trust boundaries, STRIDE per component and per integration; 24 test cases
+1. **Threat model:** assets, trust boundaries, STRIDE per component and per integration; 24 test cases
    (T-01…T-24) with a priority.
-2. **Attack suites (S2):** end to end against `examples/v1/saas` on SQLite and Postgres
+2. **Attack suites:** end to end against `examples/v1/saas` on SQLite and Postgres
    (`cmd/server/security_*_test.go`): an authorization matrix over every route × role × tenant × anonymous ×
    API key, sudo, SSRF (40+ URLs on every entry point and on delivery), forged and replayed payment
    notifications and unsubscribe tokens, XSS, CRLF, mass assignment, malformed bodies on every write route,
    limits, slow and huge receivers, and the cross-module flows.
-3. **Fuzz, concurrency and tools (S3):** 17 fuzz targets; races with 16 goroutines over two instances on
+3. **Fuzz, concurrency and tools:** 17 fuzz targets; races with 16 goroutines over two instances on
    Postgres 17, `-race -count=50`; `govulncheck`, `staticcheck`, `gosec`, `go-licenses`, `gitleaks`.
-4. **Review (S4):** a manual read of the four modules guided by the threat model (authorization,
+4. **Review:** a manual read of the four modules guided by the threat model (authorization,
    cryptography, concurrency, input validation), with a test for each finding.
 
 Everything is a test in the repository. CI runs the suites on every push, gosec and 1 min of fuzzing per
@@ -55,11 +54,11 @@ Severity: P1 high, P2 medium, P3 low (no critical findings). All fixed, each wit
 | F11 | P3 | notify | The `money` template helper wrapped `uint64` > `MaxInt64` and `float64` NaN/Inf into negative or undefined amounts | Out of range is a render error | `TestSecurityMoneyRange` | `79e8d26` |
 
 Hardening without a finding: the sealed data of `Sensitive()` types takes `notification:` + its id as
-associated data, so no other sealed value of notify opens in its place (S4).
+associated data, so no other sealed value of notify opens in its place.
 
 ## Test cases (T-01…T-24)
 
-All covered; the tests are listed in the S2 and S3 phase files and in the guides' security checklists
+All covered; the tests are listed below and in the guides' security checklists
 (identity ASVS, webhooks OWASP, notify and billing "Security").
 
 | Cases | Where |
@@ -77,7 +76,8 @@ All covered; the tests are listed in the S2 and S3 phase files and in the guides
 ## Tools
 
 - `govulncheck`: no dependency affected. GO-2026-6859 (`net/http` of the standard library, fixed in Go
-  1.26.11) was reported with the local toolchain: **build with Go ≥ 1.26.11**.
+  1.26.11) was reported with the local toolchain: **build with Go ≥ 1.26.11**. Rerun on Go 1.27.5: no
+  vulnerability in any module.
 - `staticcheck`: clean.
 - `gosec`: 15 reports, 1 real (F11). The rest are marked in the code with `#nosec` and the reason: SHA-1 of
   TOTP (RFC 6238) and of the Pwned Passwords range API, retry jitter with `math/rand`, lengths bounded before
@@ -85,6 +85,37 @@ All covered; the tests are listed in the S2 and S3 phase files and in the guides
 - `go-licenses`: MIT, Apache-2.0, BSD-2/3-Clause, and MPL-2.0 for `go-sql-driver/mysql` (through the SQL
   adapter, unmodified: compatible).
 - `gitleaks` (whole history): 9 reports, all test or documentation fixtures, listed in `.gitleaksignore`.
+
+## Follow-up checks (Go 1.27.5)
+
+- **Sign-in providers:** Google and GitHub (user-info), Microsoft and Apple (ID token verified against the
+  provider's JWKS: RS256 only, `kid`, audience, issuer, expiry; 22 forged-token cases and `FuzzIDToken`).
+  Microsoft e-mails count as verified only for personal accounts or with `xms_edov` ("nOAuth"). Apple's
+  form_post callback has its own `POST` route and a `SameSite=None; Secure` state cookie.
+- **Native apps:** token-mode OAuth may land on `NativeRedirects` (RFC 8252: reverse-DNS scheme with a path
+  prefix, or the loopback with a port); the code is redeemed only with the PKCE verifier.
+- **E-mail:** end to end against a real SMTP server (Mailpit) with STARTTLS required and AUTH, and with
+  implicit TLS: verification, reset (single use), "password changed"; an untrusted certificate is refused,
+  a wrong password is a permanent error.
+- **Fuzz:** `FuzzUnsubscribeToken` found that base64 decoding skips `\r`/`\n` (even `Strict()`), so an
+  unsubscribe token with a line break in it was accepted. Not a forgery (the MAC covers the same bytes),
+  but a second form of one token: unsubscribe tokens, MFA challenges and sealed values now refuse CR/LF.
+- **Argon2id:** `x/crypto/argon2` uses SIMD on amd64 (14 ms per hash at the OWASP baseline against 20 ms
+  pure Go); a rewrite would gain nothing and lose an audited implementation. Each hash holds 19 MiB, so
+  `Argon2id.Concurrency` (default `GOMAXPROCS`) now caps the hashes at once: a login burst queues instead of
+  exhausting memory.
+- **Dependencies:** `x/crypto` (argon2, bcrypt), `golang-jwt/jwt/v5`, `go-webauthn`, `x/oauth2`, `pgx`,
+  `go-redis`: audited, maintained, small attack surface: keep them. The small pieces written in-house (ID
+  token check of four claims and RS256, Apple's ES256 client secret, Web Push RFC 8291 with its test vector,
+  Standard Webhooks HMAC) are on the standard library's primitives.
+- **Post-quantum:** the "harvest now, decrypt later" risk is in transport, and Go ≥ 1.24 negotiates the
+  hybrid `X25519MLKEM768` key exchange by default in every TLS connection (HTTPS, SMTP, webhooks,
+  providers); no `CurvePreferences` in the code narrows it. Symmetric cryptography (AES-256-GCM, HMAC-SHA256,
+  HKDF, Argon2id) keeps its margin. The signatures (EdDSA JWTs, Ed25519 webhooks, ES256 passkeys and VAPID,
+  the providers' RS256) are checked in real time on short-lived tokens, so only a quantum computer at
+  verification time could forge one; they move when the standards do (JOSE, Standard Webhooks, WebAuthn),
+  and `SigningAlg` and the webhook signature schemes are already pluggable. Web Push payload encryption
+  (RFC 8291, P-256 ECDH) is fixed by the standard: keep secrets out of push payloads.
 
 ## Accepted risks
 
@@ -94,6 +125,6 @@ All covered; the tests are listed in the S2 and S3 phase files and in the guides
 | A2 | `webhooks.VerifyHMAC` without `ReplayHeader` has no replay protection | Generic HMAC senders sign only the body; the guide shows `ReplayHeader` with the sender's delivery id |
 | A3 | Deleting an account while another owner removes their own owner role at the same moment can leave an organization without an owner | Needs both owners acting in the same instant; a platform admin (`MountAdmin`) assigns a new owner |
 | A4 | A notify send slot is held for a full window when a worker dies after taking it | Errs on the side of fewer messages; the window is `NOTIFY_RATE_WINDOW` (1 h) |
-| A5 | Notify's chat URLs and device tokens are sealed with the same key, separated by their row ids | Ids of different kinds never collide; notification data has its own prefix (S4) |
+| A5 | Notify's chat URLs and device tokens are sealed with the same key, separated by their row ids | Ids of different kinds never collide; notification data has its own prefix |
 | A6 | Notify's `billing` category cannot be unsubscribed | It carries `payment_failed`, a transactional message |
 | A7 | Without organizations, `BILLING_OWNER=tenant` answers 401 to users with no tenant | Fails closed; configuration, not a bypass |

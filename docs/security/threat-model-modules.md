@@ -2,8 +2,8 @@
 
 **Scope:** an app generated with
 `nitrogen new` → `install postgresql identity notify webhooks billing`. Each module is
-also used on its own. Written in phase S1 of [`docs/plans/seguranca`](../plans/seguranca/README.md). The test
-cases at the end (`T-…`) are implemented in S2/S3. The [report](2026-12-modules.md) links each one to its test.
+also used on its own. The test cases at the end (`T-…`) are all
+implemented as tests. The [report](2026-12-modules.md) links each one to its test.
 
 References:
 
@@ -93,9 +93,9 @@ flowchart LR
 | Flow | Threat | Mitigation | Tests |
 |------|--------|------------|-------|
 | billing event → webhooks → customer endpoint | data of another tenant in the payload; SSRF | `wh.Publish(ctx, e.OwnerID, …)` uses the event's owner; payload is the event's own data; delivery through `safehttp` | T-17 |
-| identity e-mail → notify (`auth.message`) | reset/verification token in logs, in the delivery log API, or at rest | the token is only in the text body; notify's log mail sender is development-only; deliveries API lists metadata, not bodies; `auth.message` is `Sensitive()`: its data is sealed at rest with `NOTIFY_SECRET` (S2, F7) | T-16 |
+| identity e-mail → notify (`auth.message`) | reset/verification token in logs, in the delivery log API, or at rest | the token is only in the text body; notify's log mail sender is development-only; deliveries API lists metadata, not bodies; `auth.message` is `Sensitive()`: its data is sealed at rest with `NOTIFY_SECRET` (F7) | T-16 |
 | provider webhook → invoice paid → entitlement | a forged or short payment unlocks pro | TB2 controls; the paid amount must equal the invoice; entitlements read the stored status | T-07, T-15 |
-| identity account disabled → notify feed/SSE, billing routes | a disabled account keeps a live stream or session | session revocation; the stream re-checks the session at every heartbeat (`notify.StreamCheck(id.SessionCheck)`, S2, F8); owner routes behind the identity middleware | T-24 |
+| identity account disabled → notify feed/SSE, billing routes | a disabled account keeps a live stream or session | session revocation; the stream re-checks the session at every heartbeat (`notify.StreamCheck(id.SessionCheck)`, F8); owner routes behind the identity middleware | T-24 |
 | billing `trial_will_end`/`payment_failed` → notify e-mail | e-mail to the wrong customer | recipient from the stored customer of the event; idempotency key = event id | T-17 |
 
 ## 3. Secrets
@@ -115,7 +115,7 @@ flowchart LR
 | `STRIPE_WEBHOOK_SECRET`, `ASAAS_WEBHOOK_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` | billing | env | at the provider panel | forge notifications. Asaas and Mercado Pago are still confirmed through the API; Stripe is not: high for Stripe |
 | `DATABASE_URL`, Redis URL | data | env | at the server | everything not sealed: **critical** |
 
-Rules, checked in S3/S4:
+Rules, checked by the review and the tools:
 
 - secrets come from the environment only;
 - `.env` is never committed;
@@ -127,27 +127,27 @@ Rules, checked in S3/S4:
 
 Priority: P1 (money or account takeover), P2 (cross-tenant data or SSRF), P3 (abuse/DoS, hygiene).
 
-| ID | P | Case | Phase |
-|----|---|------|-------|
-| T-01 | P1 | Authorization matrix: every route of the full app (`nitrogen routes`) × anonymous / member / admin / another tenant / API key. Another tenant's ids always 404 | S2 |
-| T-02 | P1 | Identity regression: login lockout, MFA brute force, refresh reuse, password reset token single-use | S2 (identity suite) |
-| T-03 | P1 | Sudo: money actions in billing admin and identity's sensitive routes refuse API keys and stale sessions | S2 |
-| T-05 | P2 | SSRF corpus against `safehttp` and `ValidateURL`, and against billing return URLs: IPv4 decimal/octal/hex, IPv6 short forms, IPv4-mapped, NAT64, 6to4, Teredo, `0.0.0.0`, `[::]`, 169.254.169.254, `fd00:ec2::254`, userinfo, ports, redirects, DNS rebinding | S2 |
-| T-06 | P2 | Redirect to a private address after a public first hop is refused | S2 |
-| T-07 | P1 | Forged, stale, replayed, mismatched and foreign-account notifications: webhooks inbound verification and every billing provider | S2 (+B5/B6) |
-| T-08 | P2 | Unsubscribe token: forged, or edited for another recipient, tenant or category (it does not expire by design: one-click unsubscribe links stay valid) | S2 |
-| T-10 | P2 | XSS payloads through feed, e-mail HTML and invoice HTML | S2 |
-| T-11 | P2 | CRLF in e-mail subject/recipient/name and in HTTP headers set from data | S2 |
-| T-12 | P2 | Mass assignment: extra fields (`tenant_id`, `status`, `owner_id`, `secret`) in management bodies are ignored or refused | S2 |
-| T-13 | P3 | Malformed/deep JSON and oversized bodies on every JSON route | S2 |
-| T-14 | P1 | Business logic: plan ping-pong for credit, coupon over its limit, negative/huge usage, cancel/resume at the period edge, another owner's subscription | S2 |
-| T-15 | P1 | Entitlements after `suspended`, after cancel at period end, after downgrade | S2 |
-| T-16 | P1 | Identity reset e-mail through notify: the token is not logged, not exposed by the deliveries or feed APIs, and not kept readable at rest after delivery (the notification's data holds the rendered text) | S2 |
-| T-17 | P2 | Billing event → webhooks: published to the event's owner only, payload has no other tenant's data | S2 |
-| T-18 | P2 | Secrets never in logs or errors (provider keys, endpoint secrets, tokens) | S2/S3 |
-| T-19 | P3 | Slow and huge responses from receivers and providers are cut off | S2 |
-| T-20 | P3 | Limits: body, pagination, SSE connections, endpoints per tenant, sends per recipient, login/MFA/coupon attempts | S2 |
-| T-21 | P1 | Races on Postgres with 16+ goroutines, `-race -count=50`: single webhook/notification delivery, single charge, coupon redemption, refresh rotation, MFA code reuse | S3 |
-| T-22 | P2 | Fuzz: Standard Webhooks/HMAC verification, provider signature headers, IP classifier, `ValidateURL`, notify templates, unsubscribe token, invoice/proration invariants, money parsing | S3 |
-| T-23 | P3 | Tools: govulncheck, gosec, staticcheck, licences, secret scanning | S3 |
-| T-24 | P2 | Disabling an account cuts its sessions, its feed and its SSE streams | S2 |
+| ID | P | Case |
+|----|---|------|
+| T-01 | P1 | Authorization matrix: every route of the full app (`nitrogen routes`) × anonymous / member / admin / another tenant / API key. Another tenant's ids always 404 |
+| T-02 | P1 | Identity regression: login lockout, MFA brute force, refresh reuse, password reset token single-use |
+| T-03 | P1 | Sudo: money actions in billing admin and identity's sensitive routes refuse API keys and stale sessions |
+| T-05 | P2 | SSRF corpus against `safehttp` and `ValidateURL`, and against billing return URLs: IPv4 decimal/octal/hex, IPv6 short forms, IPv4-mapped, NAT64, 6to4, Teredo, `0.0.0.0`, `[::]`, 169.254.169.254, `fd00:ec2::254`, userinfo, ports, redirects, DNS rebinding |
+| T-06 | P2 | Redirect to a private address after a public first hop is refused |
+| T-07 | P1 | Forged, stale, replayed, mismatched and foreign-account notifications: webhooks inbound verification and every billing provider |
+| T-08 | P2 | Unsubscribe token: forged, or edited for another recipient, tenant or category (it does not expire by design: one-click unsubscribe links stay valid) |
+| T-10 | P2 | XSS payloads through feed, e-mail HTML and invoice HTML |
+| T-11 | P2 | CRLF in e-mail subject/recipient/name and in HTTP headers set from data |
+| T-12 | P2 | Mass assignment: extra fields (`tenant_id`, `status`, `owner_id`, `secret`) in management bodies are ignored or refused |
+| T-13 | P3 | Malformed/deep JSON and oversized bodies on every JSON route |
+| T-14 | P1 | Business logic: plan ping-pong for credit, coupon over its limit, negative/huge usage, cancel/resume at the period edge, another owner's subscription |
+| T-15 | P1 | Entitlements after `suspended`, after cancel at period end, after downgrade |
+| T-16 | P1 | Identity reset e-mail through notify: the token is not logged, not exposed by the deliveries or feed APIs, and not kept readable at rest after delivery (the notification's data holds the rendered text) |
+| T-17 | P2 | Billing event → webhooks: published to the event's owner only, payload has no other tenant's data |
+| T-18 | P2 | Secrets never in logs or errors (provider keys, endpoint secrets, tokens) |
+| T-19 | P3 | Slow and huge responses from receivers and providers are cut off |
+| T-20 | P3 | Limits: body, pagination, SSE connections, endpoints per tenant, sends per recipient, login/MFA/coupon attempts |
+| T-21 | P1 | Races on Postgres with 16+ goroutines, `-race -count=50`: single webhook/notification delivery, single charge, coupon redemption, refresh rotation, MFA code reuse |
+| T-22 | P2 | Fuzz: Standard Webhooks/HMAC verification, provider signature headers, IP classifier, `ValidateURL`, notify templates, unsubscribe token, invoice/proration invariants, money parsing |
+| T-23 | P3 | Tools: govulncheck, gosec, staticcheck, licences, secret scanning |
+| T-24 | P2 | Disabling an account cuts its sessions, its feed and its SSE streams |

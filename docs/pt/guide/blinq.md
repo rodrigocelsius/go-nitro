@@ -100,11 +100,11 @@ type Product struct {
 
 ## Exemplo HTTP (Postgres)
 
-[`examples/v1/blinq-hello`](../../examples/v1/blinq-hello/) — **hello world**: model + schema + Store + Resource.
+[`examples/v1/blinq-hello`](../../../examples/v1/blinq-hello/) — **hello world**: model + schema + Store + Resource.
 
-[`examples/v1/db-blinq`](../../examples/v1/db-blinq/) — CRUD via **Resource** + store direto (filtros / sort; `blinq:"index"` → Filterable/Sortable).
+[`examples/v1/db-blinq`](../../../examples/v1/db-blinq/) — CRUD via **Resource** + store direto (filtros / sort; `blinq:"index"` → Filterable/Sortable).
 
-[`examples/v1/db-blinq-handlers`](../../examples/v1/db-blinq-handlers/) — mesmas rotas com handlers + DSL (`WhereIf`).
+[`examples/v1/db-blinq-handlers`](../../../examples/v1/db-blinq-handlers/) — mesmas rotas com handlers + DSL (`WhereIf`).
 
 Filtros/sort no Resource: `Filterable` / `FilterRules` / `Sortable`, **ou** omitir Filterable/Sortable para inferir de `blinq:"index"` (+ `id`/`created_at`/`updated_at` em Sortable). Query custom:
 
@@ -249,15 +249,13 @@ r := &migrate.Runner{
 _ = r.Up(ctx)
 ```
 
-Geração: `codegen/migration`. Runner: `blinq/migrate`. Demo: [`examples/v1/blinq-hello`](../../examples/v1/blinq-hello/).
-
-Plano completo: [`plan_blinq.md`](../../plan_blinq.md).
+Geração: `codegen/migration`. Runner: `blinq/migrate`. Demo: [`examples/v1/blinq-hello`](../../../examples/v1/blinq-hello/).
 
 ## See also
 
 - [Data layer guide](data-layer.md) — Store, Gateway, Repository, Pool  
-- [`examples/v1/blinq-hello`](../../examples/v1/blinq-hello/) — hello world (Resource)  
-- [`examples/v1/db-blinq`](../../examples/v1/db-blinq/) — CRUD + Resource  
-- [`examples/v1/blinq-extras`](../../examples/v1/blinq-extras/) — MERGE / Mongo / Elastic / GraphQL / migrate  
-- [`examples/v1/db-linq`](../../examples/v1/db-linq/) — mesmo CRUD (nome legado; já é BLinq)  
-- [`blinq/README.md`](../../blinq/README.md)
+- [`examples/v1/blinq-hello`](../../../examples/v1/blinq-hello/) — hello world (Resource)  
+- [`examples/v1/db-blinq`](../../../examples/v1/db-blinq/) — CRUD + Resource  
+- [`examples/v1/blinq-extras`](../../../examples/v1/blinq-extras/) — MERGE / Mongo / Elastic / GraphQL / migrate  
+- [`examples/v1/db-linq`](../../../examples/v1/db-linq/) — mesmo CRUD (nome legado; já é BLinq)  
+- [`blinq/README.md`](../../../blinq/README.md)

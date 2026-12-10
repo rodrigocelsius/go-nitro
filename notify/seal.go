@@ -46,7 +46,7 @@ func (s *sealer) seal(plain, aad string) string {
 
 func (s *sealer) open(sealed, aad string) (string, error) {
 	rest, ok := strings.CutPrefix(sealed, sealPrefix)
-	if !ok {
+	if !ok || strings.ContainsAny(rest, "\r\n") { // one sealed value, one form
 		return "", errSealed
 	}
 	b, err := base64.RawURLEncoding.DecodeString(rest)

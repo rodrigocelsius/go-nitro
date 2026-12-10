@@ -101,12 +101,15 @@ func (id *Identity) startOAuth(_ context.Context, provider string, in OAuthStart
 	if !ok {
 		return nil, ErrNotFound
 	}
-	redirect, err := id.safeRedirect(in.Redirect)
-	if err != nil {
-		return nil, err
-	}
 	if in.Kind != KindToken {
 		in.Kind = KindCookie
+	}
+	redirect, err := id.safeRedirect(in.Redirect)
+	if err != nil && in.Kind == KindToken && link == "" && id.nativeRedirect(in.Redirect) {
+		redirect, err = in.Redirect, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	if in.Kind == KindToken && link == "" && !validTokenShape(in.CodeChallenge) {
 		return nil, invalidInput("code_challenge (base64url SHA-256 of a verifier) is required in token mode")
@@ -451,6 +454,61 @@ func (id *Identity) safeRedirect(raw string) (string, error) {
 		return raw, nil
 	}
 	return "", bad
+}
+
+// loopbacks are the native-app loopback redirects (RFC 8252 §7.3).
+var loopbacks = map[string]bool{"http://127.0.0.1": true, "http://[::1]": true}
+
+// validNativeRedirect accepts a NativeRedirects entry: a loopback, or a
+// private-use scheme with a dot (reverse DNS, RFC 8252 §7.1) that is no
+// web or script scheme, and an optional path prefix.
+func validNativeRedirect(r string) bool {
+	if loopbacks[r] {
+		return true
+	}
+	u, err := url.Parse(r)
+	if err != nil || len(r) > 200 || !strings.Contains(u.Scheme, ".") || u.Host != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http", "https", "javascript", "data", "file", "vbscript", "blob":
+		return false
+	}
+	return true
+}
+
+// nativeRedirect reports whether raw lands on a NativeRedirects entry: the
+// loopback with a port, or the entry's scheme and path prefix.
+func (id *Identity) nativeRedirect(raw string) bool {
+	if raw == "" || len(raw) > 2048 || strings.ContainsAny(raw, "\\\r\n\t ") {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.User != nil || u.Fragment != "" {
+		return false
+	}
+	for _, r := range id.cfg.NativeRedirects {
+		if loopbacks[r] {
+			host := "127.0.0.1"
+			if r == "http://[::1]" {
+				host = "::1"
+			}
+			if u.Scheme == "http" && u.Hostname() == host && u.Port() != "" {
+				return true
+			}
+			continue
+		}
+		e, err := url.Parse(r)
+		if err != nil || u.Scheme != e.Scheme || u.Host != "" {
+			continue
+		}
+		path := u.Opaque + u.Path
+		prefix := e.Opaque + e.Path
+		if prefix == "" || path == prefix || strings.HasPrefix(path, strings.TrimSuffix(prefix, "/")+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func withQuery(u, key, value string) string {
