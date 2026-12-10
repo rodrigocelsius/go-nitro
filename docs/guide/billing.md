@@ -144,3 +144,9 @@ The generated `setup.go` forwards them to notify and webhooks when those are ins
 - **Secrets:** provider keys come only from the environment and are never logged.
 - **Development:** `BILLING_DEVELOPMENT=true` (the manual provider's `+pay`/`+fail` shortcuts) must be false
   in production.
+- **Covered by:** `TestSecurityBusinessLogic` (plan ping-pong, coupons, period edges, entitlements after
+  downgrade and suspension), `FuzzManualWebhook`, `stripe: FuzzWebhook`, `asaas: FuzzWebhook`,
+  `mercadopago: FuzzVerify`, `domain: FuzzInvoice`, `FuzzProrateRoundTrip`, `sqlstore: TestRaceCoupons`,
+  `TestRacePaymentNotifications`, `TestRaceRounds`, and the app suites of `examples/v1/saas`
+  (`TestPaymentNotificationForgery`, `TestOpenRedirect`, `TestBillingEventsReachOnlyTheirOwner`,
+  `TestBillingAdminAcrossTenants`).

@@ -205,3 +205,4 @@ with the test that covers it (`webhooks/` unless noted).
 | Dead receivers | Disabled after `DisableAfter` of failures or on 410; `message.failed` | `TestAutoDisable`, `TestResponseRules`, `TestSchedule` |
 | Header injection | Fixed headers; description and URL validated | `TestEndpointValidation`, `safehttp: TestValidateURL` |
 | Unbounded storage | Retention of messages, attempts and remembered ids | `TestRetention`, `StoreSuite/DeleteAndPurge`, `StoreSuite/Remember` |
+| SSRF and tenant isolation in an app with the four modules | Every entry point and delivery checked end to end, on SQLite and Postgres | `examples/v1/saas: TestSSRFEntryPoints`, `TestSSRFDelivery`, `TestAuthorizationMatrix`, `TestBillingEventsReachOnlyTheirOwner`, `TestSlowAndHugeReceivers` |

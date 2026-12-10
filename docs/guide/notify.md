@@ -142,6 +142,12 @@ notification sent by another.
   skipped, and digests avoid reaching it. Each send takes one of the recipient's slots (`ntf_rate_slots`)
   atomically, so any number of workers and replicas stay within it; a failed attempt gives its slot back.
 - Retention: notifications, deliveries and feed items older than `NOTIFY_RETENTION` (90 days) are purged.
+- `Sensitive()` types (identity's `auth.message`) keep their data sealed at rest; with
+  `StreamCheck(id.SessionCheck)` a feed stream ends within one heartbeat of its session.
+- Covered by `TestSecurityEscaping`, `TestSecuritySensitiveData`, `TestSecurityMoneyRange`, `TestStreamCheck`,
+  `FuzzTemplateData`, `FuzzUnsubscribeToken`, `mail: FuzzRenderHeaders`, `notifytest.StoreSuite/SendSlots`,
+  `sqlstore: TestDispatchersOnPostgres`, and the app suites of `examples/v1/saas` (`TestXSS`, `TestCRLF`,
+  `TestUnsubscribeTokens`, `TestLimits`, `TestResetTokenThroughNotify`, `TestDisabledAccountLosesFeedAndStream`).
 
 ## Testing
 

@@ -21,6 +21,16 @@
 
 Technical audit (method, findings, mitigations): [`docs/security/AUDIT.md`](docs/security/AUDIT.md).
 
+## Modules: identity, webhooks, notify, billing
+
+- Threat model: [`docs/security/threat-model-modules.md`](docs/security/threat-model-modules.md).
+- Review of December 2026 (scope, method, findings, accepted risks):
+  [`docs/security/2026-12-modules.md`](docs/security/2026-12-modules.md).
+- Each guide ends with a security checklist that names the tests covering it.
+- Build with **Go ≥ 1.26.11** (GO-2026-6859 in `net/http` of older toolchains).
+- Production: keep the `*_DEVELOPMENT` flags false, set `BILLING_APP_URL`, and keep `IDENTITY_SECRET`,
+  `NOTIFY_SECRET`, `WEBHOOKS_SECRET` and the provider secrets out of the repository (≥ 32 bytes, stable).
+
 ## Reporting a Vulnerability
 
 
@@ -49,6 +59,8 @@ The following are in scope:
 - Built-in middleware (CORS, CSRF, JWT, Session, Rate Limit)
 - Authentication adapters (JWT, OAuth2, Session, bcrypt)
 - The fasthttp adapter
+- The `identity`, `webhooks`, `notify` and `billing` modules, their `sqlstore` and provider modules, and the
+  code `nitrogen install` generates for them
 
 The following are out of scope:
 - Third-party dependencies (report to their maintainers)

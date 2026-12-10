@@ -1,6 +1,6 @@
 # Security notes
 
-See also [`AUDIT.md`](AUDIT.md).
+See also [`AUDIT.md`](AUDIT.md), and for the identity, webhooks, notify and billing modules the [threat model](threat-model-modules.md) and the [December 2026 review](2026-12-modules.md).
 
 ## Diagnostics endpoints (pprof, dashboard)
 

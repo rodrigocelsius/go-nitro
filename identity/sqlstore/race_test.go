@@ -2,6 +2,7 @@ package sqlstore_test
 
 import (
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/rodrigocelsius/go-nitro/identity/sqlstore/v2"
 	"github.com/rodrigocelsius/go-nitro/identity/v2"
+	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
 	"github.com/rodrigocelsius/go-nitro/identity/v2/identitytest"
 )
 
@@ -17,6 +19,7 @@ import (
 const racers = 16
 
 func eachSQL(t *testing.T, fn func(t *testing.T, store identity.Store)) {
+	t.Run("memory", func(t *testing.T) { fn(t, identity.NewMemoryStore()) })
 	t.Run("sqlite", func(t *testing.T) {
 		db := openSQLite(t)
 		if err := sqlstore.Migrate(ctx, db); err != nil {
@@ -150,6 +153,66 @@ func TestRaceEmailLinks(t *testing.T) {
 		reset := k.Mailer.Token("ana@example.com", identity.MailResetPassword)
 		if n := race(func() error { return k.ID.ResetPassword(ctx, reset, "another long passphrase", identity.Meta{}) }); n != 1 {
 			t.Fatalf("one reset link used %d times", n)
+		}
+	})
+}
+
+// TestRaceLastOwner: two owners taking each other's owner role at once
+// never leave the organization without one.
+func TestRaceLastOwner(t *testing.T) {
+	eachSQL(t, func(t *testing.T, store identity.Store) {
+		az := authz.MustNew(authz.Define(identity.OrgResources()...), authz.Roles{"owner": {"*"}})
+		k := identitytest.New(t, identity.Config{SkipEmailVerification: true}, identity.WithStore(store), identity.WithAuthorizer(az),
+			identity.WithOrganizations("owner"))
+		m := identity.Meta{}
+		signIn := func(email string) *identity.Principal {
+			t.Helper()
+			c, err := k.ID.Login(ctx, identity.LoginInput{Email: email, Password: racePW, Kind: identity.KindToken}, m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := k.ID.AuthenticateBearer(ctx, c.AccessToken)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return p
+		}
+		for _, e := range []string{"ana@example.com", "bia@example.com"} {
+			if err := k.ID.Register(ctx, identity.RegisterInput{Email: e, Password: racePW}, m); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ana := signIn("ana@example.com")
+		org, err := k.ID.CreateOrg(ctx, ana, "Acme", m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ana = signIn("ana@example.com")
+		if _, err := k.ID.Invite(ctx, ana, org.ID, identity.InviteInput{Email: "bia@example.com", Role: "owner"}, m); err != nil {
+			t.Fatal(err)
+		}
+		k.ID.Flush()
+		bia := signIn("bia@example.com")
+		if _, err := k.ID.AcceptInvitation(ctx, bia, k.Mailer.Token("bia@example.com", identity.MailInvitation), m); err != nil {
+			t.Fatal(err)
+		}
+		a, _ := k.ID.AccountByEmail(ctx, "ana@example.com")
+		b, _ := k.ID.AccountByEmail(ctx, "bia@example.com")
+		ana, bia = signIn("ana@example.com"), signIn("bia@example.com")
+		for range 10 {
+			var wg sync.WaitGroup
+			wg.Go(func() { _ = k.ID.RemoveMemberRole(ctx, ana, org.ID, b.ID, "owner") })
+			wg.Go(func() { _ = k.ID.RemoveMemberRole(ctx, bia, org.ID, a.ID, "owner") })
+			wg.Wait()
+			ra, _ := store.RolesOf(ctx, a.ID, org.ID)
+			rb, _ := store.RolesOf(ctx, b.ID, org.ID)
+			if !slices.Contains(ra, "owner") && !slices.Contains(rb, "owner") {
+				t.Fatalf("no owner left: ana %v, bia %v", ra, rb)
+			}
+			// Back to two owners for the next round.
+			for _, id := range []string{a.ID, b.ID} {
+				_ = k.ID.AssignRole(ctx, id, "owner", org.ID)
+			}
 		}
 	})
 }

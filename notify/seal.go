@@ -62,9 +62,10 @@ func (s *sealer) open(sealed, aad string) (string, error) {
 }
 
 // sealData seals a Sensitive notification's data: a JSON string, so the
-// column keeps holding JSON. The notification id is the associated data.
+// column keeps holding JSON. "notification:" + its id is the associated
+// data (no other sealed value of notify opens in its place).
 func (s *sealer) sealData(raw []byte, id string) []byte {
-	out, _ := json.Marshal(s.seal(string(raw), id))
+	out, _ := json.Marshal(s.seal(string(raw), "notification:"+id))
 	return out
 }
 
@@ -78,7 +79,7 @@ func (n *Notify) openData(nt *Notification) error {
 	if err := json.Unmarshal(nt.Data, &sealed); err != nil {
 		return errSealed
 	}
-	plain, err := n.sealer.open(sealed, nt.ID)
+	plain, err := n.sealer.open(sealed, "notification:"+nt.ID)
 	if err != nil {
 		return err
 	}

@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- **Review and report (S4):** [`docs/security/2026-12-modules.md`](docs/security/2026-12-modules.md) (scope,
+  method, findings F1–F12, tools, accepted risks); `SECURITY.md` lists the modules and asks for Go ≥ 1.26.11
+  (GO-2026-6859 in `net/http`). Fixes:
+  - **identity:** the last-owner check and the change run in one transaction holding the organization: two
+    owners removing each other at once no longer leave it without one.
+  - **notify:** the sealed data of `Sensitive()` types takes `notification:` + its id as associated data.
 - **Fuzz, races and tools (S3):** races with 16 goroutines on Postgres for refresh rotation, one-time codes and
   links, coupons, payment notifications, rounds and deliveries; `asaas: FuzzWebhook`; CI jobs `security`
   (gosec, 1 min of fuzzing per target) and `secrets` (gitleaks), and a nightly workflow (30 min per fuzz target,

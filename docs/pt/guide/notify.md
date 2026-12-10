@@ -179,6 +179,12 @@ stream numa réplica vê a notificação enviada por outra.
   os resumos evitam chegar a ele. Cada envio toma uma das vagas do destinatário (`ntf_rate_slots`) de forma
   atômica, então nenhum número de workers e réplicas passa do limite; uma tentativa que falha devolve a vaga.
 - Retenção: notificações, entregas e itens de feed mais velhos que `NOTIFY_RETENTION` (90 dias) são apagados.
+- Tipos `Sensitive()` (o `auth.message` do identity) guardam os dados selados; com `StreamCheck(id.SessionCheck)`
+  um stream do feed termina até um heartbeat depois da sessão.
+- Cobertura: `TestSecurityEscaping`, `TestSecuritySensitiveData`, `TestSecurityMoneyRange`, `TestStreamCheck`,
+  `FuzzTemplateData`, `FuzzUnsubscribeToken`, `mail: FuzzRenderHeaders`, `notifytest.StoreSuite/SendSlots`,
+  `sqlstore: TestDispatchersOnPostgres` e as suítes do app `examples/v1/saas` (`TestXSS`, `TestCRLF`,
+  `TestUnsubscribeTokens`, `TestLimits`, `TestResetTokenThroughNotify`, `TestDisabledAccountLosesFeedAndStream`).
 
 ## Testes
 

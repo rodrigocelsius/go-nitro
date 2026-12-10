@@ -207,3 +207,4 @@ com o teste que o cobre (`webhooks/`, salvo indicação).
 | Receptor morto | Desativado depois de `DisableAfter` de falhas ou com 410; `message.failed` | `TestAutoDisable`, `TestResponseRules`, `TestSchedule` |
 | Injeção de cabeçalho | Cabeçalhos fixos; descrição e URL validadas | `TestEndpointValidation`, `safehttp: TestValidateURL` |
 | Armazenamento sem limite | Retenção de mensagens, tentativas e ids guardados | `TestRetention`, `StoreSuite/DeleteAndPurge`, `StoreSuite/Remember` |
+| SSRF e isolamento de tenant num app com os quatro módulos | Toda entrada e entrega verificada de ponta a ponta, em SQLite e Postgres | `examples/v1/saas: TestSSRFEntryPoints`, `TestSSRFDelivery`, `TestAuthorizationMatrix`, `TestBillingEventsReachOnlyTheirOwner`, `TestSlowAndHugeReceivers` |

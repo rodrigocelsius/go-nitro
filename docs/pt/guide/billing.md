@@ -143,3 +143,9 @@ O `setup.go` gerado os repassa ao notify e aos webhooks quando estão instalados
 - **Segredos:** as chaves dos provedores vêm só do ambiente e nunca vão para o log.
 - **Desenvolvimento:** `BILLING_DEVELOPMENT=true` (atalhos `+pay`/`+fail` do provedor manual) deve ser false
   em produção.
+- **Cobertura:** `TestSecurityBusinessLogic` (ida e volta de plano, cupons, limites do período, entitlements
+  depois de downgrade e suspensão), `FuzzManualWebhook`, `stripe: FuzzWebhook`, `asaas: FuzzWebhook`,
+  `mercadopago: FuzzVerify`, `domain: FuzzInvoice`, `FuzzProrateRoundTrip`, `sqlstore: TestRaceCoupons`,
+  `TestRacePaymentNotifications`, `TestRaceRounds` e as suítes do app `examples/v1/saas`
+  (`TestPaymentNotificationForgery`, `TestOpenRedirect`, `TestBillingEventsReachOnlyTheirOwner`,
+  `TestBillingAdminAcrossTenants`).

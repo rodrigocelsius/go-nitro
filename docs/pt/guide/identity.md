@@ -388,3 +388,8 @@ Cada item aponta o teste que o cobre (em `identity/`, salvo indicação), agrupa
 | V8 | Isolamento de tenant; papéis por tenant; admins de tenant confinados | `TestTenantRolesAndSwitch`, `TestTenantIsolationOnResource`, `TestMountAdmin` |
 | V8 | Mudanças de papel chegam aos tokens vivos; admins não escalam privilégio | `TestRoleChangesReachLiveTokens`, `authz: TestCoversPreventsEscalation` |
 | V8 | Papéis sensíveis exigem MFA | `TestMFARoles`, `TestMFARequiredRoles`, `authz: TestBypassAndMFA` |
+| V8 | Toda rota de um app com os quatro módulos × papel × tenant × anônimo × API key segue sua política; ids de outro tenant dão 404 | `examples/v1/saas: TestAuthorizationMatrix` |
+| V8 | Atribuir papel e convidar exigem sudo | `TestRoleGrantsNeedSudo`; `examples/v1/saas: TestSudo` |
+| V8 | O último dono fica, mesmo com remoções concorrentes | `sqlstore: TestRaceLastOwner` (memória, SQLite, Postgres) |
+| V7 | Respostas longas (o stream do feed do notify) terminam com a sessão ou a API key | `TestSessionCheck`; `examples/v1/saas: TestDisabledAccountLosesFeedAndStream` |
+| V6/V7 | Segredos de uso único vencem uma vez com 16 chamadas concorrentes no Postgres: refresh, TOTP, códigos de recuperação, links de login e de reset | `sqlstore: TestRaceRefreshRotation`, `TestRaceMFACodes`, `TestRaceEmailLinks` |

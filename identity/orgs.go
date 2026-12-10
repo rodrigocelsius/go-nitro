@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
@@ -376,16 +377,42 @@ func (id *Identity) RemoveMemberRole(ctx context.Context, p *Principal, orgID, a
 	if !id.az.HasRole(role) || !id.az.Covers(sc.subject, role) {
 		return ErrForbidden
 	}
-	if role == id.orgs.owner {
-		owners, err := id.owners(ctx, orgID)
+	return id.withOrgLocked(ctx, orgID, func(ctx context.Context) error {
+		if role == id.orgs.owner {
+			owners, err := id.owners(ctx, orgID)
+			if err != nil {
+				return internal(err)
+			}
+			if len(owners) == 1 && owners[0] == accountID {
+				return ErrLastOwner
+			}
+		}
+		return id.UnassignRole(ctx, accountID, role, orgID)
+	})
+}
+
+// withOrgLocked runs fn in a transaction that holds the organization, so
+// "is this the last owner?" and the change are one step: a write to its
+// row (Postgres keeps the row lock, SQLite its write lock, until the
+// commit) and, in this process, a mutex (the memory store).
+func (id *Identity) withOrgLocked(ctx context.Context, orgID string, fn func(ctx context.Context) error) error {
+	v, _ := id.orgLocks.LoadOrStore(orgID, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
+	return id.store.InTx(ctx, func(ctx context.Context) error {
+		o, err := id.store.OrgByID(ctx, orgID)
+		if errors.Is(err, ErrRecordNotFound) {
+			return ErrNotFound
+		}
 		if err != nil {
 			return internal(err)
 		}
-		if len(owners) == 1 && owners[0] == accountID {
-			return ErrLastOwner
+		if err := id.store.UpdateOrg(ctx, o); err != nil {
+			return internal(err)
 		}
-	}
-	return id.UnassignRole(ctx, accountID, role, orgID)
+		return fn(ctx)
+	})
 }
 
 // RemoveMember takes every role of an account in the organization. A
@@ -419,16 +446,16 @@ func (id *Identity) RemoveMember(ctx context.Context, p *Principal, orgID, accou
 			}
 		}
 	}
-	if slices.Contains(roles, id.orgs.owner) {
-		owners, err := id.owners(ctx, orgID)
-		if err != nil {
-			return internal(err)
+	err = id.withOrgLocked(ctx, orgID, func(ctx context.Context) error {
+		if slices.Contains(roles, id.orgs.owner) {
+			owners, err := id.owners(ctx, orgID)
+			if err != nil {
+				return internal(err)
+			}
+			if len(owners) == 1 {
+				return ErrLastOwner
+			}
 		}
-		if len(owners) == 1 {
-			return ErrLastOwner
-		}
-	}
-	err = id.store.InTx(ctx, func(ctx context.Context) error {
 		for _, r := range roles {
 			if err := id.store.UnassignRole(ctx, accountID, r, orgID); err != nil {
 				return err

@@ -25,6 +25,7 @@ func (wallClock) Now() time.Time { return time.Now() }
 // Identity is the module: account flows, sessions, tokens and the HTTP API.
 // Build it once with New and share it.
 type Identity struct {
+	orgLocks sync.Map // org id → *sync.Mutex (withOrgLocked)
 	cfg      Config
 	store    Store
 	limiter  Limiter

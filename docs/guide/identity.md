@@ -386,3 +386,8 @@ Each item lists the test that covers it (`identity/` unless noted), grouped by t
 | V8 | Organizations: members only see their own; no escalation through invitations, roles or API keys; the last owner stays | `TestOrgLifecycle`, `TestInvitationEdges`, `TestAPIKeys` |
 | V8 | API keys: random, hashed, scoped to declared permissions, revocable, expiring, refused on account routes | `TestAPIKeys`, `TestOrgsHTTP` |
 | V8 | Sensitive roles require MFA | `TestMFARoles`, `TestMFARequiredRoles`, `authz: TestBypassAndMFA` |
+| V8 | Every route of an app with the four modules × role × tenant × anonymous × API key matches its policy; other tenants' ids are 404 | `examples/v1/saas: TestAuthorizationMatrix` |
+| V8 | Granting a role and inviting need sudo | `TestRoleGrantsNeedSudo`; `examples/v1/saas: TestSudo` |
+| V8 | The last owner stays under concurrent removals | `sqlstore: TestRaceLastOwner` (memory, SQLite, Postgres) |
+| V7 | Long-lived responses (notify's feed stream) end with their session or API key | `TestSessionCheck`; `examples/v1/saas: TestDisabledAccountLosesFeedAndStream` |
+| V6/V7 | One-time secrets win once under 16 concurrent callers on Postgres: refresh, TOTP, recovery codes, sign-in and reset links | `sqlstore: TestRaceRefreshRotation`, `TestRaceMFACodes`, `TestRaceEmailLinks` |
