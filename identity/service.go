@@ -269,6 +269,10 @@ func (id *Identity) Login(ctx context.Context, in LoginInput, m Meta) (*Credenti
 
 // finishLogin records the sign-in and starts the session.
 func (id *Identity) finishLogin(ctx context.Context, a *Account, kind SessionKind, remember bool, amr []string, newHash string, m Meta) (*Credentials, error) {
+	if err := id.checkSignIn(ctx, a, amr); err != nil {
+		id.emit(ctx, Event{Type: EventLoginFailed, AccountID: a.ID, Email: a.Email, IP: m.IP, UserAgent: m.UserAgent, Reason: "policy"})
+		return nil, err
+	}
 	var creds *Credentials
 	err := id.store.InTx(ctx, func(ctx context.Context) error {
 		now := id.now()

@@ -59,5 +59,10 @@ Berth needed the OAuth server and the device grant, so they moved here from its 
 4. Organizations gained slugs and a restore window (`DeleteOrg`/`RestoreOrg`/`PurgeDeletedOrgs`), also from Berth.
 5. **`identity/scim`** (same module): SCIM 2.0 provisioning. Provisioning never skips consent (a new member is
    invited), never touches owners, and only gives roles from an explicit ranked list the configuring person can
-   grant. Membership changes go through `ProvisionMember`/`DeprovisionMember`, which SAML just-in-time
-   provisioning reuses.
+   grant. Membership changes go through `ProvisionMember`/`DeprovisionMember`.
+6. **`identity/sso` + module `identity/saml`**: enterprise SSO. Rules, domain proofs, storage and endpoints stay
+   in this module behind a `Protocol` port; the SAML implementation (gosaml2, XML signatures) is a separate
+   module. The sign-in reuses the OAuth round trip (`StartFederated`/`FinishFederated`: sealed state cookie,
+   account linking, MFA, token mode), so there is one way accounts get linked or created. IdP-initiated answers
+   are restarted as SP-initiated ones rather than accepted without state. Enforcement is a generic
+   `AddSignInCheck` run before every session starts.

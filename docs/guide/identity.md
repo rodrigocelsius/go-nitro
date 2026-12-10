@@ -358,6 +358,36 @@ svc.Mount(app, "/scim/v2", "https://api.example.com/scim/v2")
 - The same effects are available to other extensions: `Identity.ProvisionMember`, `DeprovisionMember`,
   `OrgAccess`, `MayGrant`.
 
+## Enterprise single sign-on (`identity/sso`, `identity/saml`)
+
+An organization signs its people in through its own identity provider (Okta, Entra ID, Google Workspace) with
+SAML 2.0. `identity/sso` holds the rules and endpoints; the protocol is the separate module `identity/saml`
+(gosaml2), so apps without SAML do not carry its XML dependencies.
+
+```go
+svc, _ := sso.New(id, saml.Protocol{}, sso.Config{BaseURL: "https://api.example.com/sso", RecordPrefix: "example"},
+    sso.WithStore(store.SSO()),            // identity/sqlstore; migration 00009
+    sso.WithRoles("developer", "viewer"))  // roles a connection may give newcomers
+svc.MountSettings(app, "/auth")             // administrators: /auth/orgs/:org/sso
+svc.Mount(app, "/sso")                      // discover, start, metadata, acs
+```
+
+- **Setup** (`orgs.manage`; sudo and the default role grantable to change it): the provider's entity id, https sign-in
+  URL and certificate, the e-mail domains and the default role; the response says what to set at the provider
+  (entity id, ACS URL, metadata URL). Each domain is proved by a TXT record `_<prefix>-sso.<domain>` =
+  `<prefix>-sso=<token>` (`POST …/sso/verify`); one organization holds a domain verified.
+- **Sign-in:** the login page asks `POST /sso/discover {email}`, then sends the browser to
+  `GET /sso/start?email=` (or `?org=`), with identity's `redirect`, `mode=token&code_challenge=` and `remember`. The
+  provider posts its answer to `/sso/:org/acs`: signature, issuer, audience, recipient and time are checked, the
+  assertion is used once, the e-mail must be in a verified domain. The account is linked (provider `sso:<org>`) or
+  created verified and joins with the default role; sessions carry AMR `sso`. Answers started at the provider
+  (no RelayState) go back through `start`, so every sign-in is bound to the browser's state cookie.
+- **Enforcement:** with `enforce`, accounts of the verified domains can sign in only through SSO
+  (`SSO_REQUIRED` for passwords, e-mail links, passkeys and social sign-in); accounts holding a global role are
+  exempt and never sign in through an organization.
+- Extensions can reuse the pieces: `StartFederated`/`FinishFederated` (round trip, account linking, MFA, token
+  mode), `AddSignInCheck`, `JoinOrg`.
+
 ## MFA (TOTP)
 
 1. `POST /auth/mfa/totp` (sudo) returns `secret`, `uri` (render it as a QR code) and `setup_token`.

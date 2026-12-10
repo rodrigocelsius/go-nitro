@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`identity/sso` and the module `identity/saml`: enterprise single sign-on**, ported from Berth. Per-organization
+  SAML 2.0 identity providers, e-mail domains proved by DNS TXT records (one organization per verified domain),
+  just-in-time accounts joining with a default role, optional enforcement (`SSO_REQUIRED` for other sign-in
+  methods; global-role accounts exempt), discovery by e-mail, metadata, replay protection, IdP-initiated answers
+  restarted through the browser's state. `Store` with `MemoryStore`, `ssotest.StoreSuite` and
+  `sqlstore.Store.SSO()` (migration `00009`). identity: `StartFederated`, `FinishFederated`, `FailFederated`,
+  `SetFederatedCookie`, `SetSessionCookie`, `AddSignInCheck`, `ErrSSORequired`, `AMRSSO`, `JoinOrg`.
 - **`identity/scim`: SCIM 2.0 provisioning of organization members**, ported from Berth. The identity
   provider's users become invitations and memberships, its groups map to roles (most privileged wins), deactivated
   or deleted users leave, owners are never touched. Administrators' endpoints (`/auth/orgs/:org/scim`, token shown

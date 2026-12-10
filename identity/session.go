@@ -71,6 +71,7 @@ const (
 	AMROTP      = "otp"
 	AMRPasskey  = "hwk"
 	AMROAuth    = "fed"
+	AMRSSO      = "sso" // enterprise single sign-on (SAML)
 	AMREmail    = "email"
 	// AMRRecovery marks a second factor given with a recovery code.
 	AMRRecovery = "mfa"

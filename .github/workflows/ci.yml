@@ -196,7 +196,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [identity, notify, webhooks, billing]
+        module: [identity, identity/saml, notify, webhooks, billing]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

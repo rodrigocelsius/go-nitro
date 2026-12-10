@@ -26,6 +26,7 @@ func (wallClock) Now() time.Time { return time.Now() }
 // Build it once with New and share it.
 type Identity struct {
 	orgLocks sync.Map // org id → *sync.Mutex (withOrgLocked)
+	checks   signInChecks
 	cfg      Config
 	store    Store
 	limiter  Limiter

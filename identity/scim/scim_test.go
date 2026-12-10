@@ -403,3 +403,16 @@ func TestFilterAndPaths(t *testing.T) {
 func TestMemoryStore(t *testing.T) {
 	scimtest.StoreSuite(t, func(*testing.T) scim.Store { return scim.NewMemoryStore() })
 }
+
+func FuzzParseFilter(f *testing.F) {
+	for _, s := range []string{`userName eq "a@b.c"`, `externalId eq "x\"y"`, `members[value eq "1"]`, ``, `a eq "`} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		attr, _, err := scim.ParseFilter(s)
+		if err == nil && attr != "" && !slices.Contains([]string{"userName", "externalId", "displayName", "id"}, attr) {
+			t.Fatalf("attribute %q", attr)
+		}
+		_ = scim.MemberOfPath(s)
+	})
+}

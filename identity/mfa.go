@@ -157,7 +157,7 @@ func (id *Identity) LoginMFA(ctx context.Context, challenge, code string, m Meta
 		return nil, err
 	}
 	first := AMRPassword
-	if ch.First == AMREmail || ch.First == AMROAuth {
+	if ch.First == AMREmail || ch.First == AMROAuth || ch.First == AMRSSO {
 		first = ch.First
 	}
 	return id.finishLogin(ctx, a, ch.Kind, ch.Remember, []string{first, method}, "", m)

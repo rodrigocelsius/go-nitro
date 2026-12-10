@@ -101,6 +101,19 @@ func (id *Identity) startOAuth(_ context.Context, provider string, in OAuthStart
 	if !ok {
 		return nil, ErrNotFound
 	}
+	st, cookie, err := id.newOAuthState(provider, in, link)
+	if err != nil {
+		return nil, err
+	}
+	u := prov.AuthURL(st.State)
+	if pk, ok := prov.(pkceProvider); ok {
+		u = pk.AuthURLPKCE(st.State, st.Verifier)
+	}
+	return &OAuthStart{URL: u, Cookie: cookie}, nil
+}
+
+// newOAuthState checks where the round trip ends and seals its state.
+func (id *Identity) newOAuthState(provider string, in OAuthStartInput, link string) (*oauthState, string, error) {
 	if in.Kind != KindToken {
 		in.Kind = KindCookie
 	}
@@ -109,29 +122,25 @@ func (id *Identity) startOAuth(_ context.Context, provider string, in OAuthStart
 		redirect, err = in.Redirect, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if in.Kind == KindToken && link == "" && !validTokenShape(in.CodeChallenge) {
-		return nil, invalidInput("code_challenge (base64url SHA-256 of a verifier) is required in token mode")
+		return nil, "", invalidInput("code_challenge (base64url SHA-256 of a verifier) is required in token mode")
 	}
-	st := oauthState{
+	st := &oauthState{
 		Provider: provider, State: randomToken(), Verifier: randomToken(), Redirect: redirect,
 		Kind: in.Kind, Remember: in.Remember, Challenge: in.CodeChallenge, Link: link,
 		Expires: id.now().Add(oauthStateTTL).Unix(),
 	}
 	raw, err := json.Marshal(st)
 	if err != nil {
-		return nil, internal(err)
+		return nil, "", internal(err)
 	}
 	cookie, err := id.seal("oauth-state", provider, raw)
 	if err != nil {
-		return nil, internal(err)
+		return nil, "", internal(err)
 	}
-	u := prov.AuthURL(st.State)
-	if pk, ok := prov.(pkceProvider); ok {
-		u = pk.AuthURLPKCE(st.State, st.Verifier)
-	}
-	return &OAuthStart{URL: u, Cookie: cookie}, nil
+	return st, cookie, nil
 }
 
 // OAuthResult says where the callback sends the browser and, for a cookie
@@ -170,36 +179,61 @@ func (id *Identity) FinishOAuth(ctx context.Context, provider, cookie, state, co
 	if st.Link != "" {
 		return id.finishOAuthLink(ctx, st, user, m, fail)
 	}
-	a, err := id.oauthAccount(ctx, provider, user, m)
+	return id.completeSignIn(ctx, st, provider, user, false, AMROAuth, nil, m, fail)
+}
+
+// completeSignIn signs in the account of a person a provider vouched for
+// (linking or creating it), after join.
+func (id *Identity) completeSignIn(ctx context.Context, st *oauthState, provider string, user *domain.User, signUp bool, amr string,
+	join func(ctx context.Context, a *Account) error, m Meta, fail func(string) *OAuthResult) *OAuthResult {
+	reason := func(err error, def string) string {
+		var e *Error
+		if errors.As(err, &e) {
+			if e.Code == "oauth" {
+				return e.Message
+			}
+			return strings.ToLower(e.Code)
+		}
+		return def
+	}
+	a, err := id.oauthAccount(ctx, provider, user, signUp, m)
 	if err != nil {
 		var e *Error
-		if errors.As(err, &e) && e.Code == "oauth" {
-			return fail(e.Message)
+		if !errors.As(err, &e) {
+			id.log.Error("identity: federated account", "provider", provider, "err", err)
 		}
-		id.log.Error("identity: oauth account", "provider", provider, "err", err)
-		return fail("oauth_failed")
+		return fail(reason(err, "oauth_failed"))
 	}
 	if !a.Active() {
 		return fail("account_disabled")
 	}
+	if join != nil {
+		if err := join(ctx, a); err != nil {
+			id.log.Warn("identity: federated join", "provider", provider, "err", err)
+			return fail(reason(err, "oauth_failed"))
+		}
+	}
+	if err := id.checkSignIn(ctx, a, []string{amr}); err != nil {
+		return fail(reason(err, "oauth_failed"))
+	}
 	if a.MFAEnabled() {
 		var ch *MFAChallenge
-		if errors.As(id.challenge(a, st.Kind, st.Remember, AMROAuth), &ch) {
+		if errors.As(id.challenge(a, st.Kind, st.Remember, amr), &ch) {
 			return &OAuthResult{Redirect: withFragment(st.Redirect, "mfa_challenge", ch.Challenge)}
 		}
 		return fail("oauth_failed")
 	}
 	if st.Kind == KindToken {
-		payload, _ := json.Marshal(oauthCode{Challenge: st.Challenge, Remember: st.Remember})
+		payload, _ := json.Marshal(oauthCode{Challenge: st.Challenge, Remember: st.Remember, AMR: amr})
 		secret, err := id.issueToken(ctx, a, PurposeOAuthLogin, oauthCodeTTL, string(payload))
 		if err != nil {
 			return fail("oauth_failed")
 		}
 		return &OAuthResult{Redirect: withFragment(st.Redirect, "login_code", secret)}
 	}
-	cr, err := id.finishLogin(ctx, a, KindCookie, st.Remember, []string{AMROAuth}, "", m)
+	cr, err := id.finishLogin(ctx, a, KindCookie, st.Remember, []string{amr}, "", m)
 	if err != nil {
-		return fail("oauth_failed")
+		return fail(reason(err, "oauth_failed"))
 	}
 	return &OAuthResult{Redirect: st.Redirect, Credentials: cr}
 }
@@ -207,6 +241,7 @@ func (id *Identity) FinishOAuth(ctx context.Context, provider, cookie, state, co
 type oauthCode struct {
 	Challenge string `json:"c"`
 	Remember  bool   `json:"r,omitempty"`
+	AMR       string `json:"a,omitempty"`
 }
 
 // ExchangeOAuthCode trades a token-mode login code and the verifier of its
@@ -236,7 +271,11 @@ func (id *Identity) ExchangeOAuthCode(ctx context.Context, loginCode, verifier s
 	if !a.Active() || a.MFAEnabled() {
 		return nil, ErrTokenInvalid
 	}
-	return id.finishLogin(ctx, a, KindToken, oc.Remember, []string{AMROAuth}, "", m)
+	amr := AMROAuth
+	if oc.AMR == AMRSSO {
+		amr = AMRSSO
+	}
+	return id.finishLogin(ctx, a, KindToken, oc.Remember, []string{amr}, "", m)
 }
 
 func (id *Identity) readOAuthState(provider, cookie string) (*oauthState, error) {
@@ -279,7 +318,7 @@ func oauthErr(reason string) error {
 }
 
 // oauthAccount finds or creates the account of a provider user.
-func (id *Identity) oauthAccount(ctx context.Context, provider string, u *domain.User, m Meta) (*Account, error) {
+func (id *Identity) oauthAccount(ctx context.Context, provider string, u *domain.User, signUp bool, m Meta) (*Account, error) {
 	x, err := id.store.ExternalIdentityBySubject(ctx, provider, u.ID)
 	if err == nil {
 		a, err := id.store.AccountByID(ctx, x.AccountID)
@@ -315,7 +354,7 @@ func (id *Identity) oauthAccount(ctx context.Context, provider string, u *domain
 				id.emit(ctx, Event{Type: EventEmailVerified, AccountID: a.ID, Email: a.Email, IP: m.IP, UserAgent: m.UserAgent})
 			}
 		case errors.Is(err, ErrRecordNotFound):
-			if id.cfg.OAuthDisableSignUp {
+			if id.cfg.OAuthDisableSignUp && !signUp {
 				return oauthErr("signup_disabled")
 			}
 			name, _ := normalizeName(u.Name)
