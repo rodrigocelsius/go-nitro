@@ -20,6 +20,9 @@ const (
 	self    = "self"     // any signed-in account, acting on itself
 	org     = "org"      // identity's organization routes (/auth/orgs/:org/…) needing orgs/members/api_keys.manage
 	orgRead = "org.read" // an organization's own data, readable by its members
+	// orgOwner: only a former owner of a deleted organization finds it;
+	// everyone else gets 404.
+	orgOwner = "org.owner"
 )
 
 var routePolicy = map[string]string{
@@ -36,10 +39,11 @@ var routePolicy = map[string]string{
 	"POST /auth/confirm-password": self, "GET /auth/me/activity": self, "POST /auth/tenant": self,
 	"GET /auth/mfa": self, "POST /auth/mfa/totp": self, "POST /auth/mfa/totp/confirm": self,
 	"DELETE /auth/mfa/totp": self, "POST /auth/mfa/recovery-codes": self, "GET /auth/sessions": self,
-	"DELETE /auth/sessions/:id": self, "POST /auth/orgs": self, "GET /auth/orgs": self,
+	"DELETE /auth/sessions/:id": self, "POST /auth/orgs": self, "GET /auth/orgs": self, "GET /auth/orgs/deleted": self,
 	"POST /auth/invitations/accept": self,
 
 	"GET /auth/orgs/:org": orgRead, "PATCH /auth/orgs/:org": org, "GET /auth/orgs/:org/members": orgRead,
+	"DELETE /auth/orgs/:org": org, "POST /auth/orgs/:org/restore": orgOwner,
 	"DELETE /auth/orgs/:org/members/:account": org, "POST /auth/orgs/:org/members/:account/roles": org,
 	"DELETE /auth/orgs/:org/members/:account/roles/:role": org, "GET /auth/orgs/:org/invitations": org,
 	"POST /auth/orgs/:org/invitations": org, "DELETE /auth/orgs/:org/invitations/:id": org,
@@ -237,7 +241,7 @@ func TestAuthorizationMatrix(t *testing.T) {
 				if got.status != 403 {
 					t.Errorf("other tenant %s → %s, want 403", key, got)
 				}
-			case pol == org || pol == orgRead || hasID:
+			case pol == org || pol == orgRead || pol == orgOwner || hasID:
 				if got.status != 404 {
 					t.Errorf("other tenant %s → %s, want 404", key, got)
 				}
@@ -249,6 +253,10 @@ func TestAuthorizationMatrix(t *testing.T) {
 			// The member: 403 without the permission; through with it.
 			got = ta.member.send(r.Method, path, body)
 			switch {
+			case pol == orgOwner:
+				if got.status != 404 {
+					t.Errorf("member %s → %s, want 404", key, got)
+				}
 			case pol == org || !memberPerms[pol]:
 				if got.status != 403 {
 					t.Errorf("member %s → %s, want 403", key, got)

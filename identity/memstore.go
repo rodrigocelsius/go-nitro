@@ -726,11 +726,25 @@ func (m *MemoryStore) ConsumeChallenge(ctx context.Context, hash string, now tim
 	return &cp, nil
 }
 
+func (m *MemoryStore) slugTaken(slug, except string) bool {
+	if slug == "" {
+		return false
+	}
+	for id, o := range m.orgs {
+		if id != except && o.Slug == slug {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *MemoryStore) CreateOrg(ctx context.Context, o *Organization) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	c := *o
-	m.orgs[o.ID] = &c
+	if m.slugTaken(o.Slug, o.ID) {
+		return ErrDuplicateSlug
+	}
+	m.orgs[o.ID] = o.clone()
 	m.record(ctx, func() { delete(m.orgs, o.ID) })
 	return nil
 }
@@ -742,8 +756,18 @@ func (m *MemoryStore) OrgByID(_ context.Context, id string) (*Organization, erro
 	if !ok {
 		return nil, ErrRecordNotFound
 	}
-	c := *o
-	return &c, nil
+	return o.clone(), nil
+}
+
+func (m *MemoryStore) OrgBySlug(_ context.Context, slug string) (*Organization, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, o := range m.orgs {
+		if slug != "" && o.Slug == slug {
+			return o.clone(), nil
+		}
+	}
+	return nil, ErrRecordNotFound
 }
 
 func (m *MemoryStore) UpdateOrg(ctx context.Context, o *Organization) error {
@@ -753,10 +777,65 @@ func (m *MemoryStore) UpdateOrg(ctx context.Context, o *Organization) error {
 	if !ok {
 		return ErrRecordNotFound
 	}
-	c := *old
-	c.Name, c.UpdatedAt = o.Name, o.UpdatedAt
-	m.orgs[o.ID] = &c
+	if m.slugTaken(o.Slug, o.ID) {
+		return ErrDuplicateSlug
+	}
+	c := old.clone()
+	c.Name, c.Slug, c.UpdatedAt = o.Name, o.Slug, o.UpdatedAt
+	c.DeletedAt, c.DeletedBy, c.DeletedRoles = timePtr(o.DeletedAt), o.DeletedBy, slices.Clone(o.DeletedRoles)
+	m.orgs[o.ID] = c
 	m.record(ctx, func() { m.orgs[o.ID] = old })
+	return nil
+}
+
+func (m *MemoryStore) DeletedOrgs(_ context.Context, after, before time.Time, limit int) ([]*Organization, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []*Organization
+	for _, o := range m.orgs {
+		if o.DeletedAt != nil && !o.DeletedAt.Before(after) && o.DeletedAt.Before(before) {
+			out = append(out, o.clone())
+		}
+	}
+	slices.SortFunc(out, func(a, b *Organization) int {
+		if c := a.DeletedAt.Compare(*b.DeletedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+func (m *MemoryStore) PurgeOrg(ctx context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	o, ok := m.orgs[id]
+	if !ok {
+		return ErrRecordNotFound
+	}
+	delete(m.orgs, id)
+	m.record(ctx, func() { m.orgs[id] = o })
+	for k := range m.roles {
+		if k.tenant == id {
+			delete(m.roles, k)
+			m.record(ctx, func() { m.roles[k] = struct{}{} })
+		}
+	}
+	for iid, inv := range m.invites {
+		if inv.OrgID == id {
+			delete(m.invites, iid)
+			m.record(ctx, func() { m.invites[iid] = inv })
+		}
+	}
+	for kid, k := range m.apiKeys {
+		if k.OrgID == id {
+			delete(m.apiKeys, kid)
+			m.record(ctx, func() { m.apiKeys[kid] = k })
+		}
+	}
 	return nil
 }
 

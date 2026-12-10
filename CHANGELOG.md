@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **identity: organization slugs, deletion and restore.** `Organization.Slug` (unique; derived from the name with
+  a random suffix when taken, or chosen), `CreateOrgWith`, `UpdateOrg`, `OrgBySlug`, `LookupOrg`, `Slugify`,
+  `ValidSlug`; `DeleteOrg` (orgs.manage + sudo: members' roles removed at once, API keys and invitations stop
+  working), `DeletedOrgs`/`RestoreOrg` for former owners within `IDENTITY_ORG_RESTORE_WINDOW` (7 days) and
+  `PurgeDeletedOrgs`. Routes `GET /orgs/deleted`, `DELETE /orgs/:org`, `POST /orgs/:org/restore`, `PATCH /orgs/:org
+  {slug}`; events `org_deleted`, `org_restored`, `org_purged`; Store methods `OrgBySlug`, `DeletedOrgs`, `PurgeOrg`
+  (`ErrDuplicateSlug`); `sqlstore` migration `00006` (`removed_*` columns: a `deleted_at` column would make BLinq
+  hide the rows).
 - **identity: delegated sessions and `IssueSession`** for extensions (OAuth server, device authorization,
   SSO): `identity.WithScopes(map[string]identity.Scope{…})` declares what an account may delegate to an OAuth
   client (each scope gives a role in the tenant and needs a permission there); `(*Identity).IssueSession` starts a

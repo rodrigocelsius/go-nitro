@@ -102,12 +102,21 @@ type Store interface {
 	// other gets ErrRecordNotFound.
 	ConsumeChallenge(ctx context.Context, hash string, now time.Time) (*Challenge, error)
 
-	// CreateOrg stores an organization.
+	// CreateOrg stores an organization (ErrDuplicateSlug).
 	CreateOrg(ctx context.Context, o *Organization) error
 	// OrgByID finds an organization (ErrRecordNotFound).
 	OrgByID(ctx context.Context, id string) (*Organization, error)
-	// UpdateOrg writes the organization's Name and UpdatedAt.
+	// OrgBySlug finds an organization by its slug (ErrRecordNotFound).
+	OrgBySlug(ctx context.Context, slug string) (*Organization, error)
+	// UpdateOrg writes the organization's Name, Slug, UpdatedAt and
+	// deletion fields (ErrDuplicateSlug).
 	UpdateOrg(ctx context.Context, o *Organization) error
+	// DeletedOrgs lists organizations whose DeletedAt is in [after, before),
+	// oldest first, at most limit.
+	DeletedOrgs(ctx context.Context, after, before time.Time, limit int) ([]*Organization, error)
+	// PurgeOrg removes an organization with its role assignments,
+	// invitations and API keys (ErrRecordNotFound).
+	PurgeOrg(ctx context.Context, id string) error
 	// TenantRoles lists the role assignments in tenantID, by account then role.
 	TenantRoles(ctx context.Context, tenantID string) ([]RoleAssignment, error)
 

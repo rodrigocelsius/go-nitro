@@ -9,8 +9,11 @@ import (
 func (id *Identity) mountOrgs(g *nitro.Group, pub, auth nitro.Handler) {
 	g.Post("/orgs", id.handle(id.hCreateOrg), auth)
 	g.Get("/orgs", id.handle(id.hOrgs), auth)
+	g.Get("/orgs/deleted", id.handle(id.hDeletedOrgs), auth)
 	g.Get("/orgs/:org", id.handle(id.hOrg), auth)
 	g.Patch("/orgs/:org", id.handle(id.hRenameOrg), auth)
+	g.Delete("/orgs/:org", id.handle(id.hDeleteOrg), auth)
+	g.Post("/orgs/:org/restore", id.handle(id.hRestoreOrg), auth)
 	g.Get("/orgs/:org/members", id.handle(id.hMembers), auth)
 	g.Delete("/orgs/:org/members/:account", id.handle(id.hRemoveMember), auth)
 	g.Post("/orgs/:org/members/:account/roles", id.handle(id.hAddMemberRole), auth)
@@ -29,11 +32,12 @@ func (id *Identity) mountOrgs(g *nitro.Group, pub, auth nitro.Handler) {
 func (id *Identity) hCreateOrg(c *nitro.Ctx) error {
 	in, err := bind[struct {
 		Name string `json:"name"`
+		Slug string `json:"slug"`
 	}](c)
 	if err != nil {
 		return err
 	}
-	o, err := id.CreateOrg(c.Context(), PrincipalFrom(c), in.Name, meta(c))
+	o, err := id.CreateOrgWith(c.Context(), PrincipalFrom(c), OrgInput{Name: in.Name, Slug: in.Slug}, meta(c))
 	if err != nil {
 		return err
 	}
@@ -59,11 +63,35 @@ func (id *Identity) hOrg(c *nitro.Ctx) error {
 func (id *Identity) hRenameOrg(c *nitro.Ctx) error {
 	in, err := bind[struct {
 		Name string `json:"name"`
+		Slug string `json:"slug"`
 	}](c)
 	if err != nil {
 		return err
 	}
-	o, err := id.RenameOrg(c.Context(), PrincipalFrom(c), param(c, "org"), in.Name, meta(c))
+	o, err := id.UpdateOrg(c.Context(), PrincipalFrom(c), param(c, "org"), OrgInput{Name: in.Name, Slug: in.Slug}, meta(c))
+	if err != nil {
+		return err
+	}
+	return c.OK(nitro.Map{"org": o})
+}
+
+func (id *Identity) hDeleteOrg(c *nitro.Ctx) error {
+	if err := id.DeleteOrg(c.Context(), PrincipalFrom(c), param(c, "org"), meta(c)); err != nil {
+		return err
+	}
+	return c.NoContent()
+}
+
+func (id *Identity) hDeletedOrgs(c *nitro.Ctx) error {
+	list, err := id.DeletedOrgs(c.Context(), PrincipalFrom(c))
+	if err != nil {
+		return err
+	}
+	return c.OK(nitro.Map{"orgs": list})
+}
+
+func (id *Identity) hRestoreOrg(c *nitro.Ctx) error {
+	o, err := id.RestoreOrg(c.Context(), PrincipalFrom(c), param(c, "org"), meta(c))
 	if err != nil {
 		return err
 	}

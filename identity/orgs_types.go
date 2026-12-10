@@ -8,11 +8,29 @@ import (
 // Organization is a tenant that accounts belong to (row of auth_orgs). Its
 // ID is the tenant id of its role assignments, sessions and API keys.
 type Organization struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Slug is the organization's unique, URL-friendly name ("" for
+	// organizations created before slugs existed).
+	Slug      string    `json:"slug,omitempty"`
 	CreatedBy string    `json:"-"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+	// DeletedAt marks an organization deleted with DeleteOrg; DeletedBy and
+	// DeletedRoles (its role assignments then) let an owner restore it.
+	DeletedAt    *time.Time       `json:"deleted_at,omitempty"`
+	DeletedBy    string           `json:"-"`
+	DeletedRoles []RoleAssignment `json:"-"`
+	// RestoreUntil is set by DeletedOrgs.
+	RestoreUntil *time.Time `json:"restore_until,omitempty"`
+}
+
+func (o *Organization) clone() *Organization {
+	c := *o
+	c.DeletedAt = timePtr(o.DeletedAt)
+	c.RestoreUntil = timePtr(o.RestoreUntil)
+	c.DeletedRoles = slices.Clone(o.DeletedRoles)
+	return &c
 }
 
 // RoleAssignment is one role of an account, globally (TenantID "") or in a tenant.

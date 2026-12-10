@@ -136,6 +136,9 @@ func (id *Identity) inOrg(ctx context.Context, p *Principal, orgID string) (*org
 	if err != nil {
 		return nil, internal(err)
 	}
+	if o.DeletedAt != nil {
+		return nil, ErrNotFound
+	}
 	a, err := id.account(ctx, p)
 	if err != nil {
 		return nil, err
@@ -172,46 +175,10 @@ func orgName(raw string) (string, error) {
 	return n, nil
 }
 
-// CreateOrg creates an organization with the caller as its owner.
+// CreateOrg creates an organization with the caller as its owner; its slug
+// is derived from the name (CreateOrgWith chooses one).
 func (id *Identity) CreateOrg(ctx context.Context, p *Principal, name string, m Meta) (*Organization, error) {
-	ctx, sp := span(ctx, "create_org")
-	defer sp.End()
-	if err := id.orgsOn(); err != nil {
-		return nil, err
-	}
-	if err := sessionPrincipal(p); err != nil {
-		return nil, err
-	}
-	name, err := orgName(name)
-	if err != nil {
-		return nil, err
-	}
-	a, err := id.account(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	if ok, retry, err := id.limiter.Allow(ctx, "org_create:"+a.ID, orgsPerHour, time.Hour); err != nil {
-		return nil, internal(err)
-	} else if !ok {
-		return nil, tooMany(retry)
-	}
-	now := id.now()
-	o := &Organization{ID: newID(), Name: name, CreatedBy: a.ID, CreatedAt: now, UpdatedAt: now}
-	err = id.store.InTx(ctx, func(ctx context.Context) error {
-		if err := id.store.CreateOrg(ctx, o); err != nil {
-			return err
-		}
-		if err := id.store.AssignRole(ctx, a.ID, id.orgs.owner, o.ID); err != nil {
-			return err
-		}
-		id.emit(ctx, Event{Type: EventOrgCreated, AccountID: a.ID, SessionID: p.SessionID, Email: a.Email, IP: m.IP, UserAgent: m.UserAgent, TenantID: o.ID, Reason: name})
-		return nil
-	})
-	id.azCache.forget(a.ID)
-	if err != nil {
-		return nil, internal(err)
-	}
-	return o, nil
+	return id.CreateOrgWith(ctx, p, OrgInput{Name: name}, m)
 }
 
 // Orgs lists the organizations the caller belongs to.
@@ -234,6 +201,9 @@ func (id *Identity) Orgs(ctx context.Context, p *Principal) ([]*Organization, er
 		}
 		if err != nil {
 			return nil, internal(err)
+		}
+		if o.DeletedAt != nil {
+			continue
 		}
 		out = append(out, o)
 	}

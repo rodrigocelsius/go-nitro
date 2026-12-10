@@ -274,8 +274,27 @@ grants `orgs.manage`, `members.manage` and `api_keys.manage`.
   permissions. Account routes answer `403 SESSION_REQUIRED` to keys. Revocation reaches other replicas within
   `IDENTITY_SESSION_CACHE_TTL`; `last_used_at` is written at most once a minute.
 
-Tables `auth_orgs`, `auth_invitations` and `auth_api_keys` (migration `00004`); members are rows of
+- **Slugs:** every organization has a unique slug for URLs (`acme`), derived from the name on create (a random
+  suffix when taken) or given as `{name, slug}`; `PATCH /auth/orgs/:org {slug}` changes it (`409 SLUG_TAKEN`).
+  `id.OrgBySlug(ctx, p, slug)` resolves it for a member; `id.LookupOrg(ctx, idOrSlug)` for internal callers.
+- **Delete and restore:** `DELETE /auth/orgs/:org` (`orgs.manage` plus sudo) removes the members' roles at once,
+  and its API keys and invitations stop working. Its owners list it at `GET /auth/orgs/deleted` (with
+  `restore_until`) and bring it back, members included, with `POST /auth/orgs/:org/restore` (sudo) within
+  `IDENTITY_ORG_RESTORE_WINDOW` (7 days); run `id.PurgeDeletedOrgs(ctx)` periodically to remove the expired ones
+  for good. Events `org_deleted`, `org_restored`, `org_purged`.
+
+Tables `auth_orgs`, `auth_invitations` and `auth_api_keys` (migrations `00004` and `00006`); members are rows of
 `auth_role_assignments`.
+
+### Delegated sessions (for extensions)
+
+`identity.WithScopes(map[string]identity.Scope{"read": {Role: "reader", Requires: "posts.read"}})` declares what an
+account may delegate to an OAuth client in one organization. `id.IssueSession(ctx, accountID,
+identity.SessionInput{Kind, TenantID, ClientID, Scopes, AMR}, meta)` starts a session for an account an extension
+authenticated (OAuth server, device authorization, SSO). A delegated session acts only with its scopes' roles,
+keeps them only while the account still holds each scope's `Requires` permission in that organization (global roles
+never count), cannot switch tenants and cannot manage the organization. Access tokens carry `client_id` and `scope`
+(RFC 9068); `Principal.ClientID`/`Scopes` expose them.
 
 ## MFA (TOTP)
 

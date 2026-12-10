@@ -158,6 +158,16 @@ func (id *Identity) AuthenticateAPIKey(ctx context.Context, secret string) (*Pri
 		if err != nil {
 			return nil, internal(err)
 		}
+		o, err := id.store.OrgByID(ctx, k.OrgID)
+		if errors.Is(err, ErrRecordNotFound) {
+			return nil, ErrUnauthenticated
+		}
+		if err != nil {
+			return nil, internal(err)
+		}
+		if o.DeletedAt != nil {
+			return nil, ErrUnauthenticated
+		}
 		id.keyCache.put(h, k, now)
 	}
 	if !k.Active(now) {
@@ -189,6 +199,17 @@ const apiKeyCacheMax = 10_000
 
 func newAPIKeyCache(ttl time.Duration) *apiKeyCache {
 	return &apiKeyCache{ttl: ttl, m: map[string]cachedKey{}}
+}
+
+// forgetOrg drops the cached keys of an organization.
+func (c *apiKeyCache) forgetOrg(orgID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for h, e := range c.m {
+		if e.k.OrgID == orgID {
+			delete(c.m, h)
+		}
+	}
 }
 
 func (c *apiKeyCache) get(hash string, now time.Time) (*APIKey, bool) {

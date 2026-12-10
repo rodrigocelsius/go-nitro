@@ -150,6 +150,9 @@ func (id *Identity) pendingInvitation(ctx context.Context, token string) (*Invit
 	if err != nil {
 		return nil, nil, internal(err)
 	}
+	if o.DeletedAt != nil {
+		return nil, nil, ErrTokenInvalid
+	}
 	return inv, o, nil
 }
 

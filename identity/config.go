@@ -119,6 +119,9 @@ type Config struct {
 	OAuthDisableSignUp bool `env:"IDENTITY_OAUTH_DISABLE_SIGNUP"`
 	// InvitationTTL bounds organization invitations. Default 168h (7 days).
 	InvitationTTL time.Duration `env:"IDENTITY_INVITATION_TTL"`
+	// OrgRestoreWindow is how long a deleted organization can be restored
+	// before PurgeDeletedOrgs removes it. Default 168h (7 days).
+	OrgRestoreWindow time.Duration `env:"IDENTITY_ORG_RESTORE_WINDOW"`
 
 	// SMTPURL configures the SMTP mailer: smtp://user:pass@host:587 (STARTTLS)
 	// or smtps://user:pass@host:465 (TLS). Without it, mails go to the log.
@@ -239,6 +242,7 @@ func (c *Config) applyDefaults() {
 		c.Links.AcceptInvitation = "/invitations/accept"
 	}
 	def(&c.InvitationTTL, 7*24*time.Hour)
+	def(&c.OrgRestoreWindow, 7*24*time.Hour)
 	c.Password.applyDefaults()
 	if c.HIBP && c.Password.Breached == nil {
 		c.Password.Breached = HIBP()

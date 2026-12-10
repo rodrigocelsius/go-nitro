@@ -661,6 +661,96 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		}
 	})
 
+	t.Run("OrganizationLifecycle", func(t *testing.T) {
+		s := newStore(t)
+		a := newAccount(t, s, "ana@example.com")
+		o := &identity.Organization{ID: nitrouuid.NewString(), Name: "Acme", Slug: "acme", CreatedBy: a.ID, CreatedAt: now, UpdatedAt: now}
+		if err := s.CreateOrg(ctx, o); err != nil {
+			t.Fatal(err)
+		}
+		dup := &identity.Organization{ID: nitrouuid.NewString(), Name: "Other", Slug: "acme", CreatedAt: now, UpdatedAt: now}
+		if err := s.CreateOrg(ctx, dup); !errors.Is(err, identity.ErrDuplicateSlug) {
+			t.Fatalf("duplicate slug = %v", err)
+		}
+		// Organizations without a slug never clash.
+		for range 2 {
+			if err := s.CreateOrg(ctx, &identity.Organization{ID: nitrouuid.NewString(), Name: "Legacy", CreatedAt: now, UpdatedAt: now}); err != nil {
+				t.Fatalf("empty slugs: %v", err)
+			}
+		}
+		if got, err := s.OrgBySlug(ctx, "acme"); err != nil || got.ID != o.ID || got.Slug != "acme" {
+			t.Fatalf("OrgBySlug = %+v, %v", got, err)
+		}
+		if _, err := s.OrgBySlug(ctx, "ghost"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("missing slug = %v", err)
+		}
+		if _, err := s.OrgBySlug(ctx, ""); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("empty slug = %v", err)
+		}
+		other := &identity.Organization{ID: nitrouuid.NewString(), Name: "Beta", Slug: "beta", CreatedAt: now, UpdatedAt: now}
+		if err := s.CreateOrg(ctx, other); err != nil {
+			t.Fatal(err)
+		}
+		other.Slug = "acme"
+		if err := s.UpdateOrg(ctx, other); !errors.Is(err, identity.ErrDuplicateSlug) {
+			t.Fatalf("update to a taken slug = %v", err)
+		}
+		if err := s.AssignRole(ctx, a.ID, "owner", o.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.CreateInvitation(ctx, &identity.Invitation{ID: nitrouuid.NewString(), OrgID: o.ID, Email: "x@example.com", Role: "member", Hash: "inv-h", ExpiresAt: now.Add(time.Hour), CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.CreateAPIKey(ctx, &identity.APIKey{ID: nitrouuid.NewString(), OrgID: o.ID, Name: "k", Hash: "key-h", CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+		del := now.Add(time.Minute)
+		got, _ := s.OrgByID(ctx, o.ID)
+		got.DeletedAt, got.DeletedBy = &del, a.ID
+		got.DeletedRoles = []identity.RoleAssignment{{AccountID: a.ID, Role: "owner", TenantID: o.ID}}
+		if err := s.UpdateOrg(ctx, got); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.OrgByID(ctx, o.ID)
+		if err != nil {
+			t.Fatalf("OrgByID after delete: %v", err)
+		}
+		if got.DeletedAt == nil || !got.DeletedAt.Equal(del) || got.DeletedBy != a.ID || len(got.DeletedRoles) != 1 || got.DeletedRoles[0].Role != "owner" {
+			t.Fatalf("deleted org = %+v", got)
+		}
+		if list, err := s.DeletedOrgs(ctx, now, now.Add(time.Hour), 10); err != nil || len(list) != 1 || list[0].ID != o.ID {
+			t.Fatalf("DeletedOrgs = %d, %v", len(list), err)
+		}
+		if list, _ := s.DeletedOrgs(ctx, now.Add(2*time.Minute), now.Add(time.Hour), 10); len(list) != 0 {
+			t.Fatalf("DeletedOrgs after the deletion = %d", len(list))
+		}
+		if list, _ := s.DeletedOrgs(ctx, time.Time{}, del, 10); len(list) != 0 {
+			t.Fatalf("DeletedOrgs before is exclusive: %d", len(list))
+		}
+		if err := s.PurgeOrg(ctx, o.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.OrgByID(ctx, o.ID); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("purged org = %v", err)
+		}
+		if rows, _ := s.TenantRoles(ctx, o.ID); len(rows) != 0 {
+			t.Fatalf("roles left = %d", len(rows))
+		}
+		if _, err := s.InvitationByHash(ctx, "inv-h"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("invitation left = %v", err)
+		}
+		if _, err := s.APIKeyByHash(ctx, "key-h"); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("api key left = %v", err)
+		}
+		if err := s.PurgeOrg(ctx, o.ID); !errors.Is(err, identity.ErrRecordNotFound) {
+			t.Fatalf("purge twice = %v", err)
+		}
+		// The slug is free again.
+		if err := s.CreateOrg(ctx, &identity.Organization{ID: nitrouuid.NewString(), Name: "New", Slug: "acme", CreatedAt: now, UpdatedAt: now}); err != nil {
+			t.Fatalf("reuse slug = %v", err)
+		}
+	})
+
 	t.Run("Invitations", func(t *testing.T) {
 		s := newStore(t)
 		a := newAccount(t, s, "ana@example.com")

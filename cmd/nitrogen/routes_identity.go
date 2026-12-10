@@ -25,7 +25,8 @@ var identityRoutes = [][2]string{
 	{"POST", "/mfa/recovery-codes"},
 	{"GET", "/sessions"}, {"DELETE", "/sessions/:id"},
 	// orgs_http.go (WithOrganizations)
-	{"POST", "/orgs"}, {"GET", "/orgs"}, {"GET", "/orgs/:org"}, {"PATCH", "/orgs/:org"},
+	{"POST", "/orgs"}, {"GET", "/orgs"}, {"GET", "/orgs/deleted"}, {"GET", "/orgs/:org"}, {"PATCH", "/orgs/:org"},
+	{"DELETE", "/orgs/:org"}, {"POST", "/orgs/:org/restore"},
 	{"GET", "/orgs/:org/members"}, {"DELETE", "/orgs/:org/members/:account"},
 	{"POST", "/orgs/:org/members/:account/roles"}, {"DELETE", "/orgs/:org/members/:account/roles/:role"},
 	{"GET", "/orgs/:org/invitations"}, {"POST", "/orgs/:org/invitations"}, {"DELETE", "/orgs/:org/invitations/:id"},

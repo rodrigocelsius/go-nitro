@@ -47,6 +47,11 @@ const (
 	// EventSessionIssued: an extension started a session (IssueSession);
 	// Reason holds the OAuth client and scopes when delegated.
 	EventSessionIssued EventType = "session_issued"
+	EventOrgDeleted    EventType = "org_deleted"
+	EventOrgRestored   EventType = "org_restored"
+	// EventOrgPurged: PurgeDeletedOrgs removed the organization; AccountID
+	// is whoever deleted it.
+	EventOrgPurged EventType = "org_purged"
 )
 
 // Event is published after the change commits (see Hooks.OnEvent). It never

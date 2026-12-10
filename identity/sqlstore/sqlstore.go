@@ -1019,25 +1019,69 @@ func (s *Store) ConsumeChallenge(ctx context.Context, hash string, now time.Time
 
 // --- organizations ---
 
+// orgRow names the deletion fields Removed*: a DeletedAt field would make
+// BLinq treat the table as soft-deleted and hide deleted organizations.
 type orgRow struct {
-	ID        nitrouuid.UUID `db:"id"`
-	Name      string         `db:"name"`
-	CreatedBy string         `db:"created_by"`
-	CreatedAt time.Time      `db:"created_at"`
-	UpdatedAt time.Time      `db:"updated_at"`
+	ID           nitrouuid.UUID `db:"id"`
+	Name         string         `db:"name"`
+	Slug         string         `db:"slug"`
+	CreatedBy    string         `db:"created_by"`
+	CreatedAt    time.Time      `db:"created_at"`
+	UpdatedAt    time.Time      `db:"updated_at"`
+	RemovedAt    *time.Time     `db:"removed_at"`
+	RemovedBy    string         `db:"removed_by"`
+	RemovedRoles string         `db:"removed_roles"`
 }
 
 type orgCols struct {
-	ID, Name  field.Field[string]
-	UpdatedAt field.Field[time.Time]
+	ID, Name, Slug, DeletedBy, DeletedRoles field.Field[string]
+	UpdatedAt                               field.Field[time.Time]
+	DeletedAt                               field.Field[*time.Time]
 }
 
 func newOrgCols(t string) orgCols {
-	return orgCols{ID: field.Col[string](t, "id"), Name: field.Col[string](t, "name"), UpdatedAt: field.Col[time.Time](t, "updated_at")}
+	return orgCols{
+		ID: field.Col[string](t, "id"), Name: field.Col[string](t, "name"), Slug: field.Col[string](t, "slug"),
+		DeletedBy: field.Col[string](t, "removed_by"), DeletedRoles: field.Col[string](t, "removed_roles"),
+		UpdatedAt: field.Col[time.Time](t, "updated_at"), DeletedAt: field.Col[*time.Time](t, "removed_at"),
+	}
+}
+
+// encodeRoles stores role assignments as "account role tenant" lines.
+func encodeRoles(rs []identity.RoleAssignment) string {
+	var b strings.Builder
+	for _, r := range rs {
+		b.WriteString(r.AccountID + " " + r.Role + " " + r.TenantID + "\n")
+	}
+	return b.String()
+}
+
+func decodeRoles(s string) []identity.RoleAssignment {
+	var out []identity.RoleAssignment
+	for _, line := range strings.Split(s, "\n") {
+		f := strings.Fields(line)
+		if len(f) == 3 {
+			out = append(out, identity.RoleAssignment{AccountID: f[0], Role: f[1], TenantID: f[2]})
+		}
+	}
+	return out
+}
+
+func (r *orgRow) org() *identity.Organization {
+	return &identity.Organization{
+		ID: r.ID.String(), Name: r.Name, Slug: r.Slug, CreatedBy: r.CreatedBy, CreatedAt: utc(r.CreatedAt), UpdatedAt: utc(r.UpdatedAt),
+		DeletedAt: utcPtr(r.RemovedAt), DeletedBy: r.RemovedBy, DeletedRoles: decodeRoles(r.RemovedRoles),
+	}
 }
 
 func (s *Store) CreateOrg(ctx context.Context, o *identity.Organization) error {
-	_, err := s.orgs.Insert(ctx, &orgRow{ID: uid(o.ID), Name: o.Name, CreatedBy: o.CreatedBy, CreatedAt: utc(o.CreatedAt), UpdatedAt: utc(o.UpdatedAt)})
+	_, err := s.orgs.Insert(ctx, &orgRow{
+		ID: uid(o.ID), Name: o.Name, Slug: o.Slug, CreatedBy: o.CreatedBy, CreatedAt: utc(o.CreatedAt), UpdatedAt: utc(o.UpdatedAt),
+		RemovedAt: utcPtr(o.DeletedAt), RemovedBy: o.DeletedBy, RemovedRoles: encodeRoles(o.DeletedRoles),
+	})
+	if uniqueViolation(err) {
+		return identity.ErrDuplicateSlug
+	}
 	return err
 }
 
@@ -1049,14 +1093,30 @@ func (s *Store) OrgByID(ctx context.Context, id string) (*identity.Organization,
 	if err != nil {
 		return nil, notFound(err)
 	}
-	return &identity.Organization{ID: r.ID.String(), Name: r.Name, CreatedBy: r.CreatedBy, CreatedAt: utc(r.CreatedAt), UpdatedAt: utc(r.UpdatedAt)}, nil
+	return r.org(), nil
+}
+
+func (s *Store) OrgBySlug(ctx context.Context, slug string) (*identity.Organization, error) {
+	if slug == "" {
+		return nil, identity.ErrRecordNotFound
+	}
+	r, err := s.orgs.FindOne(ctx, s.orgs.Query().Where(s.o.Slug.Eq(slug)))
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return r.org(), nil
 }
 
 func (s *Store) UpdateOrg(ctx context.Context, o *identity.Organization) error {
 	if _, err := nitrouuid.Parse(o.ID); err != nil {
 		return identity.ErrRecordNotFound
 	}
-	n, err := s.orgs.UpdateWhere(ctx, s.orgs.Query().Where(s.o.ID.Eq(o.ID)), s.o.Name.Set(o.Name), s.o.UpdatedAt.Set(utc(o.UpdatedAt)))
+	n, err := s.orgs.UpdateWhere(ctx, s.orgs.Query().Where(s.o.ID.Eq(o.ID)), s.o.Name.Set(o.Name), s.o.Slug.Set(o.Slug),
+		s.o.UpdatedAt.Set(utc(o.UpdatedAt)), s.o.DeletedAt.Set(utcPtr(o.DeletedAt)), s.o.DeletedBy.Set(o.DeletedBy),
+		s.o.DeletedRoles.Set(encodeRoles(o.DeletedRoles)))
+	if uniqueViolation(err) {
+		return identity.ErrDuplicateSlug
+	}
 	if err != nil {
 		return err
 	}
@@ -1064,6 +1124,49 @@ func (s *Store) UpdateOrg(ctx context.Context, o *identity.Organization) error {
 		return identity.ErrRecordNotFound
 	}
 	return nil
+}
+
+func (s *Store) DeletedOrgs(ctx context.Context, after, before time.Time, limit int) ([]*identity.Organization, error) {
+	a, b := utc(after), utc(before)
+	q := s.orgs.Query().Where(s.o.DeletedAt.IsNotNull()).Where(s.o.DeletedAt.Gte(&a)).Where(s.o.DeletedAt.Lt(&b)).
+		OrderBy(s.o.DeletedAt.OrderAsc(), s.o.ID.OrderAsc())
+	if limit > 0 {
+		q = q.Take(limit)
+	}
+	rows, err := s.orgs.Find(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*identity.Organization, 0, len(rows))
+	for i := range rows {
+		out = append(out, rows[i].org())
+	}
+	return out, nil
+}
+
+func (s *Store) PurgeOrg(ctx context.Context, id string) error {
+	if _, err := nitrouuid.Parse(id); err != nil {
+		return identity.ErrRecordNotFound
+	}
+	return s.InTx(ctx, func(ctx context.Context) error {
+		if _, err := s.roles.DeleteWhere(ctx, s.roles.Query().Where(s.r.TenantID.Eq(id))); err != nil {
+			return err
+		}
+		if _, err := s.invites.DeleteWhere(ctx, s.invites.Query().Where(s.i.OrgID.Eq(id))); err != nil {
+			return err
+		}
+		if _, err := s.keys.DeleteWhere(ctx, s.keys.Query().Where(s.ak.OrgID.Eq(id))); err != nil {
+			return err
+		}
+		n, err := s.orgs.DeleteWhere(ctx, s.orgs.Query().Where(s.o.ID.Eq(id)))
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return identity.ErrRecordNotFound
+		}
+		return nil
+	})
 }
 
 func (s *Store) TenantRoles(ctx context.Context, tenantID string) ([]identity.RoleAssignment, error) {
