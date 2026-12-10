@@ -55,7 +55,7 @@ func (b *Billing) closePeriod(ctx context.Context, subID string) (bool, error) {
 		case sub.CancelAtPeriodEnd:
 			sub.Status, event = SubCanceled, EventSubscriptionCanceled
 		case sub.PendingPlan != "":
-			pd, ok := b.plans.Get(sub.PendingPlan)
+			pd, ok := b.Plans().Get(sub.PendingPlan)
 			if !ok {
 				return fmt.Errorf("billing: pending plan %s is not in the catalog", sub.PendingPlan)
 			}
@@ -448,6 +448,63 @@ func (b *Billing) Invoice(ctx context.Context, ownerID, id string) (*Invoice, er
 		return nil, ErrNotFound
 	}
 	return inv, nil
+}
+
+// Collect charges an open invoice of the owner now with the saved payment
+// method, instead of waiting for the next retry: the "pay now" button.
+// It answers the invoice as it ends up (paid, or still open with
+// LastError). An invoice already being charged is ErrState; at most one
+// attempt a minute per invoice.
+func (b *Billing) Collect(ctx context.Context, ownerID, id string) (*Invoice, error) {
+	inv, err := b.Invoice(ctx, ownerID, id)
+	if err != nil {
+		return nil, err
+	}
+	if inv.Status != InvoiceOpen {
+		return nil, ErrState.With("the invoice is " + inv.Status)
+	}
+	now := b.clock()
+	if !b.collectAllowed(id, now) {
+		return nil, ErrTooManyAttempts
+	}
+	if inv.NextAttemptAt != nil && inv.NextAttemptAt.After(now) {
+		if !inv.NextAttemptAt.After(now.Add(claimFor)) {
+			// Moved forward by a claim: a round is charging it.
+			return nil, ErrState.With("a payment of this invoice is in progress")
+		}
+		inv.NextAttemptAt = &now
+		if err := b.store.UpdateInvoice(ctx, inv, InvoiceOpen); err != nil {
+			return nil, err
+		}
+	}
+	out, err := b.collect(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if out == outcomeSkipped {
+		return nil, ErrState.With("a payment of this invoice is in progress")
+	}
+	b.notify()
+	return b.store.Invoice(ctx, id)
+}
+
+// collectAllowed lets one Collect a minute per invoice (in this process).
+func (b *Billing) collectAllowed(id string, now time.Time) bool {
+	b.couponMu.Lock()
+	defer b.couponMu.Unlock()
+	if b.collectAt == nil {
+		b.collectAt = map[string]time.Time{}
+	}
+	if last, ok := b.collectAt[id]; ok && now.Sub(last) < time.Minute {
+		return false
+	}
+	for k, t := range b.collectAt {
+		if now.Sub(t) >= time.Minute {
+			delete(b.collectAt, k)
+		}
+	}
+	b.collectAt[id] = now
+	return true
 }
 
 // PayURL is a page where the owner pays an open invoice now (PIX, boleto,

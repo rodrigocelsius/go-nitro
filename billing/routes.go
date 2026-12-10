@@ -198,7 +198,7 @@ type MeterView struct {
 // Catalog is the plans as shown to customers, by rank.
 func (b *Billing) Catalog() []PlanView {
 	out := []PlanView{}
-	for _, p := range b.plans.All() {
+	for _, p := range b.Plans().All() {
 		v := PlanView{Name: p.Name, Title: p.Title, Default: p.Default, TrialDays: p.TrialDays,
 			Features: append([]string{}, p.Features...), Limits: Limits{}, Prices: []PriceView{}}
 		for k, n := range p.Limits {

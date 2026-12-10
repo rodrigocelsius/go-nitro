@@ -53,6 +53,12 @@ var Plans = billing.Define(
 The catalog is checked at boot. A new price creates a new price version; current subscriptions keep theirs
 until they change plan.
 
+Apps whose plans live in their database replace the catalog at run time with `b.SetPlans(ctx, plans)`. The new
+catalog is validated and its prices synced before it takes effect, and an invalid one leaves the old in place. A
+plan left out keeps its prices: its subscribers go on being billed, but nobody subscribes or changes to it. To
+move a subscriber to a plan's new price, call `ChangePlan` with the same plan and interval: the period is
+prorated as in any plan change.
+
 ## Wiring
 
 ```go
@@ -103,6 +109,10 @@ recorded, err := b.RecordUsage(ctx, owner, "api_calls", 1_000, requestID) // mil
 - Quantities must be positive and are capped per call (`BILLING_MAX_USAGE`).
 - A repeated key is ignored.
 - A spend limit (`SetSpendLimit`) stops usage past it.
+
+`b.Collect(ctx, owner, invoiceID)` charges an open invoice now with the saved payment method, instead of waiting
+for the next retry (a "pay now" button after the card was updated). It answers the invoice as it ends up. It
+refuses an invoice a round is already charging, and allows one attempt a minute per invoice.
 
 ## Routes
 

@@ -638,3 +638,84 @@ func TestStartStops(t *testing.T) {
 		t.Fatal("event not delivered on commit")
 	}
 }
+
+func TestSetPlansAtRunTime(t *testing.T) {
+	k := newKit(t)
+	k.customer(t, "o1")
+	if _, err := k.b.Subscribe(ctx, "o1", "basic", billing.Month); err != nil {
+		t.Fatal(err)
+	}
+	// basic gets dearer, team appears and pro goes away.
+	next := billing.Define(
+		billing.Plan("free", billing.Default(), billing.Limits{"projects": 1}),
+		billing.Plan("basic", billing.Monthly("BRL", 25_00), billing.Features("export"), billing.Limits{"projects": 3}),
+		billing.Plan("team", billing.Monthly("BRL", 99_00), billing.Features("export", "sso")),
+	)
+	if err := k.b.SetPlans(ctx, next); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := k.b.Plans().Get("team"); !ok {
+		t.Fatal("team is not in the catalog")
+	}
+	if err := k.b.SetPlans(ctx, billing.Define(billing.Plan("Bad"))); err == nil {
+		t.Fatal("an invalid catalog was taken")
+	}
+	if _, ok := k.b.Plans().Get("team"); !ok {
+		t.Fatal("an invalid catalog replaced the good one")
+	}
+
+	// The subscriber keeps the old price until it moves to the new one.
+	k.customer(t, "o2")
+	if _, err := k.b.Subscribe(ctx, "o2", "pro", billing.Month); err == nil {
+		t.Fatal("subscribed to a plan that left the catalog")
+	}
+	ch, err := k.b.ChangePlan(ctx, "o1", "basic", billing.Month, billing.Preview())
+	if err != nil || ch.Recurring != 25_00 {
+		t.Fatalf("preview of the new price: %+v %v", ch, err)
+	}
+	if ch, err = k.b.ChangePlan(ctx, "o1", "basic", billing.Month); err != nil || ch.Recurring != 25_00 {
+		t.Fatalf("move to the new price: %+v %v", ch, err)
+	}
+	if _, err := k.b.ChangePlan(ctx, "o1", "basic", billing.Month); !errors.Is(err, billing.ErrConflict) {
+		t.Fatalf("second move: %v", err)
+	}
+	ch, err = k.b.Subscribe(ctx, "o2", "team", billing.Month)
+	if err != nil || ch.Recurring != 99_00 {
+		t.Fatalf("subscribe to a new plan: %+v %v", ch, err)
+	}
+}
+
+func TestCollectNow(t *testing.T) {
+	k := newKit(t)
+	k.customer(t, "t1")
+	k.customer(t, "t2")
+	if _, err := k.b.Subscribe(ctx, "t1", "basic", billing.Month); err != nil {
+		t.Fatal(err)
+	}
+	k.pay.SetNext(billing.ChargeFailed)
+	k.clock.Advance(31 * day)
+	k.round(t)
+	inv := k.invoices(t, "t1")[0]
+	if inv.Status != billing.InvoiceOpen || inv.NextAttemptAt == nil {
+		t.Fatalf("after the failure %+v", inv)
+	}
+	if _, err := k.b.Collect(ctx, "t2", inv.ID); !errors.Is(err, billing.ErrNotFound) {
+		t.Fatalf("another owner's invoice: %v", err)
+	}
+	// The card was updated: pay now instead of waiting for the retry.
+	k.pay.SetNext(billing.ChargePaid)
+	got, err := k.b.Collect(ctx, "t1", inv.ID)
+	if err != nil || got.Status != billing.InvoicePaid || k.pay.Charges(inv.ID) != 2 {
+		t.Fatalf("collect %+v %v (charges %d)", got, err, k.pay.Charges(inv.ID))
+	}
+	if c, _ := k.b.Customer(ctx, "t1"); c.Status != billing.CustomerActive {
+		t.Fatalf("not reinstated: %s", c.Status)
+	}
+	if _, err := k.b.Collect(ctx, "t1", inv.ID); !errors.Is(err, billing.ErrTooManyAttempts) && !errors.Is(err, billing.ErrState) {
+		t.Fatalf("paid invoice collected again: %v", err)
+	}
+	k.clock.Advance(2 * time.Minute)
+	if _, err := k.b.Collect(ctx, "t1", inv.ID); !errors.Is(err, billing.ErrState) {
+		t.Fatalf("paid invoice: %v", err)
+	}
+}

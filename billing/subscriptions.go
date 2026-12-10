@@ -87,7 +87,7 @@ func (b *Billing) items(ctx context.Context, c *Customer, plan *PlanDef, iv Inte
 }
 
 func (b *Billing) planOf(name string) (*PlanDef, error) {
-	p, ok := b.plans.Get(name)
+	p, ok := b.Plans().Get(name)
 	if !ok {
 		return nil, domain.Invalid("unknown plan " + name)
 	}

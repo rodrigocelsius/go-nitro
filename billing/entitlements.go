@@ -81,11 +81,11 @@ func (b *Billing) Require(features ...string) nitro.Handler {
 		if st.CustomerStatus == CustomerSuspended {
 			return ErrPaymentRequired
 		}
-		p, _ := b.plans.Get(st.Plan)
+		p, _ := b.Plans().Get(st.Plan)
 		for _, f := range features {
 			if p == nil || !p.Has(f) {
 				e := ErrPlanUpgrade.With("your plan does not include " + f)
-				e.Plan = b.plans.cheapestWith(func(q *PlanDef) bool {
+				e.Plan = b.Plans().cheapestWith(func(q *PlanDef) bool {
 					for _, f := range features {
 						if !q.Has(f) {
 							return false
@@ -125,7 +125,7 @@ func (b *Billing) Within(resource string, count func(c *nitro.Ctx) (int64, error
 			return nil
 		}
 		e := ErrPlanLimit.With("your plan allows " + strconv.FormatInt(max(limit, 0), 10) + " " + resource)
-		e.Plan = b.plans.cheapestWith(func(q *PlanDef) bool {
+		e.Plan = b.Plans().cheapestWith(func(q *PlanDef) bool {
 			l, ok := q.Limit(resource)
 			return ok && (l == -1 || l > n)
 		})

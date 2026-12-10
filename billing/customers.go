@@ -196,7 +196,7 @@ func (b *Billing) Summary(ctx context.Context, ownerID string) (*Summary, error)
 		return nil, err
 	}
 	out := &Summary{Usage: Usage{}, OpenInvoices: []*Invoice{}}
-	if d := b.plans.Default(); d != nil {
+	if d := b.Plans().Default(); d != nil {
 		out.Plan = d.Name
 	}
 	c, err := b.store.CustomerByOwner(ctx, ownerID)

@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - identity: `ImportTOTP` turns TOTP on with a secret the account already has, for migrations and provisioning.
+- billing: `SetPlans` replaces the catalog at run time (plans kept in the app's database), validated and synced
+  before it takes effect.
+- billing: `Collect` charges an open invoice now with the saved payment method ("pay now"), one attempt a minute
+  per invoice.
 
 ## [2.4.1] - 2026-12-10
 

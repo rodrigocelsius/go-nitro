@@ -31,7 +31,7 @@ func (b *Billing) StatusOf(ctx context.Context, ownerID string) (*Status, error)
 	}
 	b.cacheMu.Unlock()
 	st := &Status{Features: []string{}, Limits: Limits{}}
-	if d := b.plans.Default(); d != nil {
+	if d := b.Plans().Default(); d != nil {
 		st.Plan = d.Name
 	}
 	c, err := b.store.CustomerByOwner(ctx, ownerID)
@@ -47,7 +47,7 @@ func (b *Billing) StatusOf(ctx context.Context, ownerID string) (*Status, error)
 	case !errors.Is(err, ErrNotFound):
 		return nil, err
 	}
-	if p, ok := b.plans.Get(st.Plan); ok {
+	if p, ok := b.Plans().Get(st.Plan); ok {
 		st.Features = append(st.Features, p.Features...)
 		for k, v := range p.Limits {
 			st.Limits[k] = v

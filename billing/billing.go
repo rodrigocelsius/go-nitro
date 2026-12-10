@@ -19,6 +19,7 @@ import (
 // Billing is the module: build it with New.
 type Billing struct {
 	cfg       Config
+	plansMu   sync.RWMutex
 	plans     Plans
 	store     Store
 	providers map[string]Provider
@@ -34,8 +35,9 @@ type Billing struct {
 
 	wake chan struct{}
 
-	couponMu    sync.Mutex
+	couponMu    sync.Mutex // also guards collectAt
 	couponFails map[string][]time.Time
+	collectAt   map[string]time.Time
 
 	cacheMu sync.Mutex
 	cache   map[string]cachedStatus
@@ -102,7 +104,38 @@ func New(cfg Config, opts ...Option) (*Billing, error) {
 func (b *Billing) Config() Config { return b.cfg }
 
 // Plans is the catalog.
-func (b *Billing) Plans() Plans { return b.plans }
+func (b *Billing) Plans() Plans {
+	b.plansMu.RLock()
+	defer b.plansMu.RUnlock()
+	return b.plans
+}
+
+// SetPlans replaces the catalog at run time, for apps whose plans live in
+// their database. The new catalog is validated and its prices are synced
+// before it takes effect; a changed price becomes a new version (the next
+// invoice uses it). A plan left out keeps its prices: its subscriptions
+// go on being billed, but nobody can subscribe or change to it.
+func (b *Billing) SetPlans(ctx context.Context, p Plans) error {
+	if p.m == nil {
+		return errors.New("billing: no plans")
+	}
+	if err := p.Err(); err != nil {
+		return err
+	}
+	b.syncMu.Lock()
+	defer b.syncMu.Unlock()
+	if err := b.store.InTx(ctx, func(ctx context.Context) error { return b.syncPlans(ctx, p) }); err != nil {
+		return err
+	}
+	b.plansMu.Lock()
+	b.plans = p
+	b.plansMu.Unlock()
+	b.synced = true
+	b.cacheMu.Lock()
+	b.cache = map[string]cachedStatus{}
+	b.cacheMu.Unlock()
+	return nil
+}
 
 // Store is the store.
 func (b *Billing) Store() Store { return b.store }
@@ -170,36 +203,39 @@ func (b *Billing) sync(ctx context.Context) error {
 	if b.synced {
 		return nil
 	}
-	err := b.store.InTx(ctx, func(ctx context.Context) error {
-		for _, p := range b.plans.All() {
-			for iv, byCur := range p.Recurring {
-				for cur, amount := range byCur {
-					micros, err := domain.MicrosOf(amount, cur)
-					if err != nil {
-						return err
-					}
-					want := Price{Key: recurringKey(p.Name, iv), Name: p.Title, Kind: domain.Recurring, Currency: cur, Interval: iv, UnitMicros: micros}
-					if err := b.ensurePrice(ctx, want); err != nil {
-						return err
-					}
-				}
-			}
-			for _, m := range p.Meters {
-				for cur, micros := range m.UnitMicros {
-					want := Price{Key: meterKey(p.Name, m.Meter), Name: p.Title + " · " + m.Meter, Kind: domain.Metered, Currency: cur,
-						UnitMicros: micros, Meter: m.Meter, Unit: m.Unit, IncludedMilli: m.IncludedUnits * 1000}
-					if err := b.ensurePrice(ctx, want); err != nil {
-						return err
-					}
-				}
-			}
-		}
-		return nil
-	})
+	err := b.store.InTx(ctx, func(ctx context.Context) error { return b.syncPlans(ctx, b.Plans()) })
 	if err == nil {
 		b.synced = true
 	}
 	return err
+}
+
+// syncPlans makes every price of the catalog an active price version.
+func (b *Billing) syncPlans(ctx context.Context, plans Plans) error {
+	for _, p := range plans.All() {
+		for iv, byCur := range p.Recurring {
+			for cur, amount := range byCur {
+				micros, err := domain.MicrosOf(amount, cur)
+				if err != nil {
+					return err
+				}
+				want := Price{Key: recurringKey(p.Name, iv), Name: p.Title, Kind: domain.Recurring, Currency: cur, Interval: iv, UnitMicros: micros}
+				if err := b.ensurePrice(ctx, want); err != nil {
+					return err
+				}
+			}
+		}
+		for _, m := range p.Meters {
+			for cur, micros := range m.UnitMicros {
+				want := Price{Key: meterKey(p.Name, m.Meter), Name: p.Title + " · " + m.Meter, Kind: domain.Metered, Currency: cur,
+					UnitMicros: micros, Meter: m.Meter, Unit: m.Unit, IncludedMilli: m.IncludedUnits * 1000}
+				if err := b.ensurePrice(ctx, want); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
 
 func (b *Billing) ensurePrice(ctx context.Context, want Price) error {
