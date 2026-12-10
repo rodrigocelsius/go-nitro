@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -385,4 +386,37 @@ func TestTelemetry(t *testing.T) {
 		m.h["notify.queue.delay_ms"] != 1 || m.h["notify.deliver.latency_ms"] != 1 {
 		t.Fatalf("metrics %v %v", m.c, m.h)
 	}
+}
+
+// TestStreamCheck: once the caller's check fails (logout, account
+// disabled) the stream sends an error and ends at the next heartbeat.
+func TestStreamCheck(t *testing.T) {
+	k := kit(t, notify.WithClock(time.Now))
+	var revoked atomic.Bool
+	base := serve(t, k, notify.StreamTiming(50*time.Millisecond, time.Minute),
+		notify.StreamCheck(func(c *nitro.Ctx) func(context.Context) error {
+			user := strings.Clone(c.Header("X-User"))
+			return func(context.Context) error {
+				if revoked.Load() && user == "ana" {
+					return notify.ErrUnauthenticated
+				}
+				return nil
+			}
+		}))
+	ana, _ := openStream(t, base, "t1", "ana")
+	bia, _ := openStream(t, base, "t1", "bia")
+	next(t, ana, "ping")
+	revoked.Store(true)
+	if ev := next(t, ana, "error"); !strings.Contains(ev.data, "UNAUTHENTICATED") {
+		t.Fatalf("error event %+v", ev)
+	}
+	select {
+	case _, ok := <-ana:
+		for ok {
+			_, ok = <-ana
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("ana's stream stayed open")
+	}
+	next(t, bia, "ping") // others keep theirs
 }

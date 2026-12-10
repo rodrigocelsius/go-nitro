@@ -62,7 +62,8 @@ func FuzzIsPublic(f *testing.F) {
 }
 
 func TestValidateURL(t *testing.T) {
-	ok := []string{"https://example.com/hook", "https://api.example.com:8443/a?b=c", "https://8.8.8.8/x", "https://[2606:4700:4700::1111]/x"}
+	ok := []string{"https://example.com/hook", "https://api.example.com:8443/a?b=c", "https://8.8.8.8/x", "https://[2606:4700:4700::1111]/x",
+		"https://1password.com/x", "https://0x.example/x", "https://123.example.com/x", "https://example.123a/x"}
 	for _, s := range ok {
 		if _, err := ValidateURL(s, Options{}); err != nil {
 			t.Errorf("%s: %v", s, err)
@@ -89,7 +90,14 @@ func TestValidateURL(t *testing.T) {
 		"https://localhost/":                   ErrBlockedAddress,
 		"https://api.localhost./":              ErrBlockedAddress,
 		"https://intranet/":                    ErrBlockedAddress,
-		"https://0x7f.0.0.1/":                  nil, // a name for url, resolved (and checked) at dial
+		"https://0x7f.0.0.1/":                  ErrBlockedAddress, // inet_aton forms (S2)
+		"https://127.1/":                       ErrBlockedAddress,
+		"https://0177.0.0.1/":                  ErrBlockedAddress,
+		"https://127.000.000.001/":             ErrBlockedAddress,
+		"https://8.8.8.010/":                   ErrBlockedAddress, // 8.8.8.8 or 8.8.8.10: ambiguous
+		"https://2130706433/":                  ErrBlockedAddress,
+		"https://0x7f000001/":                  ErrBlockedAddress,
+		"https://example.0x/":                  ErrBlockedAddress,
 	}
 	for s, want := range bad {
 		_, err := ValidateURL(s, Options{})

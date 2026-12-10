@@ -157,8 +157,10 @@ func TestRoutesFlow(t *testing.T) {
 	if r.status != 422 {
 		t.Fatalf("open redirect %d %s", r.status, r.raw)
 	}
-	if r = a.do(t, "POST", "/billing/payment-method", "t1", "member", map[string]any{"success_url": "https://app.example/ok"}); r.status != 200 {
-		t.Fatalf("setup %d %s", r.status, r.raw)
+	// Without BILLING_APP_URL (and not in development) no return URL is
+	// accepted: nothing would keep the redirect on the app.
+	if r = a.do(t, "POST", "/billing/payment-method", "t1", "member", map[string]any{"success_url": "https://app.example/ok"}); r.status != 422 || !strings.Contains(r.raw, "BILLING_APP_URL") {
+		t.Fatalf("setup without BILLING_APP_URL %d %s", r.status, r.raw)
 	}
 	if _, err := a.b.RecordUsage(ctx, "t1", "api_calls", 2_000_000, "u1"); err != nil {
 		t.Fatal(err)

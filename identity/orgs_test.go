@@ -472,3 +472,34 @@ func TestImportedBcryptAccount(t *testing.T) {
 	}
 	login(t, k, "old@example.com", identity.KindToken)
 }
+
+// TestRoleGrantsNeedSudo: inviting (the invitation grants a role) and
+// adding a role need a recent password confirmation, like API keys.
+func TestRoleGrantsNeedSudo(t *testing.T) {
+	k := newOrgKit(t, identity.Config{})
+	ana := k.user(t, "ana@example.com")
+	o, err := k.ID.CreateOrg(ctx, ana, "Acme", meta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ana = k.relogin(t, "ana@example.com")
+	bob := k.user(t, "bob@example.com")
+	if _, err := k.ID.AcceptInvitation(ctx, bob, k.inviteToken(t, ana, o.ID, "bob@example.com", "member"), meta()); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := k.ID.AccountByEmail(ctx, "bob@example.com")
+
+	k.Clock.Advance(11 * time.Minute) // past the 10-minute sudo window
+	if _, err := k.ID.Invite(ctx, ana, o.ID, identity.InviteInput{Email: "cid@example.com", Role: "owner"}, meta()); !errors.Is(err, identity.ErrReauthRequired) {
+		t.Fatalf("Invite with a stale session: %v", err)
+	}
+	if err := k.ID.AddMemberRole(ctx, ana, o.ID, b.ID, "owner"); !errors.Is(err, identity.ErrReauthRequired) {
+		t.Fatalf("AddMemberRole with a stale session: %v", err)
+	}
+	if _, err := k.ID.ConfirmPassword(ctx, ana, pw, meta()); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.ID.AddMemberRole(ctx, ana, o.ID, b.ID, "admin"); err != nil {
+		t.Fatalf("AddMemberRole after sudo: %v", err)
+	}
+}

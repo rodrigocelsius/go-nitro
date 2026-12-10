@@ -31,6 +31,10 @@ type TypeDef struct {
 	// Digest folds the deliveries of the same recipient within the window
 	// into one message on external channels.
 	Digest time.Duration
+	// Sensitive types hold secrets in their data (sign-in links, reset
+	// tokens): it is sealed at rest with Config.Secret (AES-256-GCM) and
+	// opened only to render a delivery. They cannot go to the feed.
+	Sensitive bool
 	// Sample is example data: templates are run against it at boot, and
 	// Send's data is decoded into its type for rendering.
 	Sample any
@@ -63,6 +67,11 @@ func Channels(cs ...ChannelName) TypeOption {
 // Required makes the type impossible to turn off by e-mail (security,
 // transactional).
 func Required() TypeOption { return func(t *TypeDef) { t.Required = true } }
+
+// Sensitive seals the type's data at rest: for messages carrying secrets
+// (identity's verification and reset links). A database dump without
+// NOTIFY_SECRET then reveals none of it. Not with InApp.
+func Sensitive() TypeOption { return func(t *TypeDef) { t.Sensitive = true } }
 
 // Digest folds a recipient's deliveries within window into one message.
 func Digest(window time.Duration) TypeOption { return func(t *TypeDef) { t.Digest = window } }
@@ -135,6 +144,9 @@ func (c *Types) add(fsys fs.FS, t *TypeDef) error {
 		return fmt.Errorf("notify: %s: no channels", t.Name)
 	case t.Digest < 0:
 		return fmt.Errorf("notify: %s: negative digest window", t.Name)
+	}
+	if t.Sensitive && (containsChannel(t.Channels, InApp) || t.Digest > 0) {
+		return fmt.Errorf("notify: %s: a Sensitive type has no InApp channel and no digest", t.Name)
 	}
 	seen := map[ChannelName]bool{}
 	for _, ch := range t.Channels {

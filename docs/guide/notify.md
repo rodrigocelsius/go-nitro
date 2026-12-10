@@ -67,8 +67,10 @@ err = db.InTx(ctx, func(ctx context.Context) error {
 - **Options.** `notify.Key(k)` (idempotent per tenant × recipient × type), `SendAt(t)`, `Tenant(id)`,
   `Locale("pt-BR")`, `Via(notify.Mail)`.
 - **Types.** Dotted lower case; the category (default: the first part) groups preferences. `Required()` types
-  ignore opt-outs and carry no unsubscribe link: security and transactional messages only. `Digest(window)` folds
-  a recipient's messages within the window into one on external channels.
+  ignore opt-outs and carry no unsubscribe link: security and transactional messages only. `Sensitive()` types
+  (sign-in, verification and reset links; the generated `auth.message`) keep their data sealed at rest with
+  `NOTIFY_SECRET` and open it only to render a delivery; they have no `InApp` channel and no digest.
+  `Digest(window)` folds a recipient's messages within the window into one on external channels.
 
 ## Templates
 
@@ -114,7 +116,7 @@ knows (`ErrDeviceGone`) are removed.
 | --- | --- |
 | `GET /` | feed, newest first: `?unread=true&limit=20&cursor=…` |
 | `GET /unread-count` · `POST /read-all` · `POST /:id/read` · `DELETE /:id` | read state, archive |
-| `GET /stream` | SSE: `unread_count`, `notification`, `ping`; up to `NOTIFY_MAX_STREAMS` per recipient |
+| `GET /stream` | SSE: `unread_count`, `notification`, `ping`; up to `NOTIFY_MAX_STREAMS` per recipient; with `notify.StreamCheck(id.SessionCheck)` (generated with identity) it ends with an `error` event at the next heartbeat once the session does (logout, revocation, account disabled) |
 | `GET /preferences` · `PUT /preferences` | `{"preferences":[{"category":"billing","channel":"mail","enabled":false}]}` |
 | `GET /devices` · `POST /devices` · `DELETE /devices/:id` · `GET /devices/config` | push devices; config lists kinds and the VAPID key |
 | `GET`/`POST /unsubscribe?token=…` | public: the signed link of each e-mail |

@@ -1,0 +1,3 @@
+Hi {{.Recipient.Name}},
+
+invoice {{.Data.invoice.number}} was issued: {{.Data.invoice.currency}} {{.Data.invoice.total}} (minor units).

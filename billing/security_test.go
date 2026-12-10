@@ -176,3 +176,151 @@ func FuzzManualWebhook(f *testing.F) {
 		}
 	})
 }
+
+// TestSecurityBusinessLogic (S2, T-14/T-15): plan ping-pong earns nothing,
+// a coupon gives its discount once, cancellation and resumption at the
+// period edge, and entitlements after cancel, downgrade and suspension.
+func TestSecurityBusinessLogic(t *testing.T) {
+	t.Run("plan ping-pong", func(t *testing.T) {
+		k := newKit(t)
+		k.customer(t, "t1")
+		if _, err := k.b.Subscribe(ctx, "t1", "basic", billing.Month); err != nil {
+			t.Fatal(err)
+		}
+		k.clock.Advance(10 * day)
+		var adj int64
+		for i := range 25 {
+			up, err := k.b.ChangePlan(ctx, "t1", "pro", billing.Month)
+			if err != nil {
+				t.Fatal(i, err)
+			}
+			k.clock.Advance(time.Minute)
+			down, err := k.b.ChangePlan(ctx, "t1", "basic", billing.Month)
+			if err != nil {
+				t.Fatal(i, err)
+			}
+			adj += up.Adjustment + down.Adjustment
+		}
+		if adj < 0 {
+			t.Fatalf("25 round trips netted a credit of %d", -adj)
+		}
+		sub, _ := k.b.Subscription(ctx, "t1")
+		k.clock.Set(sub.PeriodEnd.Add(time.Minute))
+		k.round(t)
+		inv := k.invoices(t, "t1")[0]
+		if inv.Total < 20_00 {
+			t.Fatalf("ping-pong lowered the invoice to %d (adjustments %d): %+v", inv.Total, adj, inv)
+		}
+		if s, _ := k.b.Summary(ctx, "t1"); s.Credit != 0 {
+			t.Fatalf("credit left: %d", s.Credit)
+		}
+	})
+
+	t.Run("coupon once per owner", func(t *testing.T) {
+		k := newKit(t)
+		k.customer(t, "t1")
+		if _, err := k.b.CreateCoupon(ctx, billing.Coupon{Code: "TENOFF", AmountOff: 10_00, Currency: "BRL", Duration: billing.CouponForever}, "admin"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := k.b.Subscribe(ctx, "t1", "basic", billing.Month, billing.WithCoupon("TENOFF")); err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			_, _ = k.b.ApplyCoupon(ctx, "t1", "TENOFF")
+		}
+		k.clock.Advance(31 * day)
+		k.round(t)
+		if inv := k.invoices(t, "t1")[0]; inv.Total != 10_00 || inv.Discount != 10_00 {
+			t.Fatalf("coupon stacked: %+v", inv)
+		}
+		// An amount off never makes an invoice negative.
+		if _, err := k.b.CreateCoupon(ctx, billing.Coupon{Code: "HUGE", AmountOff: 1_000_00, Currency: "BRL", Duration: billing.CouponOnce}, "admin"); err != nil {
+			t.Fatal(err)
+		}
+		k.customer(t, "t2")
+		if _, err := k.b.Subscribe(ctx, "t2", "basic", billing.Month, billing.WithCoupon("HUGE")); err != nil {
+			t.Fatal(err)
+		}
+		k.clock.Advance(31 * day)
+		k.round(t)
+		if inv := k.invoices(t, "t2")[0]; inv.Total != 0 {
+			t.Fatalf("huge coupon: %+v", inv)
+		}
+		if s, _ := k.b.Summary(ctx, "t2"); s.Credit != 0 {
+			t.Fatalf("a coupon became credit: %d", s.Credit)
+		}
+	})
+
+	t.Run("cancel and resume at the period edge", func(t *testing.T) {
+		k := newKit(t)
+		k.customer(t, "t1")
+		if _, err := k.b.Subscribe(ctx, "t1", "basic", billing.Month); err != nil {
+			t.Fatal(err)
+		}
+		k.clock.Advance(29 * day)
+		k.round(t)
+		if _, err := k.b.Cancel(ctx, "t1", false); err != nil {
+			t.Fatal(err)
+		}
+		st, _ := k.b.StatusOf(ctx, "t1")
+		if st.Plan != "basic" {
+			t.Fatalf("cancel at period end took the plan at once: %+v", st)
+		}
+		sub, _ := k.b.Subscription(ctx, "t1")
+		k.clock.Set(sub.PeriodEnd)
+		k.round(t)
+		if _, err := k.b.Resume(ctx, "t1"); err == nil {
+			t.Fatal("resumed a subscription that ended")
+		}
+		st, _ = k.b.StatusOf(ctx, "t1")
+		if st.Plan != "free" || st.Limits["projects"] != 1 {
+			t.Fatalf("after the period end: %+v", st)
+		}
+		n := len(k.invoices(t, "t1"))
+		k.clock.Advance(31 * day)
+		k.round(t)
+		if len(k.invoices(t, "t1")) != n {
+			t.Fatal("billed after the cancellation")
+		}
+	})
+
+	t.Run("entitlements follow downgrade and suspension", func(t *testing.T) {
+		a := newAPI(t)
+		a.customer(t, "t1")
+		if _, err := a.b.Subscribe(ctx, "t1", "pro", billing.Month); err != nil {
+			t.Fatal(err)
+		}
+		if r := a.do(t, "GET", "/sso", "t1", "member", nil); r.status != 200 {
+			t.Fatalf("pro: %d %s", r.status, r.raw)
+		}
+		if _, err := a.b.ChangePlan(ctx, "t1", "basic", billing.Month); err != nil {
+			t.Fatal(err)
+		}
+		if r := a.do(t, "GET", "/sso", "t1", "member", nil); r.status != 403 {
+			t.Fatalf("sso right after the downgrade: %d %s", r.status, r.raw)
+		}
+		if _, err := a.b.ChangePlan(ctx, "t1", "pro", billing.Month); err != nil {
+			t.Fatal(err)
+		}
+		// Every charge fails: past due (grace, still pro), then suspended.
+		a.pay.SetNext(billing.ChargeFailed)
+		for range 90 {
+			a.clock.Advance(day)
+			a.round(t)
+			if c, _ := a.b.Customer(ctx, "t1"); c.Status == billing.CustomerSuspended {
+				break
+			}
+		}
+		if c, _ := a.b.Customer(ctx, "t1"); c.Status != billing.CustomerSuspended {
+			t.Fatalf("never suspended: %+v", c)
+		}
+		for _, path := range []string{"/sso", "/app"} {
+			if r := a.do(t, "GET", path, "t1", "member", nil); r.status != 402 {
+				t.Fatalf("suspended %s: %d %s", path, r.status, r.raw)
+			}
+		}
+		if r := a.do(t, "POST", "/projects", "t1", "member", nil); r.status != 402 {
+			t.Fatalf("suspended create: %d %s", r.status, r.raw)
+		}
+	})
+}

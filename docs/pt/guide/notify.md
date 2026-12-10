@@ -87,6 +87,8 @@ err = db.InTx(ctx, func(ctx context.Context) error {
   - A categoria (padrão: a primeira parte do nome) agrupa as preferências.
   - Tipos `Required()` ignoram os descadastros e não levam link de descadastro. Use-os só em mensagens de
     segurança e transacionais.
+  - Tipos `Sensitive()` (links de login, verificação e redefinição; o `auth.message` gerado) guardam os dados
+    selados com `NOTIFY_SECRET` e só os abrem para renderizar uma entrega. Não têm canal `InApp` nem digest.
   - `Digest(janela)` junta numa só, nos canais externos, as mensagens de um destinatário dentro da janela.
 
 ## Templates
@@ -144,7 +146,7 @@ Dispositivos de push que o serviço não conhece mais (`ErrDeviceGone`) são rem
 | --- | --- |
 | `GET /` | feed, mais recentes primeiro: `?unread=true&limit=20&cursor=…` |
 | `GET /unread-count` · `POST /read-all` · `POST /:id/read` · `DELETE /:id` | leitura e arquivamento |
-| `GET /stream` | SSE: `unread_count`, `notification`, `ping`; até `NOTIFY_MAX_STREAMS` por destinatário |
+| `GET /stream` | SSE: `unread_count`, `notification`, `ping`; até `NOTIFY_MAX_STREAMS` por destinatário; com `notify.StreamCheck(id.SessionCheck)` (gerado com o identity) termina com um evento `error` no heartbeat seguinte ao fim da sessão (logout, revogação, conta desativada) |
 | `GET /preferences` · `PUT /preferences` | `{"preferences":[{"category":"billing","channel":"mail","enabled":false}]}` |
 | `GET /devices` · `POST /devices` · `DELETE /devices/:id` · `GET /devices/config` | dispositivos de push; a config lista os tipos e a chave VAPID |
 | `GET`/`POST /unsubscribe?token=…` | pública: o link assinado de cada e-mail |

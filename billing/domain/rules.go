@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"net/mail"
 	"regexp"
 	"sort"
 	"strings"
@@ -23,6 +24,17 @@ func oneLine(s string, max int) bool {
 	return len(s) <= max && utf8.ValidString(s) && !strings.ContainsAny(s, "\x00\r\n")
 }
 
+// plainAddress reports whether s is one e-mail address without a display
+// name: a list or "Name <addr>" would reach whoever else it names.
+func plainAddress(s string) bool {
+	a, err := mail.ParseAddress(s)
+	if err != nil || a.Name != "" || a.Address != s {
+		return false
+	}
+	at := strings.LastIndexByte(s, '@')
+	return at > 0 && strings.Contains(s[at+1:], ".")
+}
+
 // ValidateCustomer checks a customer's fields.
 func ValidateCustomer(c Customer) error {
 	switch {
@@ -30,8 +42,8 @@ func ValidateCustomer(c Customer) error {
 		return invalid("owner id is 1 to 128 letters, digits or ._:@-")
 	case !oneLine(c.Name, 200) || !oneLine(c.Email, 254) || !oneLine(c.TaxID, 32):
 		return invalid("name, email or tax_id too long or with control characters")
-	case c.Email != "" && !strings.Contains(c.Email, "@"):
-		return invalid("email is not an e-mail address")
+	case c.Email != "" && !plainAddress(c.Email):
+		return invalid("email is one plain e-mail address (ana@example.com)")
 	case c.SpendLimit < 0 || c.SpendLimit > MaxAmount:
 		return invalid("spend_limit is 0 (none) to 10^13")
 	}

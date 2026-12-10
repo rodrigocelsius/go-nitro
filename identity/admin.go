@@ -151,6 +151,10 @@ func (id *Identity) hAdminAssign(c *nitro.Ctx) error {
 	if err != nil {
 		return err
 	}
+	// Handing out a role (up to "*") needs a recent password confirmation.
+	if _, err := id.requireSudo(c.Context(), PrincipalFrom(c)); err != nil {
+		return err
+	}
 	in, err := bind[struct {
 		Role     string `json:"role"`
 		TenantID string `json:"tenant_id"`

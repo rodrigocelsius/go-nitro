@@ -146,9 +146,11 @@ var Types = nitronotify.Define(templates,
 `)
 	if ident {
 		b.WriteString(`	// identity's e-mails (verification, password reset, security notices):
-	// required, so preferences and unsubscribe links never stop them.
+	// required, so preferences and unsubscribe links never stop them;
+	// sensitive, so their links are sealed at rest.
 	nitronotify.Type("auth.message", nitronotify.Category("account"), nitronotify.Channels(nitronotify.Mail),
-		nitronotify.Required(), nitronotify.Sample(AuthMessage{Kind: "verify_email", Subject: "Verify", Text: "Open the link"})),
+		nitronotify.Required(), nitronotify.Sensitive(),
+		nitronotify.Sample(AuthMessage{Kind: "verify_email", Subject: "Verify", Text: "Open the link"})),
 `)
 	}
 	b.WriteString(notifyTypesMarker + ")\n")
@@ -164,6 +166,7 @@ import (
 
 	"github.com/rodrigocelsius/go-nitro/identity/v2"
 	nitronotify "github.com/rodrigocelsius/go-nitro/notify/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
 )
 
 // AuthMessage is the data of auth.message: identity renders the text.
@@ -187,6 +190,18 @@ func (m *authMailer) Send(ctx context.Context, msg identity.Message) error {
 	_, err := n.Send(ctx, "auth.message", []nitronotify.Recipient{{Email: msg.To}},
 		AuthMessage{Kind: msg.Kind, Subject: msg.Subject, Text: msg.Text})
 	return err
+}
+
+// Sessions is identity (auth.SetupIdentity stores it): a feed stream ends
+// at its next heartbeat once its session does (logout, revocation,
+// password change, account disabled).
+var Sessions atomic.Pointer[identity.Identity]
+
+func streamCheck(c *nitro.Ctx) func(context.Context) error {
+	if id := Sessions.Load(); id != nil {
+		return id.SessionCheck(c)
+	}
+	return nil
 }
 `
 
@@ -256,6 +271,7 @@ func notifySetupSource(mod string, sql, ident bool) string {
 			return s.TenantID, nil
 		}),
 		nitronotify.AuthorizeWith(func(c *nitro.Ctx, perm string) error { return authz.Authorize(c, perm, nil) }),
+		nitronotify.StreamCheck(streamCheck),
 	)
 	AuthMailer.n.Store(n)
 `)
@@ -293,6 +309,12 @@ func patchIdentityMailer(mod string) {
 	const opt = "identity.WithAuthorizer(authz.MustNew(Perms, Roles))"
 	if strings.Contains(src, "notify.AuthMailer") {
 		return
+	}
+	// Feed streams end with their session (notify.Sessions, in the stub).
+	const mount = "\tid.Mount(app, \"/auth\")\n"
+	if stub, err := os.ReadFile("internal/notify/identity.go"); err == nil && strings.Contains(string(stub), "var Sessions") &&
+		strings.Count(src, mount) == 1 {
+		src = strings.Replace(src, mount, "\tnotify.Sessions.Store(id) // feed streams end with their session\n"+mount, 1)
 	}
 	if strings.Count(src, opt) != 1 {
 		fmt.Printf("nitrogen: tip — add identity.WithMailer(notify.AuthMailer) to identity.New in %s\n", path)

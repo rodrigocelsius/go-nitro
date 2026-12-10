@@ -1,0 +1,1 @@
+Payment of invoice {{.Data.invoice.number}} failed

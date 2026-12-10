@@ -84,6 +84,14 @@ func TestValidation(t *testing.T) {
 	if err := ValidateCustomer(Customer{OwnerID: "org1", Name: "a\r\nb", Currency: "BRL"}); err == nil {
 		t.Fatal("CRLF in name accepted")
 	}
+	for _, e := range []string{"a@b", "evil@example.net, ana@example.com", "Ana <ana@example.com>", "ana@example.com%0d%0aBcc:x@y.z", "ana", "@example.com"} {
+		if err := ValidateCustomer(Customer{OwnerID: "org1", Email: e, Currency: "BRL"}); err == nil {
+			t.Errorf("e-mail %q accepted", e)
+		}
+	}
+	if err := ValidateCustomer(Customer{OwnerID: "org1", Email: "ana+billing@example.com.br", Currency: "BRL"}); err != nil {
+		t.Errorf("plain e-mail refused: %v", err)
+	}
 }
 
 func TestBuildInvoice(t *testing.T) {

@@ -26,6 +26,10 @@ func (id *Identity) Invite(ctx context.Context, p *Principal, orgID string, in I
 	if err := sc.require(PermMembersManage); err != nil {
 		return nil, err
 	}
+	// The invitation grants its role when accepted: sudo, as for roles.
+	if _, err := id.requireSudo(ctx, p); err != nil {
+		return nil, err
+	}
 	email := NormalizeEmail(in.Email)
 	if email == "" {
 		return nil, invalidInput("a valid email address is required")

@@ -107,8 +107,8 @@ come from the same origin (or `TrustedOrigins`).
 | `GET /passkeys` · `POST /passkeys/begin` · `POST /passkeys` · `DELETE /passkeys/:id` | — · — (sudo) · `ceremony`, `credential`, `name` · — (sudo) | passkeys · `{"ceremony", "options"}` · `201` · `204` |
 | `POST /orgs` · `GET /orgs` · `GET`/`PATCH /orgs/:org` | `name` | organization · mine · one (`WithOrganizations`) |
 | `GET /orgs/:org/members` · `DELETE /orgs/:org/members/:account` | — | members with roles · remove (or leave) |
-| `POST /orgs/:org/members/:account/roles` · `DELETE …/roles/:role` | `role` | `204` |
-| `GET`/`POST /orgs/:org/invitations` · `DELETE …/invitations/:id` | `email`, `role` | pending · `201` · `204` |
+| `POST /orgs/:org/members/:account/roles` · `DELETE …/roles/:role` | `role` (sudo to add) | `204` |
+| `GET`/`POST /orgs/:org/invitations` · `DELETE …/invitations/:id` | `email`, `role` (sudo) | pending · `201` · `204` |
 | `GET`/`POST /orgs/:org/api-keys` · `DELETE …/api-keys/:id` | `name`, `permissions`, `expires_at` (sudo) | keys · `201` with `secret` (once) · `204` |
 | `POST /invitations/info` · `/invitations/register` · `/invitations/accept` | `token` · `token`, `name`, `password` · `token` | org, e-mail, role · `201` account · `200` org |
 | `GET /.well-known/jwks.json` | — | public keys (EdDSA) |
@@ -302,7 +302,8 @@ Events: `registered`, `email_verified`, `login_succeeded`, `login_failed` (with 
   (`identity.WithLimiter(redislimiter.New(rdb))`); it falls back to memory while Redis is down.
 - **Secret:** generate with `openssl rand -hex 32`, keep it in a secret manager and keep it stable.
 - **Origins:** an SPA on another subdomain needs `IDENTITY_TRUSTED_ORIGINS` and CORS with credentials.
-- **Account administration:** `MountAdmin`, or `id.DisableAccount`, `id.AssignRole`, … from your code.
+- **Account administration:** `MountAdmin`, or `id.DisableAccount`, `id.AssignRole`, … from your code. Assigning a role (`POST /admin/accounts/:id/roles`, `POST /orgs/:org/members/:account/roles`) and inviting need sudo.
+- **Long-lived responses:** `id.SessionCheck(c)` captures the caller and returns a check that fails once the session ends (logout, revocation, password change, account disabled) or the API key is revoked; notify's feed stream runs it at every heartbeat (`notify.StreamCheck(id.SessionCheck)`).
 
 ## Migrating from `AuthRoutes`
 

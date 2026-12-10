@@ -26,6 +26,7 @@ type mountOptions struct {
 	mws       []nitro.Handler
 	heartbeat time.Duration
 	lifetime  time.Duration
+	check     func(c *nitro.Ctx) func(ctx context.Context) error
 }
 
 // RecipientOf says whose feed a request reads (required): the signed-in
@@ -67,6 +68,19 @@ func Use(mws ...nitro.Handler) MountOption {
 // stream stays open before the client reconnects (default 30m).
 func StreamTiming(heartbeat, lifetime time.Duration) MountOption {
 	return func(o *mountOptions) { o.heartbeat, o.lifetime = heartbeat, lifetime }
+}
+
+// StreamCheck re-checks the caller of a feed stream at every heartbeat:
+// fn runs when the stream opens and returns the check; once it fails the
+// stream sends an "error" event and ends. With identity, a logout, a
+// revoked session or a disabled account then closes the stream within one
+// heartbeat:
+//
+//	notify.StreamCheck(id.SessionCheck)
+//
+// Without it a stream lives until its lifetime ends (StreamTiming).
+func StreamCheck(fn func(c *nitro.Ctx) func(ctx context.Context) error) MountOption {
+	return func(o *mountOptions) { o.check = fn }
 }
 
 // Mount registers the recipient API under prefix (e.g. "/notifications"):
@@ -303,6 +317,10 @@ func (n *Notify) hStream(c *nitro.Ctx, tenant, rcpt string, o mountOptions) erro
 	if n.hub.open(tenant, rcpt) >= n.cfg.MaxStreams {
 		return ErrTooManyStreams
 	}
+	var check func(ctx context.Context) error
+	if o.check != nil {
+		check = o.check(c) // while the request is live
+	}
 	return nitro.SSECreate(func(sse nitro.SSE) {
 		sub, ok := n.hub.subscribe(tenant, rcpt, n.cfg.MaxStreams)
 		if !ok {
@@ -336,6 +354,15 @@ func (n *Notify) hStream(c *nitro.Ctx, tenant, rcpt string, o mountOptions) erro
 					return
 				}
 			case <-beat.C:
+				if check != nil {
+					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+					err := check(ctx)
+					cancel()
+					if err != nil {
+						_ = sse.Send("error", map[string]string{"code": ErrUnauthenticated.Code})
+						return
+					}
+				}
 				if sse.SendRaw("ping", "{}") != nil {
 					return
 				}

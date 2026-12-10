@@ -23,6 +23,7 @@ examples/v1/billing/billing
 examples/v1/identity/identity
 examples/v1/notify/notify
 examples/v1/webhooks/webhooks
+examples/v1/saas/saas
 examples/v1/sql-tx/sql-tx
 examples/v1/db-blinq-handlers/db-blinq-handlers
 examples/v1/db-linq/db-linq

@@ -338,6 +338,11 @@ func (id *Identity) AddMemberRole(ctx context.Context, p *Principal, orgID, acco
 	if err := sc.require(PermMembersManage); err != nil {
 		return err
 	}
+	// Granting a role is as sensitive as minting an API key: a stolen
+	// access token alone must not hand out access.
+	if _, err := id.requireSudo(ctx, p); err != nil {
+		return err
+	}
 	if err := id.checkRole(role, orgID); err != nil {
 		return err
 	}

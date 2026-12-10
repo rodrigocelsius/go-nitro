@@ -1,0 +1,3 @@
+Hi {{.Recipient.Name}},
+
+your {{.Data.subscription.plan}} trial ends at {{.Data.trial_end}}.

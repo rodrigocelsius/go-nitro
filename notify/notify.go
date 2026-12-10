@@ -311,6 +311,7 @@ func (n *Notify) Send(ctx context.Context, typ string, to []Recipient, data any,
 			if o.key != "" && r.ID != "" {
 				prev, err := n.store.NotificationByKey(ctx, r.TenantID, r.ID, typ, o.key)
 				if err == nil {
+					_ = n.openData(prev)
 					out = append(out, prev)
 					continue
 				}
@@ -366,7 +367,13 @@ func (n *Notify) Send(ctx context.Context, typ string, to []Recipient, data any,
 				}
 				ds = append(ds, d)
 			}
-			if err := n.store.CreateNotification(ctx, nt, ds); err != nil {
+			stored := nt
+			if t.Sensitive {
+				c := *nt
+				c.Data = n.sealer.sealData(raw, nt.ID)
+				stored = &c
+			}
+			if err := n.store.CreateNotification(ctx, stored, ds); err != nil {
 				return err
 			}
 			for _, it := range items {

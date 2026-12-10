@@ -87,6 +87,32 @@ func (id *Identity) RequireSudo() nitro.Handler {
 	}
 }
 
+// SessionCheck captures the request's caller and returns a check of it
+// for long-lived responses (a feed stream, a download): it fails once the
+// session ends (logout, revocation, password change, expiry, account
+// disabled) or the API key is revoked. Call it after Middleware, while the
+// request is live, and run the check as often as the response needs:
+//
+//	notify.StreamCheck(id.SessionCheck)
+func (id *Identity) SessionCheck(c *nitro.Ctx) func(ctx context.Context) error {
+	p := PrincipalFrom(c)
+	if p == nil {
+		return func(context.Context) error { return ErrUnauthenticated }
+	}
+	if p.Kind == KindAPIKey {
+		secret := strings.Clone(bearer(c))
+		return func(ctx context.Context) error {
+			_, err := id.AuthenticateAPIKey(ctx, secret)
+			return err
+		}
+	}
+	snap := &Principal{Kind: p.Kind, AccountID: p.AccountID, SessionID: p.SessionID}
+	return func(ctx context.Context) error {
+		_, err := id.currentSession(ctx, snap)
+		return err
+	}
+}
+
 func bearer(c *nitro.Ctx) string {
 	h := c.Header("Authorization")
 	if len(h) > 7 && strings.EqualFold(h[:7], "bearer ") {

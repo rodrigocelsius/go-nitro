@@ -3,6 +3,7 @@ package notify_test
 import (
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 	"unicode/utf8"
 
@@ -191,4 +192,49 @@ func mustSecret(f *testing.F) *notify.Notify {
 		f.Fatal(err)
 	}
 	return n
+}
+
+// TestSecuritySensitiveData (S2, T-16): a Sensitive type's data is sealed
+// at rest and opened only to render; a Sensitive type cannot reach the feed.
+func TestSecuritySensitiveData(t *testing.T) {
+	fs := fstest.MapFS{
+		"templates/auth.message/mail.subject.txt": {Data: []byte("{{.Data.Subject}}")},
+		"templates/auth.message/mail.txt":         {Data: []byte("{{.Data.Text}}")},
+		"templates/auth.message/inapp.txt":        {Data: []byte("{{.Data.Subject}}")},
+	}
+	type msg struct{ Subject, Text string }
+	types := notify.Define(fs, notify.Type("auth.message", notify.Channels(notify.Mail), notify.Required(), notify.Sensitive(),
+		notify.Sample(msg{Subject: "s", Text: "t"})))
+	k := notifytest.New(t, types)
+	const secret = "https://app.example.com/reset?token=s3cr3t-reset-token"
+	nts, err := k.Send(bg, "auth.message", []notify.Recipient{{Email: "ana@example.com"}}, msg{Subject: "Reset", Text: secret})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(nts[0].Data), "s3cr3t") {
+		t.Fatalf("Send returns the data as given: %s", nts[0].Data)
+	}
+	stored, err := k.Store().NotificationByID(bg, nts[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(stored.Data), "s3cr3t") || !strings.HasPrefix(string(stored.Data), `"v1.`) {
+		t.Fatalf("stored in clear: %s", stored.Data)
+	}
+	k.Flush(t)
+	if e := k.Mailer.Emails(); len(e) != 1 || !strings.Contains(e[0].Text, secret) {
+		t.Fatalf("delivered %+v", e)
+	}
+	// Copied to another row, the sealed data does not open.
+	other, _ := k.Send(bg, "auth.message", []notify.Recipient{{Email: "bia@example.com"}}, msg{Subject: "Hi", Text: "x"})
+	o, _ := k.Store().NotificationByID(bg, other[0].ID)
+	if string(o.Data) == string(stored.Data) {
+		t.Fatal("same ciphertext for different rows")
+	}
+
+	bad := notify.Define(fs, notify.Type("auth.message", notify.Channels(notify.Mail, notify.InApp), notify.Sensitive(),
+		notify.Sample(msg{Subject: "s", Text: "t"})))
+	if _, err := notify.New(notify.Config{Secret: notifytest.Secret, Development: true}, notify.WithTypes(bad)); err == nil {
+		t.Fatal("a Sensitive type with InApp was accepted")
+	}
 }

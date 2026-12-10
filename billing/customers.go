@@ -119,6 +119,9 @@ func (b *Billing) PaymentSetupURL(ctx context.Context, ownerID, successURL, canc
 	}
 	for _, u := range []string{successURL, cancelURL} {
 		if !b.allowedReturn(u) {
+			if b.cfg.AppURL == "" {
+				return "", domain.Invalid("set BILLING_APP_URL: return URLs must be under the app's URL")
+			}
 			return "", domain.Invalid("return URLs must be under the app's URL (BILLING_APP_URL)")
 		}
 	}
@@ -138,7 +141,9 @@ func (b *Billing) allowedReturn(u string) bool {
 		return true
 	}
 	if b.cfg.AppURL == "" {
-		return strings.HasPrefix(u, "https://") || (b.cfg.Development && strings.HasPrefix(u, "http://"))
+		// Without BILLING_APP_URL there is nothing to keep the redirect on:
+		// only development accepts any URL (S2: no open redirect in production).
+		return b.cfg.Development && (strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "http://"))
 	}
 	return u == b.cfg.AppURL || strings.HasPrefix(u, b.cfg.AppURL+"/") || strings.HasPrefix(u, b.cfg.AppURL+"?")
 }

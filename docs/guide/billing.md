@@ -135,7 +135,7 @@ The generated `setup.go` forwards them to notify and webhooks when those are ins
   - each event id is applied once;
   - a paid amount or currency that differs from the invoice is audited and ignored;
   - the body is capped at 256 KiB.
-- **Redirects:** return URLs must be under `BILLING_APP_URL`.
+- **Redirects:** return URLs must be under `BILLING_APP_URL`; without it only development (`BILLING_DEVELOPMENT=true`) accepts a custom one.
 - **Coupons:** after 10 failed codes per owner per hour, coupon codes are refused.
 - **Admin:** money actions need sudo (a recent password confirmation; API keys never pass) and write an audit
   event.

@@ -77,7 +77,7 @@ flowchart LR
 | webhooks: management API | E/I: another tenant's endpoints (IDOR). T: mass assignment | tenant from session only; 404 for foreign ids; strict JSON binding | T-01, T-12 |
 | webhooks: delivery | I/E: SSRF to metadata/internal services. D: slow or huge responses | `safehttp` (TB3); per-attempt timeout; response capped and discarded | T-05, T-06, T-19 |
 | webhooks: inbound verification | S: forged events; replay | Standard Webhooks HMAC/Ed25519 with a 5-minute window; id dedup by the receiver | T-07 |
-| notify: feed/SSE | I: another user's feed. D: SSE connection exhaustion | recipient from session; per-user stream caps; streams closed at shutdown and on deactivation | T-01, T-20, T-24 |
+| notify: feed/SSE | I: another user's feed. D: SSE connection exhaustion | recipient from session; per-user stream caps; streams closed at shutdown and, within one heartbeat, when the session ends | T-01, T-20, T-24 |
 | notify: templates | T: XSS in HTML e-mail and feed; CRLF in headers | `html/template` for HTML; header values checked for CR/LF; in-app text never rendered as HTML by the API | T-10, T-11 |
 | notify: unsubscribe link | S: unsubscribing others; forging | HMAC token (`NOTIFY_SECRET`) bound to recipient and category | T-08 |
 | notify: chat targets / Web Push | I/E: SSRF | `safehttp`, allow-listed hosts for chat providers, sealed at rest | T-05 |
@@ -93,9 +93,9 @@ flowchart LR
 | Flow | Threat | Mitigation | Tests |
 |------|--------|------------|-------|
 | billing event → webhooks → customer endpoint | data of another tenant in the payload; SSRF | `wh.Publish(ctx, e.OwnerID, …)` uses the event's owner; payload is the event's own data; delivery through `safehttp` | T-17 |
-| identity e-mail → notify (`auth.message`) | reset/verification token in logs, in the delivery log API, or at rest | the token is only in the text body; notify's log mail sender is development-only; deliveries API lists metadata, not bodies; **open for S2:** the notification's data (with the link) stays in `ntf_*` until retention | T-16 |
+| identity e-mail → notify (`auth.message`) | reset/verification token in logs, in the delivery log API, or at rest | the token is only in the text body; notify's log mail sender is development-only; deliveries API lists metadata, not bodies; `auth.message` is `Sensitive()`: its data is sealed at rest with `NOTIFY_SECRET` (S2, F7) | T-16 |
 | provider webhook → invoice paid → entitlement | a forged or short payment unlocks pro | TB2 controls; the paid amount must equal the invoice; entitlements read the stored status | T-07, T-15 |
-| identity account disabled → notify feed/SSE, billing routes | a disabled account keeps a live stream or session | session revocation; the stream checks the session; owner routes behind the identity middleware | T-24 |
+| identity account disabled → notify feed/SSE, billing routes | a disabled account keeps a live stream or session | session revocation; the stream re-checks the session at every heartbeat (`notify.StreamCheck(id.SessionCheck)`, S2, F8); owner routes behind the identity middleware | T-24 |
 | billing `trial_will_end`/`payment_failed` → notify e-mail | e-mail to the wrong customer | recipient from the stored customer of the event; idempotency key = event id | T-17 |
 
 ## 3. Secrets

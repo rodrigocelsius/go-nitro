@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/webhooks/v2/safehttp"
 )
 
 // ErrRunning is returned by a second Start on the same Notify.
@@ -146,6 +147,10 @@ func (n *Notify) process(ctx context.Context, d *Delivery) {
 		skip("notification gone")
 		return
 	}
+	if err := n.openData(nt); err != nil {
+		fail("sealed data: " + err.Error())
+		return
+	}
 	t, ok := n.types.Get(nt.Type)
 	if !ok {
 		fail("type no longer declared")
@@ -265,6 +270,10 @@ func (n *Notify) retry(_ context.Context, d *Delivery, finish func(Finish, Event
 }
 
 func errorText(err error) string {
+	// The resolved address stays private (no oracle for internal names).
+	if errors.Is(err, safehttp.ErrBlockedAddress) {
+		return safehttp.ErrBlockedAddress.Error()
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return "timeout"
 	}

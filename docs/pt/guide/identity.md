@@ -107,8 +107,8 @@ precisam vir da mesma origem (ou de `TrustedOrigins`).
 | `GET /passkeys` · `POST /passkeys/begin` · `POST /passkeys` · `DELETE /passkeys/:id` | — · — (sudo) · `ceremony`, `credential`, `name` · — (sudo) | passkeys · `{"ceremony", "options"}` · `201` · `204` |
 | `POST /orgs` · `GET /orgs` · `GET`/`PATCH /orgs/:org` | `name` | organização · as minhas · uma (`WithOrganizations`) |
 | `GET /orgs/:org/members` · `DELETE /orgs/:org/members/:account` | — | membros com papéis · remove (ou sai) |
-| `POST /orgs/:org/members/:account/roles` · `DELETE …/roles/:role` | `role` | `204` |
-| `GET`/`POST /orgs/:org/invitations` · `DELETE …/invitations/:id` | `email`, `role` | pendentes · `201` · `204` |
+| `POST /orgs/:org/members/:account/roles` · `DELETE …/roles/:role` | `role` (sudo para adicionar) | `204` |
+| `GET`/`POST /orgs/:org/invitations` · `DELETE …/invitations/:id` | `email`, `role` (sudo) | pendentes · `201` · `204` |
 | `GET`/`POST /orgs/:org/api-keys` · `DELETE …/api-keys/:id` | `name`, `permissions`, `expires_at` (sudo) | chaves · `201` com `secret` (uma vez) · `204` |
 | `POST /invitations/info` · `/invitations/register` · `/invitations/accept` | `token` · `token`, `name`, `password` · `token` | organização, e-mail, papel · `201` conta · `200` organização |
 | `GET /.well-known/jwks.json` | — | chaves públicas (EdDSA) |
@@ -303,7 +303,8 @@ Eventos: `registered`, `email_verified`, `login_succeeded`, `login_failed` (com 
   (`identity.WithLimiter(redislimiter.New(rdb))`); cai para memória enquanto o Redis estiver fora.
 - **Segredo:** gere com `openssl rand -hex 32`, guarde num gerenciador de segredos e mantenha estável.
 - **Origens:** um SPA em outro subdomínio precisa de `IDENTITY_TRUSTED_ORIGINS` e CORS com credenciais.
-- **Administração de contas:** `MountAdmin`, ou `id.DisableAccount`, `id.AssignRole`, … no seu código.
+- **Administração de contas:** `MountAdmin`, ou `id.DisableAccount`, `id.AssignRole`, … no seu código. Atribuir um papel (`POST /admin/accounts/:id/roles`, `POST /orgs/:org/members/:account/roles`) e convidar exigem sudo.
+- **Respostas longas:** `id.SessionCheck(c)` captura quem chama e devolve uma verificação que falha quando a sessão termina (logout, revogação, troca de senha, conta desativada) ou a API key é revogada; o stream do feed do notify a executa a cada heartbeat (`notify.StreamCheck(id.SessionCheck)`).
 
 ## Migrando de `AuthRoutes`
 

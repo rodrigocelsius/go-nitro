@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"strings"
 )
@@ -58,4 +59,29 @@ func (s *sealer) open(sealed, aad string) (string, error) {
 		return "", errSealed
 	}
 	return string(plain), nil
+}
+
+// sealData seals a Sensitive notification's data: a JSON string, so the
+// column keeps holding JSON. The notification id is the associated data.
+func (s *sealer) sealData(raw []byte, id string) []byte {
+	out, _ := json.Marshal(s.seal(string(raw), id))
+	return out
+}
+
+// openData returns the data of nt, opening it when its type is Sensitive.
+func (n *Notify) openData(nt *Notification) error {
+	t, ok := n.types.Get(nt.Type)
+	if !ok || !t.Sensitive {
+		return nil
+	}
+	var sealed string
+	if err := json.Unmarshal(nt.Data, &sealed); err != nil {
+		return errSealed
+	}
+	plain, err := n.sealer.open(sealed, nt.ID)
+	if err != nil {
+		return err
+	}
+	nt.Data = json.RawMessage(plain)
+	return nil
 }

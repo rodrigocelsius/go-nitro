@@ -162,6 +162,13 @@ func ValidateURL(raw string, o Options) (*url.URL, error) {
 		return u, nil
 	}
 	h := strings.TrimSuffix(strings.ToLower(host), ".")
+	// A host whose last label is a number is an IPv4 address to URL
+	// parsers (WHATWG) and to getaddrinfo's inet_aton: 127.1, 0x7f.0.0.1,
+	// 0177.0.0.1, 127.000.000.001. Only the canonical form, parsed above,
+	// is judged; the others are refused rather than left to the resolver.
+	if !o.AllowPrivate && numericLabel(h[strings.LastIndexByte(h, '.')+1:]) {
+		return nil, fmt.Errorf("%w: %s (IPv4 in a non-canonical form)", ErrBlockedAddress, host)
+	}
 	if !o.AllowPrivate && (h == "localhost" || strings.HasSuffix(h, ".localhost") || !strings.Contains(h, ".")) {
 		return nil, fmt.Errorf("%w: %s", ErrBlockedAddress, host)
 	}
@@ -169,6 +176,18 @@ func ValidateURL(raw string, o Options) (*url.URL, error) {
 		return bad("host")
 	}
 	return u, nil
+}
+
+// numericLabel reports whether a DNS label is a number in decimal, octal
+// (leading 0) or hexadecimal (0x) notation.
+func numericLabel(l string) bool {
+	if l == "" {
+		return false
+	}
+	if strings.HasPrefix(l, "0x") {
+		return strings.Trim(l[2:], "0123456789abcdef") == ""
+	}
+	return strings.Trim(l, "0123456789") == ""
 }
 
 // LookupCheck resolves host and reports ErrBlockedAddress when none of its

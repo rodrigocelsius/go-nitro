@@ -134,7 +134,7 @@ O `setup.go` gerado os repassa ao notify e aos webhooks quando estão instalados
   - cada id de evento é aplicado uma vez;
   - valor ou moeda pagos diferentes da fatura são auditados e ignorados;
   - o corpo tem limite de 256 KiB.
-- **Redirecionamentos:** as URLs de retorno precisam estar sob `BILLING_APP_URL`.
+- **Redirecionamentos:** as URLs de retorno precisam estar sob `BILLING_APP_URL`; sem ela, só o modo de desenvolvimento (`BILLING_DEVELOPMENT=true`) aceita uma URL própria.
 - **Cupons:** depois de 10 códigos errados por dono por hora, os códigos de cupom são recusados.
 - **Admin:** ações com dinheiro exigem sudo (confirmação recente de senha; chaves de API nunca passam) e
   gravam um evento de auditoria.

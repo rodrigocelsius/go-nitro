@@ -1,0 +1,4 @@
+Hi {{.Recipient.Name}},
+
+we could not collect invoice {{.Data.invoice.number}}: {{.Data.invoice.last_error}}.
+{{if .Data.final}}Your account is suspended until it is paid.{{else}}We will try again soon; please check your payment method.{{end}}

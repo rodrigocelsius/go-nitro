@@ -184,3 +184,40 @@ func TestMailerFunc(t *testing.T) {
 		t.Fatalf("MailerFunc got %+v", got)
 	}
 }
+
+// TestSessionCheck: the check captured by a request fails once its session
+// ends: logout, or the account disabled.
+func TestSessionCheck(t *testing.T) {
+	k := identitytest.New(t, identity.Config{Development: true, SkipEmailVerification: true})
+	app := nitro.New(nitro.Config{DisableTelemetry: true})
+	k.ID.Mount(app, "auth")
+	checks := make(chan func(context.Context) error, 4)
+	app.Get("/x", func(c *nitro.Ctx) error { checks <- k.ID.SessionCheck(c); return c.NoContent() }, k.ID.Middleware())
+	c := identitytest.NewClient(t, identitytest.Serve(t, app))
+	for _, e := range []string{"a@x.com", "b@x.com"} {
+		_ = k.ID.Register(ctx, identity.RegisterInput{Email: e, Password: pw}, identity.Meta{})
+	}
+	token := func(email string) string {
+		return c.Do("POST", "/auth/login", map[string]any{"email": email, "password": pw, "mode": "token"}).Str("access_token")
+	}
+	ta, tb := token("a@x.com"), token("b@x.com")
+	c.Do("GET", "/x", nil, "Authorization", "Bearer "+ta)
+	c.Do("GET", "/x", nil, "Authorization", "Bearer "+tb)
+	checkA, checkB := <-checks, <-checks
+	if checkA(ctx) != nil || checkB(ctx) != nil {
+		t.Fatal("live sessions fail the check")
+	}
+	if r := c.Do("POST", "/auth/logout", nil, "Authorization", "Bearer "+ta); r.Status >= 300 {
+		t.Fatalf("logout %d %s", r.Status, r.Raw)
+	}
+	if checkA(ctx) == nil {
+		t.Error("check passes after logout")
+	}
+	b, _ := k.ID.AccountByEmail(ctx, "b@x.com")
+	if err := k.ID.DisableAccount(ctx, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	if checkB(ctx) == nil {
+		t.Error("check passes after the account was disabled")
+	}
+}

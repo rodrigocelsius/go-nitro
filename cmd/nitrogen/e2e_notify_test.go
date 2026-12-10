@@ -99,8 +99,13 @@ func TestE2E_InstallNotify(t *testing.T) {
 				if roles := read(t, "internal/auth/roles.go"); strings.Count(roles, `authz.Resource("notifications", "manage")`) != 1 {
 					t.Errorf("roles.go:\n%s", roles)
 				}
-				if id := read(t, "internal/auth/identity.go"); strings.Count(id, "identity.WithMailer(notify.AuthMailer)") != 1 {
+				if id := read(t, "internal/auth/identity.go"); strings.Count(id, "identity.WithMailer(notify.AuthMailer)") != 1 ||
+					strings.Count(id, "notify.Sessions.Store(id)") != 1 {
 					t.Errorf("identity.go:\n%s", id)
+				}
+				// S2: feed streams end with their session; identity's links are sealed at rest.
+				if !strings.Contains(setup, "nitronotify.StreamCheck(streamCheck)") || !strings.Contains(types, "nitronotify.Sensitive()") {
+					t.Errorf("setup.go / types.go miss StreamCheck or Sensitive:\n%s\n%s", setup, types)
 				}
 			}
 		})
