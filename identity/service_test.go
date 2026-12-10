@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rodrigocelsius/go-nitro/domain/v2"
 	"github.com/rodrigocelsius/go-nitro/identity/v2"
 	"github.com/rodrigocelsius/go-nitro/identity/v2/identitytest"
 )
@@ -671,4 +672,43 @@ func TestPasswordConfirmThrottle(t *testing.T) {
 
 func TestMemoryStoreConformance(t *testing.T) {
 	identitytest.StoreSuite(t, func(*testing.T) identity.Store { return identity.NewMemoryStore() })
+}
+
+func TestOnEventTxRunsInsideTheTransaction(t *testing.T) {
+	var mu sync.Mutex
+	var order []string
+	inTx := map[identity.EventType]bool{}
+	k := identitytest.New(t, identity.Config{}, identity.WithHooks(identity.Hooks{
+		OnEventTx: func(ctx context.Context, e identity.Event) error {
+			mu.Lock()
+			defer mu.Unlock()
+			inTx[e.Type] = domain.InTx(ctx)
+			order = append(order, "tx:"+string(e.Type))
+			if e.Type == identity.EventEmailVerified {
+				return errors.New("outbox down")
+			}
+			return nil
+		},
+		OnEvent: func(_ context.Context, e identity.Event) {
+			mu.Lock()
+			order = append(order, "after:"+string(e.Type))
+			mu.Unlock()
+		},
+	}))
+	if err := k.ID.Register(ctx, identity.RegisterInput{Email: "ana@example.com", Password: pw, Name: "Ana"}, meta()); err != nil {
+		t.Fatal(err)
+	}
+	k.ID.Flush()
+	// An OnEventTx error is logged; the memory store keeps the change.
+	if err := k.ID.VerifyEmail(ctx, k.Mailer.Token("ana@example.com", identity.MailVerifyEmail)); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !inTx[identity.EventRegistered] || !inTx[identity.EventEmailVerified] {
+		t.Fatalf("not in a transaction: %v", inTx)
+	}
+	if len(order) < 2 || order[0] != "tx:registered" || order[1] != "after:registered" {
+		t.Fatalf("order = %v", order)
+	}
 }

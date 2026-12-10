@@ -436,6 +436,7 @@ only count there, and `authz.RequireMFA()` checks it.
 identity.Hooks{
     OnRegister:      func(ctx, a) error { return profiles.Create(ctx, a.ID) }, // same transaction
     OnDeleteAccount: func(ctx, a) error { return profiles.Delete(ctx, a.ID) },
+    OnEventTx:       func(ctx, e identity.Event) error { return outbox.Append(ctx, e) }, // same transaction
     OnEvent:         func(ctx, e identity.Event) { metrics.Inc(string(e.Type)) }, // after commit
     TenantMember:    func(ctx, accountID, tenantID) (bool, error) { … },
 }
@@ -447,7 +448,9 @@ Events: `registered`, `email_verified`, `login_succeeded`, `login_failed` (with 
 `account_enabled`, `role_assigned`, `role_unassigned`, `tenant_switched`, `mfa_enabled`, `mfa_disabled`,
 `recovery_code_used`, `recovery_codes_regenerated`, `identity_linked`, `identity_unlinked`, `passkey_added`,
 `passkey_removed`, `org_created`, `org_updated`, `member_invited`, `invitation_accepted`, `member_removed`,
-`api_key_created`, `api_key_revoked`. E-mail templates (en, pt-BR) are replaced with
+`api_key_created`, `api_key_revoked`, `session_issued`, `org_deleted`, `org_restored`, `org_purged`. `OnEventTx` is the
+place for a transactional outbox: it runs where the event happens, inside the change's transaction (the store's
+`InTx` context), so the event and the change commit together. E-mail templates (en, pt-BR) are replaced with
 `identity.WithMailTemplate(locale, kind, subject, body)`.
 
 ## Production

@@ -86,6 +86,12 @@ type Hooks struct {
 	// OnEvent receives every event after its transaction commits (audit log,
 	// metrics, queue). It runs synchronously: keep it fast.
 	OnEvent func(ctx context.Context, e Event)
+	// OnEventTx receives every event where it happens, inside the change's
+	// transaction when there is one (ctx carries it): write a transactional
+	// outbox here, so the event commits or rolls back with the change. It
+	// runs before OnEvent. Its error is logged; on Postgres a failed
+	// statement also aborts the transaction, so the change fails with it.
+	OnEventTx func(ctx context.Context, e Event) error
 	// TenantMember decides whether the account belongs to tenantID (POST
 	// {prefix}/tenant, MountAdmin scoping) when the app keeps memberships
 	// itself (organizations). By default an account belongs to its own

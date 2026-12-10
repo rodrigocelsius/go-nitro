@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **identity:** `Config.APIKeyPrefix` (`IDENTITY_API_KEY_PREFIX`) sets the prefix of the API keys an instance issues
   (default `nk_`), and `Config.LegacyAPIKey` accepts keys of another shape imported from a previous system, as long as
   their stored hash is the SHA-256 of the whole key.
+- **identity:** `Hooks.OnEventTx` receives every event inside the change's transaction, for a transactional outbox;
+  `OnEvent` still runs after commit.
 
 ## [2.4.0] - 2026-12-10
 

@@ -249,6 +249,11 @@ func (id *Identity) emit(ctx context.Context, e Event) {
 			id.log.Error("identity: record event", "event", string(e.Type), "err", err)
 		}
 	}
+	if id.hooks.OnEventTx != nil {
+		if err := id.hooks.OnEventTx(ctx, e); err != nil {
+			id.log.Error("identity: OnEventTx", "event", string(e.Type), "err", err)
+		}
+	}
 	if id.hooks.OnEvent == nil {
 		return
 	}
