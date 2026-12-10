@@ -37,7 +37,7 @@ import (
 const Kind = "fcm"
 
 const (
-	googleTokenURL = "https://oauth2.googleapis.com/token"
+	googleTokenURL = "https://oauth2.googleapis.com/token" // #nosec G101 -- the token endpoint URL, not a credential
 	scope          = "https://www.googleapis.com/auth/firebase.messaging"
 )
 

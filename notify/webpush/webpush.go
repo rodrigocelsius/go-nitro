@@ -219,7 +219,7 @@ func encrypt(plain []byte, ua *ecdh.PublicKey, auth []byte, as *ecdh.PrivateKey,
 	var out bytes.Buffer
 	out.Write(salt)
 	_ = binary.Write(&out, binary.BigEndian, uint32(recordSize))
-	out.WriteByte(byte(len(asPub)))
+	out.WriteByte(byte(len(asPub))) // #nosec G115 -- an uncompressed P-256 point: always 65 bytes
 	out.Write(asPub)
 	out.Write(gcm.Seal(nil, nonce, append(append([]byte{}, plain...), 0x02), nil))
 	return out.Bytes(), nil
