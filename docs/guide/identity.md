@@ -333,6 +333,31 @@ srv.Mount(app, "/oauth")
   of the session that approved; third-party ones a delegated session for the organization picked.
 - Run `srv.Cleanup(ctx)` periodically to drop expired codes.
 
+## Directory provisioning (`identity/scim`)
+
+The company's identity provider (Okta, Entra ID, JumpCloud, Google) manages an organization's members through
+SCIM 2.0 (RFC 7643/7644):
+
+```go
+svc, _ := scim.New(id, scim.WithStore(store.Scim()), // identity/sqlstore; migration 00008
+    scim.WithRoles("admin", "developer", "viewer"))  // what provisioning may give, most privileged first
+svc.MountSettings(app, "/auth")                     // administrators: /auth/orgs/:org/scim
+svc.Mount(app, "/scim/v2", "https://api.example.com/scim/v2")
+```
+
+- An administrator (`members.manage`; sudo and every permission of the roles to configure it or issue a token)
+  sets the default role and maps group names to roles (`PUT /auth/orgs/:org/scim`), then gets the bearer token
+  (`POST /auth/orgs/:org/scim/token`, shown once; the old one stops working). `DELETE` turns it off and forgets
+  the directory; members stay.
+- The provider calls `/Users` and `/Groups` (list with `filter=userName eq "x"`, `externalId`, `displayName`, `id`;
+  paging; create, replace, PATCH with Entra's string booleans and Okta's path-less operations; delete), plus
+  `/ServiceProviderConfig`, `/ResourceTypes` and `/Schemas`. Failed tokens are throttled per IP.
+- Effects: an active user is invited with the role of its most privileged mapped group (or the default role) and
+  joins by accepting; a member's role follows its groups; a deactivated or deleted user leaves; owners and members
+  added by hand are never touched. `userName` is the e-mail, or the primary e-mail when it is not an address.
+- The same effects are available to other extensions: `Identity.ProvisionMember`, `DeprovisionMember`,
+  `OrgAccess`, `MayGrant`.
+
 ## MFA (TOTP)
 
 1. `POST /auth/mfa/totp` (sudo) returns `secret`, `uri` (render it as a QR code) and `setup_token`.

@@ -57,3 +57,7 @@ Berth needed the OAuth server and the device grant, so they moved here from its 
 3. **`identity/oauthserver`** (same module, no new dependency): RFC 6749/7636/7591/7009/8414/8628 for public
    clients, its own `Store` (memory, and `sqlstore.Store.OAuth()`), consent and device pages left to the app.
 4. Organizations gained slugs and a restore window (`DeleteOrg`/`RestoreOrg`/`PurgeDeletedOrgs`), also from Berth.
+5. **`identity/scim`** (same module): SCIM 2.0 provisioning. Provisioning never skips consent (a new member is
+   invited), never touches owners, and only gives roles from an explicit ranked list the configuring person can
+   grant. Membership changes go through `ProvisionMember`/`DeprovisionMember`, which SAML just-in-time
+   provisioning reuses.

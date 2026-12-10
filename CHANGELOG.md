@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`identity/scim`: SCIM 2.0 provisioning of organization members**, ported from Berth. The identity
+  provider's users become invitations and memberships, its groups map to roles (most privileged wins), deactivated
+  or deleted users leave, owners are never touched. Administrators' endpoints (`/auth/orgs/:org/scim`, token shown
+  once) and the provider's API (`/Users`, `/Groups`, discovery endpoints; filters, paging, PATCH dialects of Entra
+  ID and Okta; throttled bad tokens). `Store` with `MemoryStore`, `scimtest.StoreSuite` and
+  `sqlstore.Store.Scim()` (migration `00008`). identity: `ProvisionMember`, `DeprovisionMember`, `OrgAccess`,
+  `MayGrant`, `OwnerRole`.
 - **`identity/oauthserver`: OAuth 2.1 authorization server and device sign-in**, ported from Berth. Public clients
   registered dynamically (RFC 7591, throttled), authorization code with PKCE S256 only, consent through the app's
   page (`GET`/`POST /oauth/consent` with the person's organizations and grantable scopes), token endpoint for codes,
