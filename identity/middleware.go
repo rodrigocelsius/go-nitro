@@ -278,3 +278,8 @@ func withRetryAfter(c *nitro.Ctx, err error) error {
 func meta(c *nitro.Ctx) Meta {
 	return Meta{IP: strings.Clone(c.ClientIP()), UserAgent: strings.Clone(c.Header("User-Agent"))}
 }
+
+// LimitIP is the per-IP throttle of identity's public routes
+// (IDENTITY_IP_RATE_LIMIT per IDENTITY_IP_RATE_WINDOW), for extensions'
+// public endpoints.
+func (id *Identity) LimitIP() nitro.Handler { return id.limitIP() }

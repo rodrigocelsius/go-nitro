@@ -296,7 +296,22 @@ func (id *Identity) finishLogin(ctx context.Context, a *Account, kind SessionKin
 // Refresh rotates a refresh token and issues a new access token. Presenting
 // a token that was already rotated (outside RefreshReuseGrace) means it was
 // copied: the session is revoked and EventRefreshReused is published.
+// A session delegated to an OAuth client refreshes only through
+// RefreshClient.
 func (id *Identity) Refresh(ctx context.Context, refreshToken string, m Meta) (*Credentials, error) {
+	return id.refresh(ctx, refreshToken, "", m)
+}
+
+// RefreshClient is Refresh for an OAuth client's token endpoint: the
+// session must have been delegated to clientID.
+func (id *Identity) RefreshClient(ctx context.Context, refreshToken, clientID string, m Meta) (*Credentials, error) {
+	if clientID == "" {
+		return nil, ErrTokenInvalid
+	}
+	return id.refresh(ctx, refreshToken, clientID, m)
+}
+
+func (id *Identity) refresh(ctx context.Context, refreshToken, clientID string, m Meta) (*Credentials, error) {
 	ctx, sp := span(ctx, "refresh")
 	defer sp.End()
 	sid, secret, ok := splitSessionToken(refreshToken)
@@ -307,7 +322,7 @@ func (id *Identity) Refresh(ctx context.Context, refreshToken string, m Meta) (*
 	if err != nil {
 		return nil, err
 	}
-	if s.Kind != KindToken {
+	if s.Kind != KindToken || s.ClientID != clientID {
 		return nil, ErrTokenInvalid
 	}
 	now := id.now()

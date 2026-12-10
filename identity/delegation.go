@@ -269,3 +269,34 @@ func (id *Identity) RevokeSessionByID(ctx context.Context, sid, reason string) e
 	}
 	return err
 }
+
+// RevokeToken ends the session of a refresh or access token issued to
+// clientID (RFC 7009): unknown, invalid or foreign tokens are not an error,
+// so the endpoint reveals nothing.
+func (id *Identity) RevokeToken(ctx context.Context, token, clientID string) error {
+	var sid string
+	if s, secret, ok := splitSessionToken(token); ok {
+		sess, err := id.store.SessionByID(ctx, s)
+		if err != nil || sess.ClientID != clientID || sess.Kind != KindToken ||
+			!(equalHash(sess.SecretHash, hashSecret(secret)) || equalHash(sess.PrevSecretHash, hashSecret(secret))) {
+			return nil
+		}
+		sid = sess.ID
+	} else if c, err := id.verify.Verify(token); err == nil && c.ClientID == clientID {
+		sid = c.SID
+	}
+	if sid == "" {
+		return nil
+	}
+	return id.RevokeSessionByID(ctx, sid, RevokeUser)
+}
+
+// Limiter returns the rate limiter, for extensions that throttle their own
+// endpoints with the same backend (memory or Redis).
+func (id *Identity) Limiter() Limiter { return id.limiter }
+
+// Now is the module's clock (tests swap it).
+func (id *Identity) Now() time.Time { return id.now() }
+
+// OrganizationsEnabled reports whether WithOrganizations is on.
+func (id *Identity) OrganizationsEnabled() bool { return id.orgs != nil }

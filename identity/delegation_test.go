@@ -110,7 +110,13 @@ func TestIssueDelegatedSession(t *testing.T) {
 	}
 
 	// Refresh keeps the delegation.
-	re, err := k.ID.Refresh(ctx, cr.RefreshToken, meta())
+	if _, err := k.ID.Refresh(ctx, cr.RefreshToken, meta()); !errors.Is(err, identity.ErrTokenInvalid) {
+		t.Fatalf("plain refresh of a delegated session = %v", err)
+	}
+	if _, err := k.ID.RefreshClient(ctx, cr.RefreshToken, "other", meta()); !errors.Is(err, identity.ErrTokenInvalid) {
+		t.Fatalf("refresh by another client = %v", err)
+	}
+	re, err := k.ID.RefreshClient(ctx, cr.RefreshToken, "c1", meta())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,6 +138,23 @@ func TestIssueDelegatedSession(t *testing.T) {
 	k.Clock.Advance(identity.Config{}.SessionCacheTTL + 2e9)
 	if mp, err := k.ID.AuthenticateBearer(ctx, mc.AccessToken); err == nil && len(mp.Roles) != 0 {
 		t.Fatalf("roles after leaving = %v", mp.Roles)
+	}
+
+	// RFC 7009: another client's revocation does nothing; the owner's ends it.
+	if err := k.ID.RevokeToken(ctx, re.RefreshToken, "other"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.ID.AuthenticateBearer(ctx, re.AccessToken); err != nil {
+		t.Fatalf("revoked by a foreign client: %v", err)
+	}
+	if err := k.ID.RevokeToken(ctx, "garbage", "c2"); err != nil {
+		t.Fatalf("garbage token = %v", err)
+	}
+	if err := k.ID.RevokeToken(ctx, mc.AccessToken, "c2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.ID.AuthenticateBearer(ctx, mc.AccessToken); !errors.Is(err, identity.ErrSessionRevoked) {
+		t.Fatalf("after RevokeToken(access) = %v", err)
 	}
 
 	// Revoking by id ends the session.

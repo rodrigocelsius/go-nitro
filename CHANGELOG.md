@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`identity/oauthserver`: OAuth 2.1 authorization server and device sign-in**, ported from Berth. Public clients
+  registered dynamically (RFC 7591, throttled), authorization code with PKCE S256 only, consent through the app's
+  page (`GET`/`POST /oauth/consent` with the person's organizations and grantable scopes), token endpoint for codes,
+  refresh tokens and device codes, revocation (RFC 7009), metadata (RFC 8414), device authorization (RFC 8628) for
+  first-party clients (the person's own session) and third-party ones (delegated to an organization), the person's
+  grants (`GET`/`DELETE /oauth/grants`). Grants are delegated identity sessions. `Store` with `MemoryStore`,
+  `oauthservertest.StoreSuite` and `sqlstore.Store.OAuth()` (migration `00007`). identity:
+  `RefreshClient`, `RevokeToken`, `Limiter`, `LimitIP`, `Now`, `OrganizationsEnabled`; the plain `Refresh`
+  refuses delegated sessions.
 - **identity: organization slugs, deletion and restore.** `Organization.Slug` (unique; derived from the name with
   a random suffix when taken, or chosen), `CreateOrgWith`, `UpdateOrg`, `OrgBySlug`, `LookupOrg`, `Slugify`,
   `ValidSlug`; `DeleteOrg` (orgs.manage + sudo: members' roles removed at once, API keys and invitations stop

@@ -42,4 +42,18 @@ Every app re-implements these, and the hardened reference (pgharbor `modules/aut
 - Apps get every account flow from `identity.New` + `Mount`, with memory adapters for tests and
   development and SQL/Redis adapters for production.
 - Tokens issued by `AuthRoutes` are not accepted by `identity` (different issuers); migrating is opt-in.
-- Out of scope: SCIM, SAML, acting as an OAuth server, device authorization grant.
+- Out of scope at first: SCIM, SAML, acting as an OAuth server, device authorization grant.
+
+## Amendment (2026-12-10): delegation and the OAuth server
+
+Berth needed the OAuth server and the device grant, so they moved here from its `modules/auth`:
+
+1. **Grants are sessions.** `WithScopes` maps scopes to roles in a tenant (each needing a permission there);
+   `IssueSession` starts a session an extension authenticated, optionally delegated to a client. Refresh,
+   rotation, reuse detection, revocation and the device list stay one mechanism; no opaque token table.
+2. **Delegation never widens access.** A delegated session holds only its scopes' roles, only while the account
+   holds each scope's permission in that tenant (global roles never count), cannot switch tenants or manage the
+   organization, and refreshes only through its client (`RefreshClient`).
+3. **`identity/oauthserver`** (same module, no new dependency): RFC 6749/7636/7591/7009/8414/8628 for public
+   clients, its own `Store` (memory, and `sqlstore.Store.OAuth()`), consent and device pages left to the app.
+4. Organizations gained slugs and a restore window (`DeleteOrg`/`RestoreOrg`/`PurgeDeletedOrgs`), also from Berth.

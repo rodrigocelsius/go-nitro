@@ -34,6 +34,7 @@ func WithPrefix(p string) Option { return func(o *options) { o.prefix = p } }
 // Store implements identity.Store on a SQL database.
 type Store struct {
 	db         *sqladapter.DB
+	prefix     string
 	accounts   *sqladapter.Store[accountRow]
 	tokens     *sqladapter.Store[tokenRow]
 	sessions   *sqladapter.Store[sessionRow]
@@ -71,6 +72,7 @@ func New(db *sqladapter.DB, opts ...Option) *Store {
 	p := o.prefix
 	return &Store{
 		db:         db,
+		prefix:     p,
 		accounts:   sqladapter.StoreOf[accountRow](db, p+"accounts"),
 		tokens:     sqladapter.StoreOf[tokenRow](db, p+"tokens"),
 		sessions:   sqladapter.StoreOf[sessionRow](db, p+"sessions"),

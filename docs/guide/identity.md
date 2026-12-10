@@ -296,6 +296,43 @@ keeps them only while the account still holds each scope's `Requires` permission
 never count), cannot switch tenants and cannot manage the organization. Access tokens carry `client_id` and `scope`
 (RFC 9068); `Principal.ClientID`/`Scopes` expose them.
 
+## OAuth server and device sign-in (`identity/oauthserver`)
+
+Lets third-party clients (AI agents, editors, integrations) act on one organization on a person's behalf, and the
+app's own CLI sign in with a code typed in the browser.
+
+```go
+id, _ := identity.New(cfg, identity.WithAuthorizer(az), identity.WithOrganizations("owner"),
+    identity.WithScopes(map[string]identity.Scope{
+        "read":  {Role: "reader", Requires: "posts.read", Description: "Read your posts"},
+        "write": {Role: "writer", Requires: "posts.write", Description: "Change your posts"},
+    }))
+srv, _ := oauthserver.New(id, oauthserver.Config{Issuer: "https://api.example.com"},
+    oauthserver.WithStore(store.OAuth()), // identity/sqlstore; migration 00007
+    oauthserver.WithClients(oauthserver.Client{ID: "example-cli", Name: "Example CLI", FirstParty: true}))
+srv.Mount(app, "/oauth")
+```
+
+- **Clients** register themselves (RFC 7591, `POST /oauth/register`, throttled per IP and globally) as public clients:
+  authorization code with PKCE S256 only; redirect URIs are https, loopback http (any port, RFC 8252) or a
+  native app scheme. Metadata at `/.well-known/oauth-authorization-server` (RFC 8414).
+- **Consent:** `GET /oauth/authorize` validates and redirects to the app's page (`OAUTH_CONSENT_PATH`, default
+  `/oauth/consent`); an unknown client or redirect URI is never redirected to. The page reads `GET /oauth/consent`
+  (client, scopes, the person's organizations with the scopes they may grant) and posts the answer to
+  `POST /oauth/consent` (`tenant_id`, `approve`), then sends the browser to `redirect_to`.
+- **Grants are sessions:** the code exchange (`POST /oauth/token`, form) issues an identity session delegated to
+  the client (`identity.IssueSession`): identity's access JWT with `client_id` and `scope`, a rotating refresh
+  token with reuse detection, `OAUTH_GRANT_IDLE` (30 days) and `OAUTH_GRANT_ABSOLUTE` (365 days). It acts with the
+  scopes' roles in that organization only while the person may still grant them. `POST /oauth/revoke` (RFC 7009);
+  the person lists and revokes grants at `GET`/`DELETE /oauth/grants`.
+- **Device sign-in** (RFC 8628): `POST /oauth/device_authorization` returns a device code and a user code like
+  `WDJB-MJHT`; the person opens `{AppURL}/device` (`OAUTH_DEVICE_PATH`), which reads `GET /oauth/device?user_code=`
+  and answers `POST /oauth/device`; the device polls `POST /oauth/token` with
+  `grant_type=urn:ietf:params:oauth:grant-type:device_code` (`authorization_pending`, `slow_down`,
+  `access_denied`, `expired_token`). First-party clients get the person's own session, with the second factor
+  of the session that approved; third-party ones a delegated session for the organization picked.
+- Run `srv.Cleanup(ctx)` periodically to drop expired codes.
+
 ## MFA (TOTP)
 
 1. `POST /auth/mfa/totp` (sudo) returns `secret`, `uri` (render it as a QR code) and `setup_token`.
