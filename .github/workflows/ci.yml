@@ -189,7 +189,8 @@ jobs:
 
   # Security of the modules (docs/security): gosec on the shipped
   # code (false positives carry a #nosec with the reason) and 1 min of fuzzing
-  # per target. The nightly workflow fuzzes 30 min per target.
+  # per target (minimizing a new input is capped at 5 s, or its default 1 min
+  # would eat the budget). The nightly workflow fuzzes 30 min per target.
   security:
     runs-on: ubuntu-latest
     strategy:
@@ -211,7 +212,7 @@ jobs:
           for d in $(grep -rl --include=*_test.go 'func Fuzz' . | xargs -n1 dirname | sort -u); do
             [ -f "$d/go.mod" ] && [ "$d" != . ] && continue
             for f in $(grep -h -o 'func Fuzz[A-Za-z0-9_]*' $d/*_test.go | awk '{print $2}'); do
-              echo "== $d $f"; (cd $d && go test -run '^$' -fuzz "^$f\$" -fuzztime 1m .) || exit 1
+              echo "== $d $f"; (cd $d && go test -run '^$' -fuzz "^$f\$" -fuzztime 1m -fuzzminimizetime 5s .) || exit 1
             done
           done
       - name: keep the failing inputs
@@ -247,6 +248,6 @@ jobs:
         run: |
           for m in $(grep -rl --include=*_test.go 'func Fuzz' . | grep -vE '^\./(identity|notify|webhooks|billing)/' | xargs -n1 dirname | sort -u); do
             for f in $(grep -h --include=*_test.go -o 'func Fuzz[A-Za-z0-9_]*' $m/*_test.go | awk '{print $2}'); do
-              echo "== $m $f"; (cd $m && go test -run '^$' -fuzz "^$f\$" -fuzztime 30s .) || exit 1
+              echo "== $m $f"; (cd $m && go test -run '^$' -fuzz "^$f\$" -fuzztime 30s -fuzzminimizetime 5s .) || exit 1
             done
           done
