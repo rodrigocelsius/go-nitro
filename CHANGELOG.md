@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`identity/audit`: audit log**, ported from Berth. A post-middleware records every authenticated change
+  (method, normalized path with `{org}`/`{id}`, status, actor: account, API key or OAuth client), other services
+  send theirs through a batching `Client` to `MountIngest` (recorded as themselves), identity events join through
+  `FromEvent`; organizations' administrators (`MountOrg`) and the platform (`MountAdmin`) read and export it
+  (JSON, CSV with formula escaping, NDJSON) with filters. `Store` with `MemoryStore`, `audittest.StoreSuite` and
+  `sqlstore.Store.Audit()` (migration `00010`).
 - **identity: account data export** (`ExportAccount`, `GET {prefix}/me/export`, sudo): the account, memberships,
   sessions, passkeys, linked identities and activity as JSON, never a secret; `Hooks.OnExportAccount` adds the
   app's data (LGPD art. 18 / GDPR art. 15).

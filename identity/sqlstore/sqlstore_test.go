@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/rodrigocelsius/go-nitro/identity/v2/audit"
+	"github.com/rodrigocelsius/go-nitro/identity/v2/audit/audittest"
 	"github.com/rodrigocelsius/go-nitro/identity/v2/oauthserver"
 	"github.com/rodrigocelsius/go-nitro/identity/v2/oauthserver/oauthservertest"
 	"github.com/rodrigocelsius/go-nitro/identity/v2/scim"
@@ -51,7 +53,7 @@ func openPostgres(t *testing.T) (*sqladapter.DB, string) {
 	t.Cleanup(db.Close)
 	prefix := fmt.Sprintf("t%d_%d_", time.Now().UnixNano()%1_000_000, pgSeq.Add(1))
 	t.Cleanup(func() {
-		for _, tbl := range []string{"oauth_clients", "oauth_codes", "oauth_devices", "scim_configs", "scim_resources", "sso_connections", "sso_domains", "sso_assertions", "audit", "recovery_codes", "role_assignments", "sessions", "tokens", "api_keys", "invitations", "orgs", "challenges", "passkeys", "identities", "accounts", "schema_migrations"} {
+		for _, tbl := range []string{"oauth_clients", "oauth_codes", "oauth_devices", "scim_configs", "scim_resources", "sso_connections", "sso_domains", "sso_assertions", "audit_log", "audit", "recovery_codes", "role_assignments", "sessions", "tokens", "api_keys", "invitations", "orgs", "challenges", "passkeys", "identities", "accounts", "schema_migrations"} {
 			_, _ = sqlstore.StdDB(db).ExecContext(context.Background(), "DROP TABLE IF EXISTS "+prefix+tbl+" CASCADE")
 		}
 	})
@@ -350,6 +352,27 @@ func TestSSOConformance(t *testing.T) {
 				t.Fatal(err)
 			}
 			return sqlstore.New(db, sqlstore.WithPrefix(prefix)).SSO()
+		})
+	})
+}
+
+func TestAuditConformance(t *testing.T) {
+	t.Run("sqlite", func(t *testing.T) {
+		audittest.StoreSuite(t, func(t *testing.T) audit.Store {
+			db := openSQLite(t)
+			if err := sqlstore.Migrate(ctx, db); err != nil {
+				t.Fatal(err)
+			}
+			return sqlstore.New(db).Audit()
+		})
+	})
+	t.Run("postgres", func(t *testing.T) {
+		audittest.StoreSuite(t, func(t *testing.T) audit.Store {
+			db, prefix := openPostgres(t)
+			if err := sqlstore.Migrate(ctx, db, sqlstore.WithPrefix(prefix)); err != nil {
+				t.Fatal(err)
+			}
+			return sqlstore.New(db, sqlstore.WithPrefix(prefix)).Audit()
 		})
 	})
 }

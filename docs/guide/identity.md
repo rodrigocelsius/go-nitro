@@ -395,6 +395,23 @@ sessions, passkeys, linked identities, activity) as a JSON attachment, without s
 returns the app's own data about the account, added under `"app"`. With `DELETE /me` and `Hooks.OnDeleteAccount`
 it covers the data subject's rights of access and deletion.
 
+## Audit log (`identity/audit`)
+
+```go
+log := audit.New(id, store.Audit())                               // identity/sqlstore; migration 00010
+app.UsePost(audit.Middleware("api", log.Sink(), nil))             // every authenticated POST/PUT/PATCH/DELETE
+log.MountOrg(app, "/auth")                                        // GET /auth/orgs/:org/audit (members.manage)
+log.MountAdmin(app, "/admin", "platform.audit")                   // GET /admin/audit (global role)
+log.MountIngest(app, "/internal/audit", authenticateService)      // other services' batches
+defer log.Close()
+```
+
+Entries hold who (account, API key or OAuth client), what (`DELETE /v1/orgs/{org}/keys/{id}` and the ids), the
+status, the organization, IP, user agent and request id; never bodies. Other services record with
+`audit.Middleware(name, audit.Client(url, token), actor)`. `Hooks.OnEvent` can add identity events with
+`audit.FromEvent`. Reads filter by actor, service, action prefix and time, and export as CSV or NDJSON
+(`?format=`). Run `log.Prune(ctx, retention)` periodically.
+
 ## MFA (TOTP)
 
 1. `POST /auth/mfa/totp` (sudo) returns `secret`, `uri` (render it as a QR code) and `setup_token`.
