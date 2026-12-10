@@ -32,7 +32,8 @@ func OrgResources() []authz.ResourceDef {
 }
 
 const (
-	// APIKeyPrefix starts every API key, so secret scanners can spot them.
+	// APIKeyPrefix starts every API key, so secret scanners can spot them
+	// (the default of Config.APIKeyPrefix).
 	APIKeyPrefix = "nk_"
 	// MaxAPIKeys an organization may hold (not revoked).
 	MaxAPIKeys = 100

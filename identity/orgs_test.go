@@ -1,6 +1,8 @@
 package identity_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"slices"
 	"strings"
@@ -501,5 +503,60 @@ func TestRoleGrantsNeedSudo(t *testing.T) {
 	}
 	if err := k.ID.AddMemberRole(ctx, ana, o.ID, b.ID, "admin"); err != nil {
 		t.Fatalf("AddMemberRole after sudo: %v", err)
+	}
+}
+
+func TestAPIKeyPrefixAndLegacyKeys(t *testing.T) {
+	legacy := func(s string) bool {
+		rest, ok := strings.CutPrefix(s, "ak_")
+		if !ok || len(rest) != 48 {
+			return false
+		}
+		_, err := hex.DecodeString(rest)
+		return err == nil
+	}
+	k := newOrgKit(t, identity.Config{APIKeyPrefix: "ak_", LegacyAPIKey: legacy})
+	ana := k.user(t, "ana@example.com")
+	o, _ := k.ID.CreateOrg(ctx, ana, "Acme", meta())
+	ana = k.relogin(t, "ana@example.com")
+
+	key, err := k.ID.CreateAPIKey(ctx, ana, o.ID, identity.APIKeyInput{Name: "CI", Permissions: []string{"posts.read"}}, meta())
+	if err != nil || !strings.HasPrefix(key.Secret, "ak_") || len(key.Secret) != 46 {
+		t.Fatalf("CreateAPIKey = %+v, %v", key, err)
+	}
+	if p, err := k.ID.AuthenticateAPIKey(ctx, key.Secret); err != nil || p.APIKeyID != key.ID {
+		t.Fatalf("new key: %+v, %v", p, err)
+	}
+
+	// A key imported from the previous system: same hash, other shape.
+	old := "ak_" + strings.Repeat("ab12", 12)
+	sum := sha256.Sum256([]byte(old))
+	imported := &identity.APIKey{ID: "imported-1", OrgID: o.ID, Name: "old", Hash: hex.EncodeToString(sum[:]), Hint: old[len(old)-4:],
+		Permissions: []string{"posts.read"}, CreatedBy: ana.AccountID, CreatedAt: k.Clock.Now()}
+	if err := k.Store.CreateAPIKey(ctx, imported); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := k.ID.AuthenticateAPIKey(ctx, old); err != nil || p.APIKeyID != "imported-1" || p.TenantID != o.ID {
+		t.Fatalf("legacy key: %+v, %v", p, err)
+	}
+	for _, bad := range []string{"nk_" + strings.Repeat("a", 43), old + "00", "ak_" + strings.Repeat("zz", 24), old[:20]} {
+		if _, err := k.ID.AuthenticateAPIKey(ctx, bad); !errors.Is(err, identity.ErrUnauthenticated) {
+			t.Fatalf("%q: %v", bad, err)
+		}
+	}
+
+	// Without the legacy hook, the old shape is not even looked up.
+	plain := newOrgKit(t, identity.Config{APIKeyPrefix: "ak_"})
+	if _, err := plain.ID.AuthenticateAPIKey(ctx, old); !errors.Is(err, identity.ErrUnauthenticated) {
+		t.Fatalf("legacy key without the hook: %v", err)
+	}
+}
+
+func TestAPIKeyPrefixValidation(t *testing.T) {
+	for _, p := range []string{"ak", "Ak_", "_", "a-b_", "toolong1_", "1k_"} {
+		cfg := identity.Config{Secret: identitytest.Secret, APIKeyPrefix: p}
+		if _, err := identity.New(cfg); err == nil || !strings.Contains(err.Error(), "APIKeyPrefix") {
+			t.Fatalf("%q: %v", p, err)
+		}
 	}
 }

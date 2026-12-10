@@ -143,6 +143,16 @@ type Config struct {
 	// HIBP checks new passwords against Have I Been Pwned (k-anonymity,
 	// fails open) unless Password.Breached is already set.
 	HIBP bool `env:"IDENTITY_HIBP"`
+
+	// APIKeyPrefix starts the organization API keys this instance issues
+	// (default APIKeyPrefix, "nk_"): a lowercase letter, up to six more
+	// lowercase letters or digits, and "_".
+	APIKeyPrefix string `env:"IDENTITY_API_KEY_PREFIX"`
+	// LegacyAPIKey, when set, also accepts API keys of another shape, such
+	// as keys imported from a previous system. Their stored hash must be the
+	// SHA-256 (hex) of the whole key, like the keys issued here. It is only a
+	// shape check before the store lookup: return false for anything else.
+	LegacyAPIKey func(secret string) bool `env:"-"`
 }
 
 // ConfigFromEnv loads Config from the environment (and .env files) with
@@ -179,6 +189,9 @@ func (c *Config) applyDefaults() {
 	}
 	if c.Audience == "" {
 		c.Audience = c.Issuer
+	}
+	if c.APIKeyPrefix == "" {
+		c.APIKeyPrefix = APIKeyPrefix
 	}
 	if c.SigningAlg == "" {
 		c.SigningAlg = AlgEdDSA
@@ -253,6 +266,9 @@ func (c *Config) validate() error {
 	var errs []error
 	if len(c.Secret) < 32 {
 		errs = append(errs, errors.New("Secret (IDENTITY_SECRET) must have at least 32 bytes"))
+	}
+	if !validAPIKeyPrefix(c.APIKeyPrefix) {
+		errs = append(errs, fmt.Errorf("APIKeyPrefix %q: a lowercase letter, up to six lowercase letters or digits, then \"_\"", c.APIKeyPrefix))
 	}
 	if c.SigningAlg != AlgEdDSA && c.SigningAlg != AlgHS256 {
 		errs = append(errs, fmt.Errorf("SigningAlg %q: use %q or %q", c.SigningAlg, AlgEdDSA, AlgHS256))

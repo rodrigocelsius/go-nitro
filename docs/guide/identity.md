@@ -273,6 +273,10 @@ grants `orgs.manage`, `members.manage` and `api_keys.manage`.
   as tenant, `identity.PrincipalFrom(c).APIKeyID`, no user id and an `authz` subject with exactly the key's
   permissions. Account routes answer `403 SESSION_REQUIRED` to keys. Revocation reaches other replicas within
   `IDENTITY_SESSION_CACHE_TTL`; `last_used_at` is written at most once a minute.
+- **Key prefix and imported keys:** `Config.APIKeyPrefix` (`IDENTITY_API_KEY_PREFIX`, e.g. `ak_`) replaces `nk_` in
+  the keys you issue. To keep keys imported from another system working, store them with the SHA-256 (hex) of the
+  whole key and set `Config.LegacyAPIKey` to a shape check of the old format (`ak_` + 48 hex digits, say): such
+  bearers are then looked up like the keys issued here.
 
 - **Slugs:** every organization has a unique slug for URLs (`acme`), derived from the name on create (a random
   suffix when taken) or given as `{name, slug}`; `PATCH /auth/orgs/:org {slug}` changes it (`409 SLUG_TAKEN`).

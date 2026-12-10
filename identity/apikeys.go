@@ -69,7 +69,7 @@ func (id *Identity) CreateAPIKey(ctx context.Context, p *Principal, orgID string
 	if len(keys) >= MaxAPIKeys {
 		return nil, ErrAPIKeyLimit
 	}
-	secret := APIKeyPrefix + randomToken()
+	secret := id.cfg.APIKeyPrefix + randomToken()
 	k := &APIKey{
 		ID: newID(), OrgID: orgID, Name: name, Hash: hashSecret(secret), Hint: secret[len(secret)-4:],
 		Permissions: perms, CreatedBy: sc.account.ID, ExpiresAt: timePtr(in.ExpiresAt), CreatedAt: now,
@@ -135,15 +135,37 @@ func (id *Identity) RevokeAPIKey(ctx context.Context, p *Principal, orgID, keyID
 	return internal(err)
 }
 
-func validAPIKeyShape(s string) bool {
-	rest, ok := strings.CutPrefix(s, APIKeyPrefix)
-	return ok && validTokenShape(rest)
+// validAPIKeyPrefix reports whether p may start API keys ("nk_", "ak_").
+func validAPIKeyPrefix(p string) bool {
+	if len(p) < 2 || len(p) > 8 || p[len(p)-1] != '_' || p[0] < 'a' || p[0] > 'z' {
+		return false
+	}
+	for i := 1; i < len(p)-1; i++ {
+		if c := p[i]; !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9') {
+			return false
+		}
+	}
+	return true
 }
 
-// AuthenticateAPIKey resolves an API key (Bearer nk_…) to a Principal of
+// isAPIKey reports whether a bearer token is meant as an API key (not a
+// session token): it starts with the prefix or has the legacy shape.
+func (id *Identity) isAPIKey(tok string) bool {
+	return strings.HasPrefix(tok, id.cfg.APIKeyPrefix) || id.cfg.LegacyAPIKey != nil && id.cfg.LegacyAPIKey(tok)
+}
+
+// validAPIKeyShape reports whether s can be an API key of this instance.
+func (id *Identity) validAPIKeyShape(s string) bool {
+	if rest, ok := strings.CutPrefix(s, id.cfg.APIKeyPrefix); ok && validTokenShape(rest) {
+		return true
+	}
+	return id.cfg.LegacyAPIKey != nil && len(s) <= 256 && id.cfg.LegacyAPIKey(s)
+}
+
+// AuthenticateAPIKey resolves an API key (Bearer nk_…, or Config.APIKeyPrefix) to a Principal of
 // kind KindAPIKey. Lookups are cached for Config.SessionCacheTTL.
 func (id *Identity) AuthenticateAPIKey(ctx context.Context, secret string) (*Principal, error) {
-	if id.orgs == nil || !validAPIKeyShape(secret) {
+	if id.orgs == nil || !id.validAPIKeyShape(secret) {
 		return nil, ErrUnauthenticated
 	}
 	now := id.now()

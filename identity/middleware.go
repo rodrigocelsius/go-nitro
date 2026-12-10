@@ -133,7 +133,7 @@ func (id *Identity) authenticate(c *nitro.Ctx) (*Principal, error) {
 	)
 	ctx := c.Context()
 	if tok := bearer(c); tok != "" {
-		if id.orgs != nil && strings.HasPrefix(tok, APIKeyPrefix) {
+		if id.orgs != nil && id.isAPIKey(tok) {
 			p, err = id.AuthenticateAPIKey(ctx, tok)
 		} else {
 			p, err = id.AuthenticateBearer(ctx, tok)
