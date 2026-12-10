@@ -163,6 +163,9 @@ func (b *Billing) issue(ctx context.Context, c *Customer, sub *Subscription, pri
 func (b *Billing) InvoiceNow(ctx context.Context, ownerID string) (*Invoice, error) {
 	var inv *Invoice
 	err := b.inTx(ctx, func(ctx context.Context) error {
+		if err := b.store.LockOwner(ctx, ownerID); err != nil {
+			return err
+		}
 		c, err := b.store.CustomerByOwner(ctx, ownerID)
 		if err != nil {
 			return err

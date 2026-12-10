@@ -76,7 +76,9 @@ rodá-la:
 - cada fatura é reivindicada antes da cobrança;
 - cada cobrança leva uma chave de idempotência por fatura e tentativa.
 
-O cliente nunca é cobrado duas vezes.
+O cliente nunca é cobrado duas vezes. As mudanças de um mesmo dono (assinar, trocar de plano, cancelar, retomar,
+cupom, faturar agora) também rodam uma por vez: cada uma trava antes a linha do cliente (`Store.LockOwner`), então
+um cupom disparado por várias requisições ao mesmo tempo é resgatado uma vez.
 
 ## Protegendo rotas
 

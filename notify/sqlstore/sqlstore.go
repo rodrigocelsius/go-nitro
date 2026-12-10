@@ -13,8 +13,11 @@ package sqlstore
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,12 +49,14 @@ type Store struct {
 	prefs         *sqladapter.Store[prefRow]
 	chats         *sqladapter.Store[chatRow]
 	devices       *sqladapter.Store[deviceRow]
+	slots         *sqladapter.Store[slotRow]
 	n             notificationCols
 	d             deliveryCols
 	f             feedCols
 	p             prefCols
 	c             chatCols
 	v             deviceCols
+	r             slotCols
 }
 
 var _ notify.Store = (*Store)(nil)
@@ -71,12 +76,14 @@ func New(db *sqladapter.DB, opts ...Option) *Store {
 		prefs:         sqladapter.StoreOf[prefRow](db, p+"preferences", "recipient_id"),
 		chats:         sqladapter.StoreOf[chatRow](db, p+"chat_targets"),
 		devices:       sqladapter.StoreOf[deviceRow](db, p+"devices"),
+		slots:         sqladapter.StoreOf[slotRow](db, p+"rate_slots"),
 		n:             newNotificationCols(p + "notifications"),
 		d:             newDeliveryCols(p + "deliveries"),
 		f:             newFeedCols(p + "feed"),
 		p:             newPrefCols(p + "preferences"),
 		c:             newChatCols(p + "chat_targets"),
 		v:             newDeviceCols(p + "devices"),
+		r:             newSlotCols(p + "rate_slots"),
 	}
 }
 
@@ -432,10 +439,80 @@ func (s *Store) Requeue(ctx context.Context, id string, now time.Time) error {
 	return nil
 }
 
-func (s *Store) CountSent(ctx context.Context, tenantID, recipientID string, channel notify.ChannelName, since time.Time) (int, error) {
-	since = utc(since)
-	return s.deliveries.Count(ctx, s.deliveries.Query().Where(s.d.TenantID.Eq(tenantID)).Where(s.d.RecipientID.Eq(recipientID)).
-		Where(s.d.Channel.Eq(string(channel))).Where(s.d.Status.Eq(string(notify.DeliverySent))).Where(s.d.SentAt.Gte(&since)))
+// --- send slots ---
+
+type slotRow struct {
+	ID          string    `db:"id"`
+	TenantID    string    `db:"tenant_id"`
+	RecipientID string    `db:"recipient_id"`
+	Channel     string    `db:"channel"`
+	Slot        int       `db:"slot"`
+	DeliveryID  string    `db:"delivery_id"`
+	HeldUntil   time.Time `db:"held_until"`
+}
+
+type slotCols struct {
+	ID, TenantID, RecipientID, Channel, DeliveryID field.Field[string]
+	HeldUntil                                      field.Field[time.Time]
+}
+
+func newSlotCols(t string) slotCols {
+	s := func(c string) field.Field[string] { return field.Col[string](t, c) }
+	return slotCols{ID: s("id"), TenantID: s("tenant_id"), RecipientID: s("recipient_id"), Channel: s("channel"),
+		DeliveryID: s("delivery_id"), HeldUntil: field.Col[time.Time](t, "held_until")}
+}
+
+func slotID(tenantID, recipientID string, channel notify.ChannelName, slot int) string {
+	h := sha256.Sum256([]byte(tenantID + "\x00" + recipientID + "\x00" + string(channel) + "\x00" + strconv.Itoa(slot)))
+	return hex.EncodeToString(h[:])
+}
+
+// TakeSendSlot reuses an expired slot with a conditional update, or
+// inserts a missing one: the primary key settles concurrent inserts.
+func (s *Store) TakeSendSlot(ctx context.Context, tenantID, recipientID string, channel notify.ChannelName, deliveryID string, limit int,
+	now, until time.Time) (bool, error) {
+	now, until = utc(now), utc(until)
+	rows, err := s.slots.Find(ctx, s.slots.Query().Where(s.r.TenantID.Eq(tenantID)).Where(s.r.RecipientID.Eq(recipientID)).
+		Where(s.r.Channel.Eq(string(channel))))
+	if err != nil {
+		return false, err
+	}
+	have := map[int]bool{}
+	for _, r := range rows {
+		have[r.Slot] = true
+		if r.Slot >= limit || r.HeldUntil.After(now) {
+			continue
+		}
+		n, err := s.slots.UpdateWhere(ctx, s.slots.Query().Where(s.r.ID.Eq(r.ID)).Where(s.r.HeldUntil.Lte(now)),
+			s.r.DeliveryID.Set(deliveryID), s.r.HeldUntil.Set(until))
+		if err != nil {
+			return false, err
+		}
+		if n == 1 {
+			return true, nil
+		}
+	}
+	for slot := range limit {
+		if have[slot] {
+			continue
+		}
+		_, err := s.slots.Insert(ctx, &slotRow{ID: slotID(tenantID, recipientID, channel, slot), TenantID: tenantID,
+			RecipientID: recipientID, Channel: string(channel), Slot: slot, DeliveryID: deliveryID, HeldUntil: until})
+		if err == nil {
+			return true, nil
+		}
+		if !uniqueViolation(err) {
+			return false, err
+		}
+	}
+	return false, nil
+}
+
+func (s *Store) ReleaseSendSlot(ctx context.Context, deliveryID string, now time.Time) error {
+	now = utc(now)
+	_, err := s.slots.UpdateWhere(ctx, s.slots.Query().Where(s.r.DeliveryID.Eq(deliveryID)).Where(s.r.HeldUntil.Gt(now)),
+		s.r.HeldUntil.Set(now))
+	return err
 }
 
 func (s *Store) Pending(ctx context.Context) (int, error) {

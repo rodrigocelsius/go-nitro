@@ -139,7 +139,8 @@ notification sent by another.
 - Feed routes take the recipient from the session only: an id in the URL is checked against it (no IDOR).
 - Template output is escaped in `mail.html`; headers are checked for CR/LF; subjects are one line.
 - Rate limit per recipient and external channel (`NOTIFY_RATE_LIMIT`, default 20 per hour); the excess is
-  skipped, and digests avoid reaching it.
+  skipped, and digests avoid reaching it. Each send takes one of the recipient's slots (`ntf_rate_slots`)
+  atomically, so any number of workers and replicas stay within it; a failed attempt gives its slot back.
 - Retention: notifications, deliveries and feed items older than `NOTIFY_RETENTION` (90 days) are purged.
 
 ## Testing

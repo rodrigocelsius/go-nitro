@@ -95,6 +95,13 @@ func (s *Store) InTx(ctx context.Context, fn func(ctx context.Context) error) er
 	return s.db.InTx(ctx, fn)
 }
 
+// LockOwner writes the customer row (owner_id = owner_id): Postgres holds
+// the row lock until the transaction ends; SQLite takes its write lock.
+func (s *Store) LockOwner(ctx context.Context, ownerID string) error {
+	_, err := s.cust.UpdateWhere(ctx, s.cust.Query().Where(s.cc.OwnerID.Eq(ownerID)), s.cc.OwnerID.Set(ownerID))
+	return err
+}
+
 // sql rewrites ? placeholders for Postgres and the {P} table prefix.
 func (s *Store) sql(q string) string {
 	q = strings.ReplaceAll(q, "{P}", s.p)

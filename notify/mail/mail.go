@@ -235,7 +235,7 @@ func (m *SMTP) Send(ctx context.Context, e Email) error {
 	}
 	c, err := smtp.NewClient(conn, m.Host)
 	if err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return err
 	}
 	defer c.Close()

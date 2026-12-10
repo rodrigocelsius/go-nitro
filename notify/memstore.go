@@ -21,13 +21,19 @@ type MemoryStore struct {
 	prefs         map[string]Preference // tenant\x00recipient\x00category\x00channel
 	chats         map[string]*ChatTarget
 	devices       map[string]*Device
+	slots         map[string][]sendSlot // tenant\x00recipient\x00channel
+}
+
+type sendSlot struct {
+	delivery string
+	until    time.Time
 }
 
 // NewMemoryStore returns an empty store.
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{notifications: map[string]*Notification{}, keys: map[string]string{}, deliveries: map[string]*Delivery{},
 		feed: map[string]*FeedItem{}, prefs: map[string]Preference{}, chats: map[string]*ChatTarget{},
-		devices: map[string]*Device{}}
+		devices: map[string]*Device{}, slots: map[string][]sendSlot{}}
 }
 
 type memTxKey struct{}
@@ -341,17 +347,36 @@ func (m *MemoryStore) Requeue(ctx context.Context, id string, now time.Time) err
 	return nil
 }
 
-func (m *MemoryStore) CountSent(_ context.Context, tenantID, recipientID string, channel ChannelName, since time.Time) (int, error) {
+func (m *MemoryStore) TakeSendSlot(_ context.Context, tenantID, recipientID string, channel ChannelName, deliveryID string, limit int,
+	now, until time.Time) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	n := 0
-	for _, d := range m.deliveries {
-		if d.TenantID == tenantID && d.RecipientID == recipientID && d.Channel == channel && d.Status == DeliverySent &&
-			d.SentAt != nil && !d.SentAt.Before(since) {
-			n++
+	key := tenantID + "\x00" + recipientID + "\x00" + string(channel)
+	slots := m.slots[key]
+	for i := range slots {
+		if i < limit && !slots[i].until.After(now) {
+			slots[i] = sendSlot{delivery: deliveryID, until: until}
+			return true, nil
 		}
 	}
-	return n, nil
+	if len(slots) < limit {
+		m.slots[key] = append(slots, sendSlot{delivery: deliveryID, until: until})
+		return true, nil
+	}
+	return false, nil
+}
+
+func (m *MemoryStore) ReleaseSendSlot(_ context.Context, deliveryID string, now time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, slots := range m.slots {
+		for i := range slots {
+			if slots[i].delivery == deliveryID && slots[i].until.After(now) {
+				slots[i].until = now
+			}
+		}
+	}
+	return nil
 }
 
 func (m *MemoryStore) Pending(context.Context) (int, error) {

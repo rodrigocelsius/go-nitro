@@ -318,7 +318,7 @@ func (p *Provider) Webhook(ctx context.Context, r billing.WebhookRequest) (billi
 	switch res := pm.result(); {
 	case res.Status == billing.ChargePaid:
 		amount, err := sig.ParseDecimal(pm.Value.String())
-		if err != nil {
+		if err != nil || amount <= 0 {
 			return billing.WebhookEvent{}, domain.Invalid("malformed Asaas payment value")
 		}
 		out.Kind, out.Amount, out.Currency = billing.WebhookPaid, amount, "BRL"

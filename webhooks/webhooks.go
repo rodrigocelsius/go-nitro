@@ -99,7 +99,7 @@ func New(cfg Config, opts ...Option) (*Webhooks, error) {
 	}
 	w.owner = dispatcherID()
 	if w.jitter == nil {
-		w.jitter = func() float64 { return rand.Float64()*2 - 1 }
+		w.jitter = func() float64 { return rand.Float64()*2 - 1 } // #nosec G404 -- retry jitter, not a secret
 	}
 	w.breaker = newBreakers()
 	return w, nil

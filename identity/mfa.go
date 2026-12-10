@@ -270,7 +270,7 @@ func (id *Identity) StartTOTP(ctx context.Context, p *Principal) (*TOTPSetup, er
 	if err != nil {
 		return nil, internal(err)
 	}
-	raw, _ := json.Marshal(setupState{Secret: secret, Expires: id.now().Add(setupTTL).Unix()})
+	raw, _ := json.Marshal(setupState{Secret: secret, Expires: id.now().Add(setupTTL).Unix()}) // #nosec G117 -- sealed (AES-GCM) by id.seal right below
 	tok, err := id.seal("mfa-setup", a.ID, raw)
 	if err != nil {
 		return nil, internal(err)

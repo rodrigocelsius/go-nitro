@@ -1,0 +1,90 @@
+name: Nightly security
+
+# Long runs of the modules' security tests (docs/plans/seguranca, S3):
+# 30 min of fuzzing per target and the race suites 50 times on Postgres.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Every fuzz target of identity, notify, webhooks and billing.
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.find.outputs.list }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: find
+        run: |
+          list=$(for f in $(grep -rl --include=*_test.go 'func Fuzz' identity notify webhooks billing); do
+            for fn in $(grep -o 'func Fuzz[A-Za-z0-9_]*' "$f" | awk '{print $2}'); do
+              printf '{"dir":"%s","fn":"%s"}\n' "$(dirname "$f")" "$fn"
+            done
+          done | jq -sc .)
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  fuzz:
+    needs: targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: fuzz ${{ matrix.target.dir }} ${{ matrix.target.fn }} (30 min)
+        working-directory: ${{ matrix.target.dir }}
+        run: go test -run '^$' -fuzz "^${{ matrix.target.fn }}\$" -fuzztime 30m .
+      - name: keep the failing input
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.target.fn }}-${{ strategy.job-index }}
+          path: ${{ matrix.target.dir }}/testdata/fuzz/
+
+  # Single delivery, single charge, coupons, refresh rotation, one-time
+  # codes and the send rate limit under 16+ goroutines, 50 times, plus the
+  # app's attack suites (examples/v1/saas) on Postgres.
+  races:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: pg
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      NITRO_TEST_POSTGRES_URL: postgres://postgres:pg@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: identity
+        working-directory: identity/sqlstore
+        run: go test -race -count=50 -run 'TestRace' ./...
+      - name: billing
+        working-directory: billing/sqlstore
+        run: go test -race -count=50 -run 'TestRace|TestPostgresFlow' ./...
+      - name: notify
+        working-directory: notify/sqlstore
+        run: go test -race -count=50 -run 'TestDispatchersOnPostgres|TestPostgresConformance/SendSlots' ./...
+      - name: webhooks
+        working-directory: webhooks/sqlstore
+        run: go test -race -count=50 -run 'TestDispatchersOnPostgres' ./...
+      - name: attack suites (examples/v1/saas)
+        working-directory: examples/v1/saas
+        run: go test -race -count=1 ./...

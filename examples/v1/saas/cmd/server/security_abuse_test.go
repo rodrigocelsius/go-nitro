@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -69,15 +70,21 @@ func TestLimits(t *testing.T) {
 
 	acc, _ := e.s.id.AccountByEmail(ctx, a.email)
 	before := len(e.mails(a.email))
-	for i := range 6 {
+	// Sent all at once and flushed by 8 workers: the limit holds (S3, F6).
+	for i := range 12 {
 		if _, err := e.s.ntf.Send(ctx, "example.created", []nitronotify.Recipient{{ID: acc.ID, TenantID: a.org, Email: a.email}},
 			map[string]any{"id": fmt.Sprint(i), "name": "x"}); err != nil {
 			t.Fatal(err)
 		}
-		e.flush()
 	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() { _, _ = e.s.ntf.Flush(ctx) })
+	}
+	wg.Wait()
+	e.flush()
 	if got := len(e.mails(a.email)) - before; got > 3 {
-		t.Errorf("%d e-mails of example.created in the window, want at most 3", got)
+		t.Errorf("%d e-mails of example.created in the window, want at most 3 (NOTIFY_RATE_LIMIT)", got)
 	}
 
 	// Coupon guessing is limited per owner.

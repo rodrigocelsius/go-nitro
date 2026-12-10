@@ -3,7 +3,7 @@ package identity
 import (
 	"bufio"
 	"context"
-	"crypto/sha1"
+	"crypto/sha1" // #nosec G505 -- the Pwned Passwords range API is keyed by SHA-1 (k-anonymity), not a password store
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -59,7 +59,7 @@ func HIBP(opts ...HIBPOption) func(ctx context.Context, password string) (bool, 
 }
 
 func (h *hibp) check(ctx context.Context, password string) (bool, error) {
-	sum := sha1.Sum([]byte(password))
+	sum := sha1.Sum([]byte(password)) // #nosec G401 -- see the import: only a 5-hex prefix leaves the process
 	hash := strings.ToUpper(hex.EncodeToString(sum[:]))
 	hit, err := h.lookup(ctx, hash[:5], hash[5:])
 	if err != nil && h.failClosed {

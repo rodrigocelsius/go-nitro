@@ -184,8 +184,14 @@ type Store interface {
 	// Requeue makes a sent, failed or skipped delivery pending at now with
 	// a fresh schedule.
 	Requeue(ctx context.Context, id string, now time.Time) error
-	// CountSent counts a recipient's deliveries sent on channel since then.
-	CountSent(ctx context.Context, tenantID, recipientID string, channel ChannelName, since time.Time) (int, error)
+	// TakeSendSlot takes one of a recipient's limit send slots on channel
+	// for deliveryID, held until until; false when every slot is held past
+	// now. Taking is atomic across replicas (the rate limit never lets more
+	// than limit through per window). Not part of the ambient transaction.
+	TakeSendSlot(ctx context.Context, tenantID, recipientID string, channel ChannelName, deliveryID string, limit int,
+		now, until time.Time) (bool, error)
+	// ReleaseSendSlot frees the slot deliveryID holds (it was not sent).
+	ReleaseSendSlot(ctx context.Context, deliveryID string, now time.Time) error
 	// Pending counts pending deliveries (a gauge).
 	Pending(ctx context.Context) (int, error)
 

@@ -25,7 +25,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 	newAccount := func(t *testing.T, s identity.Store, email string) *identity.Account {
 		t.Helper()
 		a := &identity.Account{
-			ID: nitrouuid.NewString(), Email: email, Name: "Ana", PasswordHash: "$argon2id$x",
+			ID: nitrouuid.NewString(), Email: email, Name: "Ana", PasswordHash: "$argon2id$x", // #nosec G101 -- a placeholder in the store conformance suite
 			Status: identity.StatusActive, CreatedAt: now, UpdatedAt: now,
 		}
 		if err := s.CreateAccount(ctx, a); err != nil {

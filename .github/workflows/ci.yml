@@ -187,7 +187,55 @@ jobs:
         if: always()
         run: docker compose -f adapters/kafka/testdata/docker-compose.yml down -v
 
-  # Short fuzz smoke on the request-facing parsers.
+  # Security of the modules (docs/plans/seguranca, S3): gosec on the shipped
+  # code (false positives carry a #nosec with the reason) and 1 min of fuzzing
+  # per target. The nightly workflow fuzzes 30 min per target.
+  security:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [identity, notify, webhooks, billing]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - run: go install github.com/securego/gosec/v2/cmd/gosec@latest
+      - name: gosec
+        working-directory: ${{ matrix.module }}
+        run: gosec -quiet -exclude-dir=testdata -tests=false ./...
+      - name: fuzz (1 min per target)
+        working-directory: ${{ matrix.module }}
+        run: |
+          for d in $(grep -rl --include=*_test.go 'func Fuzz' . | xargs -n1 dirname | sort -u); do
+            [ -f "$d/go.mod" ] && [ "$d" != . ] && continue
+            for f in $(grep -h -o 'func Fuzz[A-Za-z0-9_]*' $d/*_test.go | awk '{print $2}'); do
+              echo "== $d $f"; (cd $d && go test -run '^$' -fuzz "^$f\$" -fuzztime 1m .) || exit 1
+            done
+          done
+      - name: keep the failing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.module }}
+          path: ${{ matrix.module }}/**/testdata/fuzz/
+
+  # Secrets in the whole history; reviewed fixtures are in .gitleaksignore.
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - run: go install github.com/zricethezav/gitleaks/v8@latest
+      - run: gitleaks git --no-banner --redact .
+
+  # Short fuzz smoke on the request-facing parsers (the modules' targets run
+  # in the security job).
   fuzz-smoke:
     runs-on: ubuntu-latest
     steps:
@@ -197,7 +245,7 @@ jobs:
           go-version: stable
       - name: fuzz (30s per target)
         run: |
-          for m in $(grep -rl --include=*_test.go 'func Fuzz' . | xargs -n1 dirname | sort -u); do
+          for m in $(grep -rl --include=*_test.go 'func Fuzz' . | grep -vE '^\./(identity|notify|webhooks|billing)/' | xargs -n1 dirname | sort -u); do
             for f in $(grep -h --include=*_test.go -o 'func Fuzz[A-Za-z0-9_]*' $m/*_test.go | awk '{print $2}'); do
               echo "== $m $f"; (cd $m && go test -run '^$' -fuzz "^$f\$" -fuzztime 30s .) || exit 1
             done

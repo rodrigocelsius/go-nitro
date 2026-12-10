@@ -6,7 +6,7 @@ package otp
 import (
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha1"
+	"crypto/sha1" // #nosec G505 -- TOTP is HMAC-SHA1 (RFC 6238); authenticator apps expect it
 	"crypto/subtle"
 	"encoding/base32"
 	"encoding/binary"
@@ -74,7 +74,7 @@ func Step(t time.Time) int64 { return t.Unix() / int64(Period/time.Second) }
 // Code returns the code of secret at step (HOTP, RFC 4226).
 func Code(secret []byte, step int64) string {
 	var msg [8]byte
-	binary.BigEndian.PutUint64(msg[:], uint64(step))
+	binary.BigEndian.PutUint64(msg[:], uint64(step)) // #nosec G115 -- step is Unix time / 30, never negative
 	m := hmac.New(sha1.New, secret)
 	m.Write(msg[:])
 	sum := m.Sum(nil)

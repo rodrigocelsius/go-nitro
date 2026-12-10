@@ -176,7 +176,8 @@ stream numa réplica vê a notificação enviada por outra.
 - A saída dos templates é escapada no `mail.html`. Os cabeçalhos são verificados contra CR/LF, e os assuntos
   ficam numa linha.
 - Há um limite por destinatário e canal externo (`NOTIFY_RATE_LIMIT`, padrão 20 por hora). O excesso é pulado, e
-  os resumos evitam chegar a ele.
+  os resumos evitam chegar a ele. Cada envio toma uma das vagas do destinatário (`ntf_rate_slots`) de forma
+  atômica, então nenhum número de workers e réplicas passa do limite; uma tentativa que falha devolve a vaga.
 - Retenção: notificações, entregas e itens de feed mais velhos que `NOTIFY_RETENTION` (90 dias) são apagados.
 
 ## Testes

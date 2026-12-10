@@ -30,6 +30,7 @@ type MemoryStore struct {
 	locks     map[string]memLock
 	order     int64
 	created   map[string]int64 // insertion order of rows
+	owners    sync.Map         // owner id → *sync.Mutex (LockOwner)
 }
 
 type usageRow struct {
@@ -53,7 +54,26 @@ func NewMemoryStore() *MemoryStore {
 
 type memTxKey struct{}
 
-type memTx struct{ undo []func() }
+type memTx struct {
+	undo []func()
+	held map[string]*sync.Mutex
+}
+
+// LockOwner takes the owner's mutex until the transaction ends.
+func (m *MemoryStore) LockOwner(ctx context.Context, ownerID string) error {
+	tx, _ := ctx.Value(memTxKey{}).(*memTx)
+	if tx == nil || tx.held[ownerID] != nil {
+		return nil
+	}
+	v, _ := m.owners.LoadOrStore(ownerID, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	if tx.held == nil {
+		tx.held = map[string]*sync.Mutex{}
+	}
+	tx.held[ownerID] = mu
+	return nil
+}
 
 func (m *MemoryStore) record(ctx context.Context, fn func()) {
 	if t, _ := ctx.Value(memTxKey{}).(*memTx); t != nil {
@@ -71,6 +91,11 @@ func (m *MemoryStore) InTx(ctx context.Context, fn func(ctx context.Context) err
 	ctx, scope, owner := nitrodomain.BeginTxScope(ctx)
 	tx := &memTx{}
 	ctx = context.WithValue(ctx, memTxKey{}, tx)
+	defer func() {
+		for _, mu := range tx.held {
+			mu.Unlock()
+		}
+	}()
 	defer func() {
 		if p := recover(); p != nil {
 			m.rollback(tx)

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	htmltemplate "html/template"
 	"io/fs"
+	"math"
 	"net/url"
 	"path"
 	"reflect"
@@ -432,10 +433,17 @@ func toInt64(v any) (int64, error) {
 	case int32:
 		return int64(n), nil
 	case uint:
-		return int64(n), nil
+		return toInt64(uint64(n))
 	case uint64:
+		if n > math.MaxInt64 {
+			return 0, errors.New("money: amount out of range")
+		}
 		return int64(n), nil
 	case float64:
+		// Within ±2^63 (NaN fails both comparisons).
+		if !(n >= -9.223372036854775e18 && n <= 9.223372036854775e18) {
+			return 0, errors.New("money: amount out of range")
+		}
 		return int64(n), nil
 	case json.Number:
 		return n.Int64()

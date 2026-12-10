@@ -124,7 +124,7 @@ func New(cfg Config, opts ...Option) (*Notify, error) {
 	n.hub = newHub()
 	n.hub.relay, n.hub.origin, n.hub.log = n.relay, n.owner, n.log.Warn
 	if n.jitter == nil {
-		n.jitter = func() float64 { return rand.Float64()*2 - 1 }
+		n.jitter = func() float64 { return rand.Float64()*2 - 1 } // #nosec G404 -- retry jitter, not a secret
 	}
 	return n, nil
 }

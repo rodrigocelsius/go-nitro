@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -154,12 +155,6 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) notify.Store) {
 		if d.Status != notify.DeliverySent || d.SentAt == nil || !d.SentAt.Equal(sent) {
 			t.Fatalf("sent %+v", d)
 		}
-		if n, _ := s.CountSent(ctx, "t1", "ana", notify.Mail, next); n != 1 {
-			t.Fatalf("count sent %d", n)
-		}
-		if n, _ := s.CountSent(ctx, "t1", "ana", notify.Mail, sent.Add(time.Second)); n != 0 {
-			t.Fatalf("count since %d", n)
-		}
 		if n, _ := s.Pending(ctx); n != 1 {
 			t.Fatalf("pending %d", n)
 		}
@@ -169,6 +164,72 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) notify.Store) {
 		d, _ = s.DeliveryByID(ctx, ds[0].ID)
 		if d.Status != notify.DeliveryPending || d.Attempts != 0 || !d.NextAt.Equal(sent) || d.SentAt != nil {
 			t.Fatalf("requeued %+v", d)
+		}
+	})
+
+	t.Run("SendSlots", func(t *testing.T) {
+		s := newStore(t)
+		t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		until := t0.Add(time.Hour)
+		take := func(r, d string, now time.Time) bool {
+			t.Helper()
+			ok, err := s.TakeSendSlot(ctx, "t1", r, notify.Mail, d, 2, now, now.Add(time.Hour))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return ok
+		}
+		// tries takes n fresh slots for r and counts the ones it got.
+		tries := func(r string, now time.Time, n int) int {
+			t.Helper()
+			got := 0
+			for range n {
+				if take(r, UUID(), now) {
+					got++
+				}
+			}
+			return got
+		}
+		if got := tries("ana", t0, 3); got != 2 {
+			t.Fatalf("limit 2: got %d slots", got)
+		}
+		if ok, _ := s.TakeSendSlot(ctx, "t1", "ana", notify.Push, UUID(), 2, t0, until); !ok {
+			t.Fatal("another channel shares the slots")
+		}
+		if tries("bia", t0, 1) != 1 {
+			t.Fatal("another recipient shares the slots")
+		}
+		// A released slot is free at once; a held one frees after its window.
+		d := UUID()
+		if !take("cid", d, t0) || tries("cid", t0, 1) != 1 {
+			t.Fatal("cid")
+		}
+		if err := s.ReleaseSendSlot(ctx, d, t0); err != nil {
+			t.Fatal(err)
+		}
+		if got := tries("cid", t0, 2); got != 1 {
+			t.Fatalf("after release: got %d slots, want 1", got)
+		}
+		if got := tries("ana", until, 3); got != 2 {
+			t.Fatalf("after the window: got %d slots, want 2", got)
+		}
+		// 32 workers, limit 5: exactly 5 win.
+		var wins atomic.Int64
+		var wg sync.WaitGroup
+		for range 32 {
+			wg.Go(func() {
+				ok, err := s.TakeSendSlot(ctx, "t1", "dan", notify.Mail, UUID(), 5, t0, until)
+				if err != nil {
+					t.Error(err)
+				}
+				if ok {
+					wins.Add(1)
+				}
+			})
+		}
+		wg.Wait()
+		if wins.Load() != 5 {
+			t.Fatalf("limit 5 let %d through", wins.Load())
 		}
 	})
 

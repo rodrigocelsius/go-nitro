@@ -121,6 +121,9 @@ func (b *Billing) Subscribe(ctx context.Context, ownerID, plan string, iv Interv
 	}
 	var out Change
 	err = b.inTx(ctx, func(ctx context.Context) error {
+		if err := b.store.LockOwner(ctx, ownerID); err != nil {
+			return err
+		}
 		c, err := b.store.CustomerByOwner(ctx, ownerID)
 		if err != nil {
 			return err
@@ -210,7 +213,7 @@ func (b *Billing) ChangePlan(ctx context.Context, ownerID, plan string, iv Inter
 	}
 	var out Change
 	err = b.inTx(ctx, func(ctx context.Context) error {
-		c, sub, err := b.current(ctx, ownerID)
+		c, sub, err := b.locked(ctx, ownerID)
 		if err != nil {
 			return err
 		}
@@ -296,6 +299,23 @@ func (b *Billing) current(ctx context.Context, ownerID string) (*Customer, *Subs
 	return c, sub, nil
 }
 
+// locked is current for a change: the owner is locked first (LockOwner),
+// so concurrent changes see each other's result.
+func (b *Billing) locked(ctx context.Context, ownerID string) (*Customer, *Subscription, error) {
+	if err := b.store.LockOwner(ctx, ownerID); err != nil {
+		return nil, nil, err
+	}
+	c, err := b.store.CustomerByOwner(ctx, ownerID)
+	if err != nil {
+		return nil, nil, err
+	}
+	sub, err := b.store.CurrentSubscription(ctx, c.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return c, sub, nil
+}
+
 // Subscription is the owner's current subscription.
 func (b *Billing) Subscription(ctx context.Context, ownerID string) (*Subscription, error) {
 	_, sub, err := b.current(ctx, ownerID)
@@ -310,7 +330,7 @@ func (b *Billing) Cancel(ctx context.Context, ownerID string, now bool) (*Subscr
 	err := b.inTx(ctx, func(ctx context.Context) error {
 		var c *Customer
 		var err error
-		if c, sub, err = b.current(ctx, ownerID); err != nil {
+		if c, sub, err = b.locked(ctx, ownerID); err != nil {
 			return err
 		}
 		at := b.clock()
@@ -353,7 +373,7 @@ func (b *Billing) Resume(ctx context.Context, ownerID string) (*Subscription, er
 	err := b.inTx(ctx, func(ctx context.Context) error {
 		var c *Customer
 		var err error
-		if c, sub, err = b.current(ctx, ownerID); err != nil {
+		if c, sub, err = b.locked(ctx, ownerID); err != nil {
 			return err
 		}
 		if !sub.CancelAtPeriodEnd || !b.clock().Before(sub.PeriodEnd) {
@@ -375,7 +395,7 @@ func (b *Billing) ApplyCoupon(ctx context.Context, ownerID, code string) (*Subsc
 	err := b.inTx(ctx, func(ctx context.Context) error {
 		var c *Customer
 		var err error
-		if c, sub, err = b.current(ctx, ownerID); err != nil {
+		if c, sub, err = b.locked(ctx, ownerID); err != nil {
 			return err
 		}
 		cp, err := b.redeem(ctx, ownerID, code, c.Currency)

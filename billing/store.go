@@ -100,6 +100,12 @@ type Store interface {
 	// FinishEvent marks an event delivered, or schedules a retry (next not nil).
 	FinishEvent(ctx context.Context, id string, deliveredAt time.Time, next *time.Time, lastErr string) error
 
+	// LockOwner holds the owner's customer row until the ambient
+	// transaction ends, so one owner's changes (subscribe, change plan,
+	// cancel, resume, coupon, invoice now) run one at a time across
+	// replicas. A missing customer is not an error.
+	LockOwner(ctx context.Context, ownerID string) error
+
 	// Lock takes or renews a named lease for owner until; false when
 	// another owner holds it.
 	Lock(ctx context.Context, name, owner string, now, until time.Time) (bool, error)

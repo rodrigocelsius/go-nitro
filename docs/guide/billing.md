@@ -76,7 +76,9 @@ run it:
 - each invoice is claimed before it is charged;
 - each charge carries an idempotency key per invoice and attempt.
 
-A customer is never charged twice.
+A customer is never charged twice. One owner's changes (subscribe, change plan, cancel, resume, coupon, invoice
+now) also run one at a time: each locks the customer row first (`Store.LockOwner`), so a coupon raced from many
+requests is redeemed once.
 
 ## Guarding routes
 

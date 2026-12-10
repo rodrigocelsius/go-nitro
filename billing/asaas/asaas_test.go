@@ -232,3 +232,33 @@ func TestFlow(t *testing.T) {
 		t.Fatalf("not paid %+v", got)
 	}
 }
+
+// FuzzWebhook (S3): any event body with the right token, and any payment
+// the API returns for it, is refused or yields a well-formed event.
+func FuzzWebhook(f *testing.F) {
+	f.Add([]byte(`{"id":"evt_1","event":"PAYMENT_RECEIVED","payment":{"id":"pay_1"}}`),
+		[]byte(`{"id":"pay_1","status":"RECEIVED","value":49.9,"externalReference":"inv_1"}`))
+	f.Add([]byte(`{"event":"PAYMENT_OVERDUE","payment":{"id":"pay_1"}}`), []byte(`{"id":"pay_1","status":"OVERDUE","value":-1}`))
+	f.Add([]byte(`{"event":"PAYMENT_RECEIVED","payment":{"id":"../x"}}`), []byte(`{"status":"CONFIRMED","value":1e300}`))
+	var mu sync.Mutex
+	var reply []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		_, _ = w.Write(reply)
+	}))
+	f.Cleanup(srv.Close)
+	p := &asaas.Provider{APIKey: apiKey, WebhookToken: "hook-token", BaseURL: srv.URL, HTTPClient: srv.Client()}
+	f.Fuzz(func(t *testing.T, body, payment []byte) {
+		mu.Lock()
+		reply = payment
+		mu.Unlock()
+		ev, err := p.Webhook(ctx, hook(string(body), "hook-token"))
+		if err != nil {
+			return
+		}
+		if ev.Kind == billing.WebhookPaid && (ev.Amount <= 0 || ev.Currency == "" || ev.ID == "") {
+			t.Fatalf("malformed event %+v from %q / %q", ev, body, payment)
+		}
+	})
+}

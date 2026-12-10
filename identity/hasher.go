@@ -97,10 +97,10 @@ func (h *Argon2id) verifyArgon(password, encoded string) (bool, bool, error) {
 	if err != nil || len(want) == 0 || len(want) > 1024 {
 		return false, false, errMalformedHash
 	}
-	got := argon2.IDKey([]byte(password), salt, t, m, p, uint32(len(want)))
+	got := argon2.IDKey([]byte(password), salt, t, m, p, uint32(len(want))) // #nosec G115 -- len(want) ≤ 1024, checked above
 	if subtle.ConstantTimeCompare(got, want) != 1 {
 		return false, false, nil
 	}
-	rehash := m < h.Memory || t < h.Time || p < h.Threads || uint32(len(salt)) < h.SaltLen || uint32(len(want)) < h.KeyLen
+	rehash := m < h.Memory || t < h.Time || p < h.Threads || uint32(len(salt)) < h.SaltLen || uint32(len(want)) < h.KeyLen // #nosec G115 -- salt and key lengths come from a parsed hash, ≤ 1024
 	return true, rehash, nil
 }

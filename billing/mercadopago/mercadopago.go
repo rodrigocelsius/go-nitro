@@ -332,7 +332,7 @@ func (p *Provider) Webhook(ctx context.Context, r billing.WebhookRequest) (billi
 			return billing.WebhookEvent{}, domain.Invalid("unsupported Mercado Pago currency")
 		}
 		amount, err := sig.ParseDecimal(pm.TransactionAmount.String())
-		if err != nil {
+		if err != nil || amount <= 0 {
 			return billing.WebhookEvent{}, domain.Invalid("malformed Mercado Pago amount")
 		}
 		out.Kind, out.Amount, out.Currency = billing.WebhookPaid, amount, cur

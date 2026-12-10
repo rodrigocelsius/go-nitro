@@ -360,6 +360,49 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) billing.Store) {
 		}
 	})
 
+	t.Run("LockOwner", func(t *testing.T) {
+		s := newStore(t)
+		customer(t, s, "t1")
+		// Two transactions on one owner: the second waits for the first.
+		var order []string
+		var mu sync.Mutex
+		mark := func(m string) { mu.Lock(); order = append(order, m); mu.Unlock() }
+		inFirst := make(chan struct{})
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			err := s.InTx(ctx, func(ctx context.Context) error {
+				if err := s.LockOwner(ctx, "t1"); err != nil {
+					return err
+				}
+				close(inFirst)
+				time.Sleep(200 * time.Millisecond)
+				mark("first done")
+				return nil
+			})
+			if err != nil {
+				t.Error(err)
+			}
+		})
+		<-inFirst
+		err := s.InTx(ctx, func(ctx context.Context) error {
+			if err := s.LockOwner(ctx, "t1"); err != nil {
+				return err
+			}
+			mark("second locked")
+			return nil
+		})
+		wg.Wait()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(order) != 2 || order[0] != "first done" {
+			t.Fatalf("order %v", order)
+		}
+		if err := s.InTx(ctx, func(ctx context.Context) error { return s.LockOwner(ctx, "nobody") }); err != nil {
+			t.Fatalf("missing owner: %v", err)
+		}
+	})
+
 	t.Run("EventsAndLocks", func(t *testing.T) {
 		s := newStore(t)
 		for i := range 3 {

@@ -238,3 +238,23 @@ func TestSecuritySensitiveData(t *testing.T) {
 		t.Fatal("a Sensitive type with InApp was accepted")
 	}
 }
+
+// TestSecurityMoneyRange (S3, gosec G115): an amount outside int64 is a
+// render error, never a wrapped (negative) value.
+func TestSecurityMoneyRange(t *testing.T) {
+	type amount struct{ N uint64 }
+	fs := fstest.MapFS{
+		"templates/x.money/mail.subject.txt": {Data: []byte("Paid")},
+		"templates/x.money/mail.txt":         {Data: []byte(`{{money .Data.N "BRL"}}`)},
+	}
+	k := notifytest.New(t, notify.Define(fs, notify.Type("x.money", notify.Channels(notify.Mail), notify.Sample(amount{N: 100}))))
+	for _, n := range []uint64{1 << 63, ^uint64(0)} {
+		if _, err := k.Send(bg, "x.money", []notify.Recipient{{Email: "ana@example.com"}}, amount{N: n}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	k.Flush(t)
+	if e := k.Mailer.Emails(); len(e) != 0 {
+		t.Fatalf("rendered %q", e[0].Text)
+	}
+}

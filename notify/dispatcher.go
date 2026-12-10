@@ -204,14 +204,27 @@ func (n *Notify) process(ctx context.Context, d *Delivery) {
 		return
 	}
 	if d.Channel.External() && r.ID != "" {
-		sent, err := n.store.CountSent(ctx, nt.TenantID, r.ID, d.Channel, now.Add(-n.cfg.RateWindow))
+		ok, err := n.store.TakeSendSlot(ctx, nt.TenantID, r.ID, d.Channel, d.ID, n.cfg.RateLimit, now, now.Add(n.cfg.RateWindow))
 		if err != nil {
 			n.retry(ctx, d, finish, err)
 			return
 		}
-		if sent >= n.cfg.RateLimit {
+		if !ok {
 			skip("rate limit")
 			return
+		}
+		sent := false
+		defer func() {
+			if !sent { // the slot goes back: nothing reached the recipient
+				if err := n.store.ReleaseSendSlot(context.WithoutCancel(ctx), d.ID, n.now().UTC()); err != nil {
+					n.log.Error("notify: release send slot", "delivery_id", d.ID, "err", err)
+				}
+			}
+		}()
+		done := finish
+		finish = func(f Finish, kind EventKind, reason string) {
+			sent = f.Status == DeliverySent
+			done(f, kind, reason)
 		}
 	}
 	items := []json.RawMessage{nt.Data}
