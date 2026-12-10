@@ -10,6 +10,7 @@ import (
 	"github.com/rodrigocelsius/go-nitro/domain/v2"
 	"github.com/rodrigocelsius/go-nitro/identity/v2"
 	"github.com/rodrigocelsius/go-nitro/identity/v2/identitytest"
+	"github.com/rodrigocelsius/go-nitro/identity/v2/otp"
 )
 
 const pw = "correct horse battery"
@@ -710,5 +711,43 @@ func TestOnEventTxRunsInsideTheTransaction(t *testing.T) {
 	}
 	if len(order) < 2 || order[0] != "tx:registered" || order[1] != "after:registered" {
 		t.Fatalf("order = %v", order)
+	}
+}
+
+func TestImportTOTPKeepsTheAuthenticatorWorking(t *testing.T) {
+	k := identitytest.New(t, identity.Config{})
+	if err := k.ID.Register(ctx, identity.RegisterInput{Email: "ana@example.com", Password: pw}, meta()); err != nil {
+		t.Fatal(err)
+	}
+	k.ID.Flush()
+	if err := k.ID.VerifyEmail(ctx, k.Mailer.Token("ana@example.com", identity.MailVerifyEmail)); err != nil {
+		t.Fatal(err)
+	}
+	a, err := k.ID.AccountByEmail(ctx, "ana@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := k.ID.ImportTOTP(ctx, a.ID, "not base32!", time.Time{}); !errors.Is(err, identity.ErrInvalidInput) {
+		t.Fatalf("bad secret: %v", err)
+	}
+	if err := k.ID.ImportTOTP(ctx, "missing", "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", time.Time{}); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("unknown account: %v", err)
+	}
+	secret := "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+	if err := k.ID.ImportTOTP(ctx, a.ID, secret, time.Date(2025, 5, 1, 0, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = k.ID.Login(ctx, identity.LoginInput{Email: "ana@example.com", Password: pw, Kind: identity.KindToken}, meta())
+	var ch *identity.MFAChallenge
+	if !errors.As(err, &ch) {
+		t.Fatalf("login after import: %v", err)
+	}
+	raw, _ := otp.DecodeSecret(secret)
+	cr, err := k.ID.LoginMFA(ctx, ch.Challenge, otp.Code(raw, otp.Step(k.Clock.Now())), meta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cr.Account.MFAEnabledAt == nil || cr.Account.MFAEnabledAt.Year() != 2025 {
+		t.Fatalf("enabled at %v", cr.Account.MFAEnabledAt)
 	}
 }

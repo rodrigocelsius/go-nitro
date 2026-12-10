@@ -444,3 +444,39 @@ func (id *Identity) newRecoveryCodes() ([]string, []string, error) {
 	}
 	return codes, hashes, nil
 }
+
+// ImportTOTP turns TOTP on for an account with a secret it already has
+// (base32, as authenticator apps show it), for a migration from another
+// system or for provisioning: the codes the person's authenticator shows
+// keep working. It records the event but sends no e-mail and keeps the
+// account's sessions and recovery codes. Codes already used elsewhere are
+// not known, so a code may work once more after the import.
+func (id *Identity) ImportTOTP(ctx context.Context, accountID, secret string, enabledAt time.Time) error {
+	raw, err := otp.DecodeSecret(secret)
+	if err != nil || len(raw) < 10 {
+		return ErrInvalidInput
+	}
+	sealed, err := id.seal("mfa-totp", accountID, raw)
+	if err != nil {
+		return internal(err)
+	}
+	return id.store.InTx(ctx, func(ctx context.Context) error {
+		a, err := id.store.AccountByID(ctx, accountID)
+		if errors.Is(err, ErrRecordNotFound) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return internal(err)
+		}
+		if enabledAt.IsZero() {
+			enabledAt = id.now()
+		}
+		enabledAt = enabledAt.UTC()
+		a.MFASecret, a.MFAEnabledAt, a.UpdatedAt = sealed, &enabledAt, id.now()
+		if err := id.store.UpdateAccount(ctx, a); err != nil {
+			return internal(err)
+		}
+		id.emit(ctx, Event{Type: EventMFAEnabled, AccountID: a.ID, Email: a.Email, Reason: "imported"})
+		return nil
+	})
+}

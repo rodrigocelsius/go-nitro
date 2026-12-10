@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- identity: `ImportTOTP` turns TOTP on with a secret the account already has, for migrations and provisioning.
+
 ## [2.4.1] - 2026-12-10
 
 ### Added

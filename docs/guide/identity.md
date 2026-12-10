@@ -430,6 +430,10 @@ current code. The secret is stored encrypted (AES-256-GCM, bound to the account)
 `["pwd","otp"]` (or `"mfa"` for a recovery code): roles in `IDENTITY_MFA_REQUIRED_ROLES` or `authz.MFARoles`
 only count there, and `authz.RequireMFA()` checks it.
 
+Moving accounts from another system keeps their authenticators: `id.ImportTOTP(ctx, accountID, secret,
+enabledAt)` turns TOTP on with the base32 secret the person's app already has (no e-mail, sessions and recovery
+codes kept; recovery codes hashed elsewhere cannot be imported, the person regenerates them).
+
 ## Hooks and events
 
 ```go
