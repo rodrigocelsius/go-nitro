@@ -18,7 +18,7 @@ Decisões (2026-12-06):
 | Fase | Arquivo | Status | Commit |
 |------|---------|--------|--------|
 | S1 — Modelo de ameaças | [`S1-modelo-ameacas.md`](S1-modelo-ameacas.md) | ✅ concluída | `73994d4` |
-| S2 — Suítes de ataque | [`S2-suites-ataque.md`](S2-suites-ataque.md) | ✅ concluída | — |
+| S2 — Suítes de ataque | [`S2-suites-ataque.md`](S2-suites-ataque.md) | ✅ concluída | `bfb1e25` |
 | S3 — Fuzz, concorrência e ferramentas | [`S3-fuzz-ferramentas.md`](S3-fuzz-ferramentas.md) | ⬜ pendente | — |
 | S4 — Revisão, correções e relatório | [`S4-revisao-relatorio.md`](S4-revisao-relatorio.md) | ⬜ pendente | — |
 
