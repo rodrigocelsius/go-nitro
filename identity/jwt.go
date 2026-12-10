@@ -31,6 +31,10 @@ type AccessClaims struct {
 	Email string   `json:"email,omitempty"`
 	Roles []string `json:"roles,omitempty"`
 	Typ   string   `json:"typ"`
+	// ClientID and Scope (space-separated) mark a session delegated to an
+	// OAuth client (RFC 9068).
+	ClientID string `json:"client_id,omitempty"`
+	Scope    string `json:"scope,omitempty"`
 }
 
 const accessTyp = "access"

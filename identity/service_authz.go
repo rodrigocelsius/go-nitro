@@ -109,6 +109,9 @@ func (id *Identity) SwitchTenant(ctx context.Context, p *Principal, tenantID str
 	if !validTenant(tenantID) {
 		return nil, invalidInput("invalid tenant_id")
 	}
+	if p != nil && p.ClientID != "" {
+		return nil, ErrForbidden // a delegated session stays in its tenant
+	}
 	a, err := id.account(ctx, p)
 	if err != nil {
 		return nil, err

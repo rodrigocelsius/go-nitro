@@ -44,6 +44,9 @@ const (
 	EventMemberRemoved    EventType = "member_removed"
 	EventAPIKeyCreated    EventType = "api_key_created"
 	EventAPIKeyRevoked    EventType = "api_key_revoked"
+	// EventSessionIssued: an extension started a session (IssueSession);
+	// Reason holds the OAuth client and scopes when delegated.
+	EventSessionIssued EventType = "session_issued"
 )
 
 // Event is published after the change commits (see Hooks.OnEvent). It never

@@ -44,6 +44,7 @@ type Identity struct {
 	webauthn WebAuthn
 	orgs     *orgsOptions
 	keyCache *apiKeyCache
+	scopes   map[string]Scope
 
 	dummyOnce sync.Once
 	dummyHash string
@@ -153,6 +154,9 @@ func New(cfg Config, opts ...Option) (*Identity, error) {
 	id.azCache = newAZCache(id.cfg.SessionCacheTTL)
 	id.keyCache = newAPIKeyCache(id.cfg.SessionCacheTTL)
 	if err := id.validateOrgs(); err != nil {
+		return nil, err
+	}
+	if err := id.validateScopes(); err != nil {
 		return nil, err
 	}
 	return id, nil

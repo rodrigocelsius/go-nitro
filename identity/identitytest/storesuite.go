@@ -180,6 +180,15 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		if _, err := s.SessionByID(ctx, nitrouuid.NewString()); !errors.Is(err, identity.ErrRecordNotFound) {
 			t.Fatalf("missing session: %v", err)
 		}
+		delegator := newAccount(t, s, "del@example.com")
+		del := &identity.Session{ID: nitrouuid.NewString(), AccountID: delegator.ID, Kind: identity.KindToken, ClientID: "cli_1",
+			Scopes: []string{"read", "write"}, TenantID: "t1", CreatedAt: now, LastUsedAt: now, IdleExpiresAt: now.Add(time.Hour), AbsExpiresAt: now.Add(time.Hour)}
+		if err := s.CreateSession(ctx, del); err != nil {
+			t.Fatalf("CreateSession delegated: %v", err)
+		}
+		if d, err := s.SessionByID(ctx, del.ID); err != nil || d.ClientID != "cli_1" || !slices.Equal(d.Scopes, []string{"read", "write"}) {
+			t.Fatalf("delegated session = %+v, %v", d, err)
+		}
 		ghost := &identity.Session{ID: nitrouuid.NewString(), Version: 1}
 		if err := s.UpdateSession(ctx, ghost); !errors.Is(err, identity.ErrRecordNotFound) {
 			t.Fatalf("update missing session: %v", err)

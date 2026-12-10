@@ -466,6 +466,8 @@ type sessionRow struct {
 	RotatedAt      *time.Time     `db:"rotated_at"`
 	AMR            string         `db:"amr"`
 	TenantID       string         `db:"tenant_id"`
+	ClientID       string         `db:"client_id"`
+	Scopes         string         `db:"scopes"`
 	SudoUntil      *time.Time     `db:"sudo_until"`
 	UserAgent      string         `db:"user_agent"`
 	IP             string         `db:"ip"`
@@ -503,7 +505,7 @@ func newSessionCols(t string) sessionCols {
 func toSessionRow(x *identity.Session) *sessionRow {
 	return &sessionRow{
 		ID: uid(x.ID), AccountID: uid(x.AccountID), Kind: string(x.Kind), SecretHash: x.SecretHash, PrevSecretHash: x.PrevSecretHash,
-		RotatedAt: zeroNil(x.RotatedAt), AMR: strings.Join(x.AMR, " "), TenantID: x.TenantID, SudoUntil: zeroNil(x.SudoUntil),
+		RotatedAt: zeroNil(x.RotatedAt), AMR: strings.Join(x.AMR, " "), TenantID: x.TenantID, ClientID: x.ClientID, Scopes: strings.Join(x.Scopes, " "), SudoUntil: zeroNil(x.SudoUntil),
 		UserAgent: x.UserAgent, IP: x.IP, Remember: x.Remember, CreatedAt: utc(x.CreatedAt), LastUsedAt: utc(x.LastUsedAt),
 		IdleExpiresAt: utc(x.IdleExpiresAt), AbsExpiresAt: utc(x.AbsExpiresAt), RevokedAt: utcPtr(x.RevokedAt),
 		RevokeReason: x.RevokeReason, Version: x.Version,
@@ -513,7 +515,7 @@ func toSessionRow(x *identity.Session) *sessionRow {
 func (r *sessionRow) session() *identity.Session {
 	return &identity.Session{
 		ID: r.ID.String(), AccountID: r.AccountID.String(), Kind: identity.SessionKind(r.Kind), SecretHash: r.SecretHash,
-		PrevSecretHash: r.PrevSecretHash, RotatedAt: nilZero(r.RotatedAt), AMR: strings.Fields(r.AMR), TenantID: r.TenantID,
+		PrevSecretHash: r.PrevSecretHash, RotatedAt: nilZero(r.RotatedAt), AMR: strings.Fields(r.AMR), TenantID: r.TenantID, ClientID: r.ClientID, Scopes: strings.Fields(r.Scopes),
 		SudoUntil: nilZero(r.SudoUntil), UserAgent: r.UserAgent, IP: r.IP, Remember: r.Remember, CreatedAt: utc(r.CreatedAt),
 		LastUsedAt: utc(r.LastUsedAt), IdleExpiresAt: utc(r.IdleExpiresAt), AbsExpiresAt: utc(r.AbsExpiresAt),
 		RevokedAt: utcPtr(r.RevokedAt), RevokeReason: r.RevokeReason, Version: r.Version,

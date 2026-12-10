@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **identity: delegated sessions and `IssueSession`** for extensions (OAuth server, device authorization,
+  SSO): `identity.WithScopes(map[string]identity.Scope{…})` declares what an account may delegate to an OAuth
+  client (each scope gives a role in the tenant and needs a permission there); `(*Identity).IssueSession` starts a
+  cookie or token session for an account an extension authenticated, optionally delegated (`ClientID`, `Scopes`,
+  `TenantID`); `GrantableScopes`, `NormalizeScopes`, `RevokeSessionByID`; `Principal.ClientID`/`Scopes` and the
+  `client_id`/`scope` access-token claims (RFC 9068). A delegated session acts only with its scopes' roles, keeps
+  them only while the account still holds the required permission in the tenant (global roles never count), cannot
+  switch tenants or manage the organization. Event `session_issued`; `sqlstore` migration `00005`
+  (`auth_sessions.client_id`, `scopes`).
 - **Microsoft and Apple sign-in:** `nitro.MicrosoftOAuth` (Entra ID and personal accounts; the user comes
   from the ID token, verified against the JWKS; e-mail verified only for personal accounts or with
   `xms_edov`) and `nitro.AppleOAuth` (ES256 client secret, `form_post` callback served by identity on

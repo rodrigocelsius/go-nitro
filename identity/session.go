@@ -91,16 +91,20 @@ type Session struct {
 	RotatedAt      time.Time
 	AMR            []string
 	TenantID       string
-	SudoUntil      time.Time
-	UserAgent      string
-	IP             string
-	Remember       bool
-	CreatedAt      time.Time
-	LastUsedAt     time.Time
-	IdleExpiresAt  time.Time
-	AbsExpiresAt   time.Time
-	RevokedAt      *time.Time
-	RevokeReason   string
+	// ClientID is the OAuth client the session was delegated to (empty for
+	// the account's own sessions); Scopes limit what it may do (WithScopes).
+	ClientID      string
+	Scopes        []string
+	SudoUntil     time.Time
+	UserAgent     string
+	IP            string
+	Remember      bool
+	CreatedAt     time.Time
+	LastUsedAt    time.Time
+	IdleExpiresAt time.Time
+	AbsExpiresAt  time.Time
+	RevokedAt     *time.Time
+	RevokeReason  string
 	// Version increments on every update (optimistic locking).
 	Version int64
 }
@@ -132,6 +136,7 @@ func (s *Session) clone() *Session {
 	}
 	c := *s
 	c.AMR = slices.Clone(s.AMR)
+	c.Scopes = slices.Clone(s.Scopes)
 	if s.RevokedAt != nil {
 		t := *s.RevokedAt
 		c.RevokedAt = &t

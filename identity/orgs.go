@@ -140,7 +140,7 @@ func (id *Identity) inOrg(ctx context.Context, p *Principal, orgID string) (*org
 	if err != nil {
 		return nil, err
 	}
-	roles, err := id.sessionRoles(ctx, a.ID, orgID, p.AMR)
+	roles, err := id.principalRoles(ctx, a.ID, orgID, p)
 	if err != nil {
 		return nil, internal(err)
 	}

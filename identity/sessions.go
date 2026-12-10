@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -41,6 +42,10 @@ type Principal struct {
 	// AccountID and SessionID are empty and TenantID is the organization.
 	APIKeyID    string
 	Permissions []string
+	// ClientID and Scopes describe a session delegated to an OAuth client:
+	// Roles are then the scopes' roles (WithScopes).
+	ClientID string
+	Scopes   []string
 }
 
 // newSession builds (does not store) a session for a at now.
@@ -90,7 +95,7 @@ func (id *Identity) credentials(ctx context.Context, a *Account, s *Session, sec
 		}
 		return c, nil
 	}
-	roles, err := id.sessionRoles(ctx, a.ID, s.TenantID, s.AMR)
+	roles, err := id.rolesOfSession(ctx, s)
 	if err != nil {
 		return nil, internal(err)
 	}
@@ -114,12 +119,14 @@ func (id *Identity) issueAccess(a *Account, s *Session, roles []string) (string,
 			ExpiresAt: jwt.NewNumericDate(now.Add(id.cfg.AccessTTL)),
 			ID:        randomToken()[:22],
 		},
-		SID:   s.ID,
-		AMR:   s.AMR,
-		TID:   s.TenantID,
-		AZV:   a.AuthzVersion,
-		Email: a.Email,
-		Roles: roles,
+		SID:      s.ID,
+		AMR:      s.AMR,
+		TID:      s.TenantID,
+		AZV:      a.AuthzVersion,
+		Email:    a.Email,
+		Roles:    roles,
+		ClientID: s.ClientID,
+		Scope:    strings.Join(s.Scopes, " "),
 	})
 }
 
@@ -183,7 +190,7 @@ func (id *Identity) AuthenticateCookie(ctx context.Context, value string) (*Prin
 	if !a.Active() || s.CreatedAt.Before(a.SessionsSince) {
 		return nil, ErrSessionRevoked
 	}
-	roles, err := id.sessionRoles(ctx, a.ID, s.TenantID, s.AMR)
+	roles, err := id.rolesOfSession(ctx, s)
 	if err != nil {
 		return nil, internal(err)
 	}
@@ -191,6 +198,7 @@ func (id *Identity) AuthenticateCookie(ctx context.Context, value string) (*Prin
 	return &Principal{
 		AccountID: a.ID, Email: a.Email, Roles: roles, TenantID: s.TenantID,
 		SessionID: s.ID, Kind: KindCookie, AMR: s.AMR, AuthzVersion: a.AuthzVersion,
+		ClientID: s.ClientID, Scopes: slices.Clone(s.Scopes),
 	}, nil
 }
 
@@ -224,7 +232,14 @@ func (id *Identity) AuthenticateBearer(ctx context.Context, token string) (*Prin
 		if !e.active || s.CreatedAt.Before(e.sessionsSince) {
 			return nil, ErrSessionRevoked
 		}
-		if e.azv != c.AZV {
+		if c.ClientID != "" {
+			// Delegated: the scopes' roles, while the account may grant them.
+			roles, err := id.delegatedRoles(ctx, c.Subject, c.TID, strings.Fields(c.Scope))
+			if err != nil {
+				return nil, internal(err)
+			}
+			c.Roles, c.AZV = roles, e.azv
+		} else if e.azv != c.AZV {
 			// Roles changed since the token was issued: use the current ones.
 			roles, err := id.azCache.roles(e, c.TID, authz.MFA(c.AMR), func() ([]string, error) {
 				return id.sessionRoles(ctx, c.Subject, c.TID, c.AMR)
@@ -238,7 +253,28 @@ func (id *Identity) AuthenticateBearer(ctx context.Context, token string) (*Prin
 	return &Principal{
 		AccountID: c.Subject, Email: c.Email, Roles: c.Roles, TenantID: c.TID,
 		SessionID: c.SID, Kind: KindToken, AMR: c.AMR, AuthzVersion: c.AZV,
+		ClientID: c.ClientID, Scopes: strings.Fields(c.Scope),
 	}, nil
+}
+
+// rolesOfSession returns the roles s acts with: the scopes' roles when it
+// is delegated, else the account's (sessionRoles).
+func (id *Identity) rolesOfSession(ctx context.Context, s *Session) ([]string, error) {
+	if s.ClientID != "" {
+		return id.delegatedRoles(ctx, s.AccountID, s.TenantID, s.Scopes)
+	}
+	return id.sessionRoles(ctx, s.AccountID, s.TenantID, s.AMR)
+}
+
+// principalRoles returns the roles of p in tenantID, delegated or not.
+func (id *Identity) principalRoles(ctx context.Context, accountID, tenantID string, p *Principal) ([]string, error) {
+	if p.ClientID != "" {
+		if tenantID != p.TenantID {
+			return nil, nil
+		}
+		return id.delegatedRoles(ctx, accountID, tenantID, p.Scopes)
+	}
+	return id.sessionRoles(ctx, accountID, tenantID, p.AMR)
 }
 
 // sessionRoles returns the account's roles in tenantID that count for a

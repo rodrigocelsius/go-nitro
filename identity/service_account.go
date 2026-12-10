@@ -56,7 +56,7 @@ func (id *Identity) Me(ctx context.Context, p *Principal) (*Account, []string, e
 	if err != nil {
 		return nil, nil, err
 	}
-	roles, err := id.sessionRoles(ctx, a.ID, p.TenantID, p.AMR)
+	roles, err := id.principalRoles(ctx, a.ID, p.TenantID, p)
 	if err != nil {
 		return nil, nil, internal(err)
 	}
