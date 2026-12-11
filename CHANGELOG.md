@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.4.6] - 2026-12-11
+
 ### Added
 
 - notify/mail: `Email.From` sends one message from another address (a tenant's own, also the envelope sender) and

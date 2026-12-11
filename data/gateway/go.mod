@@ -7,6 +7,6 @@ replace (
 	github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 => ../../pkg/uuid
 )
 
-require github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.5
+require github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.6
 
-require github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.5 // indirect
+require github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.6 // indirect
