@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.4.5] - 2026-12-11
+
+### Added
+
+- webhooks/safehttp: `Dialer` (the address check for protocols other than HTTP, such as a database to import from)
+  and `Resolve` (one address to pin, refusing a host when any of its addresses is not allowed).
+
 ## [2.4.4] - 2026-12-11
 
 ### Added

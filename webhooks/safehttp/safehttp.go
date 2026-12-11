@@ -71,20 +71,7 @@ func Client(o Options) *http.Client {
 	if o.Timeout <= 0 {
 		o.Timeout = 15 * time.Second
 	}
-	d := &net.Dialer{
-		Timeout:  min(o.Timeout, 10*time.Second),
-		Resolver: o.Resolver,
-		Control: func(network, address string, _ syscall.RawConn) error {
-			if network != "tcp4" && network != "tcp6" {
-				return fmt.Errorf("%w: network %s", ErrBlockedAddress, network)
-			}
-			ap, err := netip.ParseAddrPort(address)
-			if err != nil || !o.allowed(ap.Addr()) {
-				return fmt.Errorf("%w: %s", ErrBlockedAddress, address)
-			}
-			return nil
-		},
-	}
+	d := Dialer(Options{Timeout: min(o.Timeout, 10*time.Second), AllowPrivate: o.AllowPrivate, Allow: o.Allow, Resolver: o.Resolver})
 	tr := &http.Transport{
 		Proxy:                  o.Proxy,
 		DialContext:            d.DialContext,
@@ -103,6 +90,60 @@ func Client(o Options) *http.Client {
 			return http.ErrUseLastResponse
 		},
 	}
+}
+
+// Dialer returns a TCP dialer that only connects to allowed addresses,
+// checked on the address dialed (after DNS, on every connection): for
+// protocols other than HTTP to user-supplied hosts (a database to import
+// from, a mail server). Timeout bounds the connection; default 10s.
+func Dialer(o Options) *net.Dialer {
+	if o.Timeout <= 0 {
+		o.Timeout = 10 * time.Second
+	}
+	return &net.Dialer{
+		Timeout:  o.Timeout,
+		Resolver: o.Resolver,
+		Control: func(network, address string, _ syscall.RawConn) error {
+			if network != "tcp4" && network != "tcp6" {
+				return fmt.Errorf("%w: network %s", ErrBlockedAddress, network)
+			}
+			ap, err := netip.ParseAddrPort(address)
+			if err != nil || !o.allowed(ap.Addr()) {
+				return fmt.Errorf("%w: %s", ErrBlockedAddress, address)
+			}
+			return nil
+		},
+	}
+}
+
+// Resolve returns one address of host to pin a connection to, for a
+// client that dials by itself (or hands the address to another process).
+// Any address of host that is not allowed refuses the host, since another
+// lookup could return it (DNS rebinding).
+func Resolve(ctx context.Context, host string, o Options) (netip.Addr, error) {
+	if a, err := netip.ParseAddr(host); err == nil {
+		if !o.allowed(a) {
+			return netip.Addr{}, fmt.Errorf("%w: %s", ErrBlockedAddress, host)
+		}
+		return a.Unmap(), nil
+	}
+	r := o.Resolver
+	if r == nil {
+		r = net.DefaultResolver
+	}
+	addrs, err := r.LookupNetIP(ctx, "ip", host)
+	if err != nil {
+		return netip.Addr{}, err
+	}
+	if len(addrs) == 0 {
+		return netip.Addr{}, fmt.Errorf("safehttp: %s has no address", host)
+	}
+	for _, a := range addrs {
+		if !o.allowed(a) {
+			return netip.Addr{}, fmt.Errorf("%w: %s resolves to %s", ErrBlockedAddress, host, a)
+		}
+	}
+	return addrs[0].Unmap(), nil
 }
 
 // schemeGuard refuses non-HTTPS requests unless allowed.

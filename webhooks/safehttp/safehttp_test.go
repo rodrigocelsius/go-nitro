@@ -240,3 +240,31 @@ func TestDNSRebinding(t *testing.T) {
 		t.Fatalf("LookupCheck private: %v", err)
 	}
 }
+
+func TestDialerAndResolve(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	if _, err := Dialer(Options{}).Dial("tcp", ln.Addr().String()); !errors.Is(err, ErrBlockedAddress) {
+		t.Fatalf("loopback: %v", err)
+	}
+	c, err := Dialer(Options{AllowPrivate: true}).Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatalf("allowed: %v", err)
+	}
+	c.Close()
+	ctx := context.Background()
+	for _, h := range []string{"127.0.0.1", "169.254.169.254", "::1", "localhost"} {
+		if _, err := Resolve(ctx, h, Options{}); err == nil {
+			t.Errorf("%s resolved", h)
+		}
+	}
+	if a, err := Resolve(ctx, "8.8.8.8", Options{}); err != nil || a.String() != "8.8.8.8" {
+		t.Fatalf("public literal: %v %v", a, err)
+	}
+	if a, err := Resolve(ctx, "127.0.0.1", Options{AllowPrivate: true}); err != nil || !a.IsLoopback() {
+		t.Fatalf("allowed literal: %v %v", a, err)
+	}
+}
