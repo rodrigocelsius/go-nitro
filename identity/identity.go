@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -46,6 +48,7 @@ type Identity struct {
 	orgs     *orgsOptions
 	keyCache *apiKeyCache
 	scopes   map[string]Scope
+	brand    MailBrandFunc
 
 	dummyOnce sync.Once
 	dummyHash string
@@ -86,6 +89,22 @@ func (id *Identity) Authorizer() *authz.Authorizer { return id.az }
 
 // WithLogger sets the logger for delivery failures and hook panics.
 func WithLogger(l *slog.Logger) Option { return func(i *Identity) { i.log = l } }
+
+// MailBrand is how an organization's e-mails present the app: its name
+// and the front end its links open (a reseller's own console domain).
+// Empty fields keep the instance's.
+type MailBrand struct {
+	App    string
+	AppURL string
+}
+
+// MailBrandFunc returns the brand of an organization's e-mails.
+type MailBrandFunc func(ctx context.Context, orgID string) MailBrand
+
+// WithMailBrand brands the e-mails sent on behalf of an organization
+// (invitations): .App and the base of .Link come from brand. An AppURL
+// that is not an absolute http(s) URL is ignored.
+func WithMailBrand(brand MailBrandFunc) Option { return func(i *Identity) { i.brand = brand } }
 
 // WithMailTemplate overrides the subject and body (text/template, fields
 // .App .Name .Email .NewEmail .Link .Code .Provider .Org .Role) of one mail
@@ -297,6 +316,23 @@ func (id *Identity) deliverMail(ctx context.Context, kind string, d mailData) {
 			}
 		}()
 	})
+}
+
+// orgMail is the app's name and the links' base for an organization's
+// e-mails.
+func (id *Identity) orgMail(ctx context.Context, orgID string) (app, base string) {
+	app, base = id.appName(), id.cfg.AppURL
+	if id.brand == nil || orgID == "" {
+		return app, base
+	}
+	b := id.brand(ctx, orgID)
+	if n := strings.TrimSpace(b.App); n != "" {
+		app = n
+	}
+	if u, err := url.Parse(b.AppURL); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && u.User == nil {
+		base = u.Scheme + "://" + u.Host
+	}
+	return app, base
 }
 
 func (id *Identity) appName() string {

@@ -113,6 +113,10 @@ func (id *Identity) ProvisionMember(ctx context.Context, orgID, email, role stri
 	inv := &Invitation{ID: newID(), OrgID: orgID, Email: email, Role: role, Hash: hashSecret(secret),
 		ExpiresAt: now.Add(id.cfg.InvitationTTL), CreatedAt: now}
 	send := id.allowMail(ctx, email)
+	app, base := "", ""
+	if send {
+		app, base = id.orgMail(ctx, orgID)
+	}
 	err = id.store.InTx(ctx, func(ctx context.Context) error {
 		if err := id.store.CreateInvitation(ctx, inv); err != nil {
 			return err
@@ -120,8 +124,8 @@ func (id *Identity) ProvisionMember(ctx context.Context, orgID, email, role stri
 		id.emit(ctx, Event{Type: EventMemberInvited, Email: email, IP: m.IP, UserAgent: m.UserAgent, TenantID: orgID, Reason: role})
 		if send {
 			id.deliverMail(ctx, MailInvitation, mailData{
-				App: id.appName(), Email: email, Org: o.Name, Role: role,
-				Link: id.cfg.link(id.cfg.Links.AcceptInvitation, secret),
+				App: app, Email: email, Org: o.Name, Role: role,
+				Link: linkAt(base, id.cfg.Links.AcceptInvitation, secret), OrgID: orgID,
 			})
 		}
 		return nil

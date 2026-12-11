@@ -310,5 +310,10 @@ func (c *Config) cookieName() string {
 
 // link joins AppURL, path and the token.
 func (c *Config) link(path, token string) string {
-	return strings.TrimRight(c.AppURL, "/") + path + "?token=" + url.QueryEscape(token)
+	return linkAt(c.AppURL, path, token)
+}
+
+// linkAt joins a base URL, path and the token.
+func linkAt(base, path, token string) string {
+	return strings.TrimRight(base, "/") + path + "?token=" + url.QueryEscape(token)
 }

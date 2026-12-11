@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- identity: `WithMailBrand` brands the e-mails sent on behalf of an organization (invitations): the app's name and
+  the base of the link come from the organization (a reseller's own console domain); `Message.OrgID` tells the mailer
+  which organization a message is for.
+
 ## [2.4.2] - 2026-12-11
 
 ### Added

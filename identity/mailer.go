@@ -37,6 +37,9 @@ type Message struct {
 	Link string
 	// Code is the one-time code inside Text (MailLoginLink).
 	Code string
+	// OrgID is the organization the message is sent on behalf of
+	// (MailInvitation), for a mailer that picks a sender per organization.
+	OrgID string
 }
 
 // Mailer delivers messages. Identity sends after the transaction commits, in
@@ -76,6 +79,7 @@ type mailData struct {
 	Provider string
 	Org      string
 	Role     string
+	OrgID    string
 }
 
 type mailTemplate struct {
@@ -250,5 +254,5 @@ func renderMail(templates map[string]map[string]mailTemplate, locale, kind strin
 	if err != nil {
 		return Message{}, err
 	}
-	return Message{To: d.Email, Kind: kind, Subject: subject, Text: body, Link: d.Link, Code: d.Code}, nil
+	return Message{To: d.Email, Kind: kind, Subject: subject, Text: body, Link: d.Link, Code: d.Code, OrgID: d.OrgID}, nil
 }

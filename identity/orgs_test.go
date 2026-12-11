@@ -1,6 +1,7 @@
 package identity_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -558,5 +559,34 @@ func TestAPIKeyPrefixValidation(t *testing.T) {
 		if _, err := identity.New(cfg); err == nil || !strings.Contains(err.Error(), "APIKeyPrefix") {
 			t.Fatalf("%q: %v", p, err)
 		}
+	}
+}
+
+// An organization's invitations carry its brand: the app's name and its
+// own front end in the link; a brand without a valid URL keeps the
+// instance's.
+func TestInvitationMailBrand(t *testing.T) {
+	ev := &events{}
+	az := authz.MustNew(orgPerms, orgRoles, authz.BypassRoles("root"))
+	brands := map[string]identity.MailBrand{}
+	k := &orgKit{Kit: identitytest.New(t, identity.Config{}, identity.WithAuthorizer(az), identity.WithOrganizations("owner"),
+		identity.WithHooks(identity.Hooks{OnEvent: ev.hook}),
+		identity.WithMailBrand(func(_ context.Context, orgID string) identity.MailBrand { return brands[orgID] })), ev: ev}
+	ana := k.user(t, "ana@example.com")
+	o, err := k.ID.CreateOrg(ctx, ana, "Acme", meta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ana = k.relogin(t, "ana@example.com")
+	brands[o.ID] = identity.MailBrand{App: "Reseller DB", AppURL: "https://console.reseller.com/ignored?x=1"}
+	k.inviteToken(t, ana, o.ID, "bia@example.com", "member")
+	m := k.Mailer.To("bia@example.com", identity.MailInvitation)[0]
+	if !strings.HasPrefix(m.Link, "https://console.reseller.com/") || !strings.Contains(m.Text, "Reseller DB") || m.OrgID != o.ID {
+		t.Fatalf("%+v", m)
+	}
+	brands[o.ID] = identity.MailBrand{AppURL: "javascript:alert(1)"}
+	k.inviteToken(t, ana, o.ID, "dan@example.com", "member")
+	if m := k.Mailer.To("dan@example.com", identity.MailInvitation)[0]; !strings.HasPrefix(m.Link, "https://app.test/") || strings.Contains(m.Text, "Reseller") {
+		t.Fatalf("%+v", m)
 	}
 }
