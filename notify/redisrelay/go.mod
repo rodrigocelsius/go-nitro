@@ -36,7 +36,7 @@ replace (
 require (
 	github.com/alicebob/miniredis/v2 v2.40.0
 	github.com/redis/go-redis/v9 v9.24.1
-	github.com/rodrigocelsius/go-nitro/notify/v2 v2.4.3
+	github.com/rodrigocelsius/go-nitro/notify/v2 v2.4.4
 )
 
 require (
@@ -52,28 +52,28 @@ require (
 	github.com/nats-io/nuid v1.0.1 // indirect
 	github.com/pierrec/lz4/v4 v4.1.15 // indirect
 	github.com/rabbitmq/amqp091-go v1.16.0 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/amqp/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/auth/bcrypt/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/auth/jwt/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/auth/keycloak/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/auth/oauth2/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/auth/oidc/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/auth/session/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/cache/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/fasthttp/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/kafka/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/nats/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/adapters/otel/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/codegen/openapi/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/pkg/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/ports/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/queue/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/resilience/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/scheduler/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/usecases/v2 v2.4.3 // indirect
-	github.com/rodrigocelsius/go-nitro/webhooks/v2 v2.4.3 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/amqp/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/auth/bcrypt/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/auth/jwt/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/auth/keycloak/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/auth/oauth2/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/auth/oidc/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/auth/session/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/cache/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/fasthttp/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/kafka/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/nats/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/adapters/otel/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/codegen/openapi/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/pkg/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/ports/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/queue/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/resilience/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/scheduler/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/usecases/v2 v2.4.4 // indirect
+	github.com/rodrigocelsius/go-nitro/webhooks/v2 v2.4.4 // indirect
 	github.com/segmentio/kafka-go v0.4.51 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.81.0 // indirect

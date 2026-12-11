@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.4.4] - 2026-12-11
+
 ### Added
 
 - identity: `EndSessions` revokes every session of an account as an administrator (an operator demoted, an account
