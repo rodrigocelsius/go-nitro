@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+
+- `golang.org/x/net` 0.64.0 (GO-2026-7051, CPU in IDNA processing) and `github.com/beevik/etree` 1.7.1
+  (GO-2026-6817, quadratic `Element.Text`, reached by SAML responses) in every module that requires them.
+
 ## [2.4.3] - 2026-12-11
 
 ### Added
