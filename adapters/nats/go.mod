@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/nats-io/nats-server/v2 v2.15.3
 	github.com/nats-io/nats.go v1.56.0
-	github.com/rodrigocelsius/go-nitro/queue/v2 v2.4.4
+	github.com/rodrigocelsius/go-nitro/queue/v2 v2.4.5
 )
 
 require (

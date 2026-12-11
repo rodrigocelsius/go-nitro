@@ -2,9 +2,9 @@ module github.com/rodrigocelsius/go-nitro/adapters/log/v2
 
 go 1.26.0
 
-require github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.4
+require github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.5
 
-require github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.4 // indirect
+require github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.5 // indirect
 
 replace github.com/rodrigocelsius/go-nitro/domain/v2 => ../../domain
 
