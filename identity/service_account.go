@@ -352,6 +352,39 @@ func (id *Identity) DeleteAccount(ctx context.Context, p *Principal, confirmEmai
 	return internal(err)
 }
 
+// EndSessions revokes every session of an account, as an administrator:
+// the tokens already issued stop working at once, even where a role is
+// read from them (an operator demoted, an account suspected to be
+// compromised). The account stays active and can sign in again. It
+// returns how many sessions it revoked.
+func (id *Identity) EndSessions(ctx context.Context, accountID, reason string) (int, error) {
+	ctx, sp := span(ctx, "end_sessions")
+	defer sp.End()
+	var n int
+	err := id.store.InTx(ctx, func(ctx context.Context) error {
+		a, err := id.store.AccountByID(ctx, accountID)
+		if errors.Is(err, ErrRecordNotFound) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		now := id.now()
+		a.SessionsSince, a.UpdatedAt = now, now
+		if err := id.store.UpdateAccount(ctx, a); err != nil {
+			return err
+		}
+		if n, err = id.store.RevokeSessions(ctx, a.ID, "", RevokeEnded, now); err != nil {
+			return err
+		}
+		id.emit(ctx, Event{Type: EventLogoutAll, AccountID: a.ID, Email: a.Email, Reason: reason})
+		return nil
+	})
+	id.cache.forgetAccount(accountID)
+	id.azCache.forget(accountID)
+	return n, internal(err)
+}
+
 // DisableAccount blocks sign-in and revokes every session (admin action).
 func (id *Identity) DisableAccount(ctx context.Context, accountID string) error {
 	return id.setStatus(ctx, accountID, StatusDisabled)

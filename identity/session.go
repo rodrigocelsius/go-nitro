@@ -121,6 +121,7 @@ const (
 	RevokeRenewed       = "renewed"
 	RevokeDisabled      = "account_disabled"
 	RevokeMFAChanged    = "mfa_changed"
+	RevokeEnded         = "ended_by_admin"
 )
 
 // Active reports whether the session can still authenticate at now.

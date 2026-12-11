@@ -751,3 +751,26 @@ func TestImportTOTPKeepsTheAuthenticatorWorking(t *testing.T) {
 		t.Fatalf("enabled at %v", cr.Account.MFAEnabledAt)
 	}
 }
+
+// An administrator ends every session of an account: its tokens stop
+// working at once, and it can sign in again.
+func TestEndSessions(t *testing.T) {
+	k := identitytest.New(t, identity.Config{})
+	register(t, k, "ana@example.com")
+	a := login(t, k, "ana@example.com", identity.KindToken)
+	b := login(t, k, "ana@example.com", identity.KindToken)
+	p := principal(t, k, a)
+	if _, err := k.ID.EndSessions(ctx, "no-such-account", "demoted"); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("unknown account: %v", err)
+	}
+	n, err := k.ID.EndSessions(ctx, p.AccountID, "demoted")
+	if err != nil || n != 2 {
+		t.Fatalf("EndSessions = %d %v", n, err)
+	}
+	for _, c := range []*identity.Credentials{a, b} {
+		if _, err := k.ID.AuthenticateBearer(ctx, c.AccessToken); !errors.Is(err, identity.ErrSessionRevoked) {
+			t.Fatalf("after EndSessions: %v", err)
+		}
+	}
+	principal(t, k, login(t, k, "ana@example.com", identity.KindToken))
+}

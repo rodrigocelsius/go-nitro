@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- identity: `EndSessions` revokes every session of an account as an administrator (an operator demoted, an account
+  suspected to be compromised): tokens already issued stop working at once, also where a role is read from them,
+  and the account can sign in again.
+
 ### Security
 
 - `golang.org/x/net` 0.64.0 (GO-2026-7051, CPU in IDNA processing) and `github.com/beevik/etree` 1.7.1
