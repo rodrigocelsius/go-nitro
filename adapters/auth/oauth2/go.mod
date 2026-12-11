@@ -3,11 +3,11 @@ module github.com/rodrigocelsius/go-nitro/adapters/auth/oauth2/v2
 go 1.26.0
 
 require (
-	github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.1
+	github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.2
 	golang.org/x/oauth2 v0.38.0
 )
 
-require github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.1 // indirect
+require github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.2 // indirect
 
 replace (
 	github.com/rodrigocelsius/go-nitro/domain/v2 => ../../../domain

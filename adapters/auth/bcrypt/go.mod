@@ -3,11 +3,11 @@ module github.com/rodrigocelsius/go-nitro/adapters/auth/bcrypt/v2
 go 1.26.0
 
 require (
-	github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.1
+	github.com/rodrigocelsius/go-nitro/domain/v2 v2.4.2
 	golang.org/x/crypto v0.58.0
 )
 
-require github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.1 // indirect
+require github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.2 // indirect
 
 replace (
 	github.com/rodrigocelsius/go-nitro/domain/v2 => ../../../domain
