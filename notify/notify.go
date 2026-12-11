@@ -29,6 +29,7 @@ type Notify struct {
 	store    Store
 	channels map[ChannelName]Channel
 	resolver Resolver
+	mailFrom MailFrom
 	hooks    Hooks
 	now      func() time.Time
 	log      *slog.Logger
@@ -57,8 +58,17 @@ func WithStore(s Store) Option { return func(n *Notify) { n.store = s } }
 
 // WithMail delivers the Mail channel with s (mail.SMTP, mail.LogSender…).
 func WithMail(s mail.Sender) Option {
-	return func(n *Notify) { n.channels[Mail] = &mailChannel{sender: s} }
+	return func(n *Notify) { n.channels[Mail] = &mailChannel{sender: s, n: n} }
 }
+
+// MailFrom picks a message's sender, such as its tenant's own address
+// (m.Notification.TenantID) with the DKIM key of that domain: "" keeps the
+// sender's From, a nil DKIM leaves the message unsigned. An error is
+// retried like a failed delivery.
+type MailFrom func(ctx context.Context, m *Message) (from string, dkim *mail.DKIM, err error)
+
+// WithMailFrom sets the sender of each e-mail (see MailFrom).
+func WithMailFrom(f MailFrom) Option { return func(n *Notify) { n.mailFrom = f } }
 
 // WithChannel adds or replaces a channel (SMS, push, or the app's own).
 func WithChannel(c Channel) Option { return func(n *Notify) { n.channels[c.Name()] = c } }

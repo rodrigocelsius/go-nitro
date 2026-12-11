@@ -41,6 +41,12 @@ type Email struct {
 	// ID is a stable id (the delivery's): Message-ID is derived from it, so a
 	// retried send carries the same Message-ID.
 	ID string
+	// From overrides the sender's From ("Name <addr>" or "addr"), such as a
+	// tenant's own address; it is the envelope sender too, so the bounces
+	// and the SPF check are its domain's. "" keeps the sender's.
+	From string
+	// DKIM signs the message (RFC 6376); nil sends it unsigned.
+	DKIM *DKIM
 }
 
 // Sender delivers e-mail.
@@ -90,6 +96,16 @@ func (e Email) Check() error {
 	if hasControl(e.Subject) || hasControl(e.ToName) || hasControl(e.ID) {
 		return ErrInvalidHeader
 	}
+	if e.From != "" {
+		if _, err := parseFrom(e.From); err != nil {
+			return err
+		}
+	}
+	if e.DKIM != nil {
+		if err := e.DKIM.check(); err != nil {
+			return err
+		}
+	}
 	if e.Unsubscribe != "" {
 		u, err := url.Parse(e.Unsubscribe)
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || hasControl(e.Unsubscribe) || strings.ContainsAny(e.Unsubscribe, "<> ") {
@@ -112,7 +128,7 @@ func (l LogSender) Send(_ context.Context, e Email) error {
 	if lg == nil {
 		lg = slog.Default()
 	}
-	lg.Info("mail (not sent: no SMTP)", "to", e.To, "subject", e.Subject, "text", e.Text)
+	lg.Info("mail (not sent: no SMTP)", "to", e.To, "from", e.From, "subject", e.Subject, "text", e.Text)
 	return nil
 }
 
@@ -188,6 +204,18 @@ func (m *SMTP) sender() (*mail.Address, error) {
 	return a, nil
 }
 
+// parseFrom reads an Email.From.
+func parseFrom(s string) (*mail.Address, error) {
+	if hasControl(s) {
+		return nil, ErrInvalidHeader
+	}
+	a, err := mail.ParseAddress(s)
+	if err != nil || !ValidAddress(a.Address) || hasControl(a.Name) {
+		return nil, ErrInvalidAddress
+	}
+	return a, nil
+}
+
 func isLoopback(host string) bool {
 	if host == "localhost" {
 		return true
@@ -211,6 +239,17 @@ func (m *SMTP) Send(ctx context.Context, e Email) error {
 	from, err := m.sender()
 	if err != nil {
 		return err
+	}
+	if e.From != "" {
+		if from, err = parseFrom(e.From); err != nil {
+			return err
+		}
+	}
+	msg := Render(from, e, time.Now())
+	if e.DKIM != nil {
+		if msg, err = e.DKIM.Sign(msg, time.Now()); err != nil {
+			return err
+		}
 	}
 	timeout := m.Timeout
 	if timeout <= 0 {
@@ -263,7 +302,7 @@ func (m *SMTP) Send(ctx context.Context, e Email) error {
 	if err != nil {
 		return err
 	}
-	if _, err := w.Write(Render(from, e, time.Now())); err != nil {
+	if _, err := w.Write(msg); err != nil {
 		return err
 	}
 	if err := w.Close(); err != nil {

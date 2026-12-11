@@ -2,6 +2,8 @@ package notify_test
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"strings"
@@ -142,6 +144,55 @@ func TestSendRendersMailAndFeed(t *testing.T) {
 	}
 	if k.Events.Count(notify.EventSent) != 2 { // in-app at Send, mail at Flush
 		t.Fatalf("events %+v", k.Events.All())
+	}
+}
+
+func TestMailFromPicksTheTenantsSender(t *testing.T) {
+	_, key, _ := ed25519.GenerateKey(rand.Reader)
+	flaky := 0
+	k := kit(t, notify.WithMailFrom(func(_ context.Context, m *notify.Message) (string, *notifymail.DKIM, error) {
+		switch m.Notification.TenantID {
+		case "acme":
+			return "Acme <alerts@acme.example>", &notifymail.DKIM{Domain: "acme.example", Selector: "berth", Key: key}, nil
+		case "flaky":
+			if flaky++; flaky == 1 {
+				return "", nil, errors.New("identity is down")
+			}
+		}
+		return "", nil, nil
+	}))
+	for _, tenant := range []string{"acme", "plain"} {
+		if _, err := k.Send(bg, "security.alert", notify.To("ana"), alert{What: "x"}, notify.Tenant(tenant)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	k.Flush(t)
+	es := k.Mailer.Emails()
+	if len(es) != 2 {
+		t.Fatalf("emails %d", len(es))
+	}
+	byFrom := map[string]notifymail.Email{}
+	for _, e := range es {
+		byFrom[e.From] = e
+	}
+	if e := byFrom["Acme <alerts@acme.example>"]; e.DKIM == nil || e.DKIM.Domain != "acme.example" {
+		t.Fatalf("acme %+v", es)
+	}
+	if e, ok := byFrom[""]; !ok || e.DKIM != nil {
+		t.Fatalf("plain %+v", es)
+	}
+	// a failed lookup is retried like a failed delivery
+	if _, err := k.Send(bg, "security.alert", notify.To("bia"), alert{What: "x"}, notify.Tenant("flaky")); err != nil {
+		t.Fatal(err)
+	}
+	k.Flush(t)
+	if len(k.Mailer.Emails()) != 2 {
+		t.Fatal("sent although the sender lookup failed")
+	}
+	k.Clock.Advance(time.Minute)
+	k.Flush(t)
+	if len(k.Mailer.Emails()) != 3 {
+		t.Fatalf("not retried: %d", len(k.Mailer.Emails()))
 	}
 }
 

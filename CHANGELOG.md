@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- notify/mail: `Email.From` sends one message from another address (a tenant's own, also the envelope sender) and
+  `Email.DKIM` signs it (RFC 6376, relaxed/relaxed; rsa-sha256 or ed25519-sha256). `DKIMRecord` gives the TXT record
+  that publishes the key.
+- notify: `WithMailFrom` picks each e-mail's sender and DKIM key, such as by tenant; a failed lookup is retried like a
+  failed delivery.
+
 ## [2.4.5] - 2026-12-11
 
 ### Added

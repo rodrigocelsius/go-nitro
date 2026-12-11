@@ -9,7 +9,10 @@ import (
 )
 
 // mailChannel delivers the Mail channel through a mail.Sender.
-type mailChannel struct{ sender mail.Sender }
+type mailChannel struct {
+	sender mail.Sender
+	n      *Notify
+}
 
 func (mailChannel) Name() ChannelName { return Mail }
 
@@ -17,9 +20,17 @@ func (c *mailChannel) Deliver(ctx context.Context, m *Message) error {
 	if m.Recipient.Email == "" {
 		return Permanent(errors.New("recipient has no e-mail address"))
 	}
-	err := c.sender.Send(ctx, mail.Email{To: m.Recipient.Email, ToName: m.Recipient.Name, Subject: m.Subject,
-		Text: m.Text, HTML: m.HTML, Unsubscribe: m.Unsubscribe, ID: m.ID})
-	if errors.Is(err, mail.ErrInvalidAddress) || errors.Is(err, mail.ErrInvalidHeader) || mail.PermanentSMTP(err) {
+	e := mail.Email{To: m.Recipient.Email, ToName: m.Recipient.Name, Subject: m.Subject,
+		Text: m.Text, HTML: m.HTML, Unsubscribe: m.Unsubscribe, ID: m.ID}
+	if c.n != nil && c.n.mailFrom != nil {
+		from, dkim, err := c.n.mailFrom(ctx, m)
+		if err != nil {
+			return err
+		}
+		e.From, e.DKIM = from, dkim
+	}
+	err := c.sender.Send(ctx, e)
+	if errors.Is(err, mail.ErrInvalidAddress) || errors.Is(err, mail.ErrDKIM) || errors.Is(err, mail.ErrInvalidHeader) || mail.PermanentSMTP(err) {
 		return Permanent(err)
 	}
 	return err

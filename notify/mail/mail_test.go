@@ -2,6 +2,8 @@ package mail_test
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"errors"
 	"net/mail"
 	"strconv"
@@ -43,6 +45,34 @@ func TestSMTPStartTLSMultipart(t *testing.T) {
 	}
 	if to, _ := mail.ParseAddress(m.Header.Get("To")); to.Name != "Ana Souza" {
 		t.Fatalf("To %q", m.Header.Get("To"))
+	}
+}
+
+func TestSMTPTenantSenderAndDKIM(t *testing.T) {
+	srv := notifytest.NewSMTPServer(t, true, false)
+	s := &notifymail.SMTP{Host: "127.0.0.1", Port: srv.Port(), From: "App <no-reply@example.com>", TLSConfig: srv.ClientTLS}
+	_, key, _ := ed25519.GenerateKey(rand.Reader)
+	e := email
+	e.From, e.DKIM = "Acme Cloud <alerts@acme.example>", &notifymail.DKIM{Domain: "acme.example", Selector: "berth", Key: key}
+	if err := s.Send(ctx, e); err != nil {
+		t.Fatal(err)
+	}
+	got := srv.Messages()
+	if len(got) != 1 || got[0].From != "alerts@acme.example" {
+		t.Fatalf("envelope %+v", got)
+	}
+	m := notifytest.ParseMail(t, got[0].Data)
+	if from, _ := mail.ParseAddress(m.Header.Get("From")); from == nil || from.Address != "alerts@acme.example" || from.Name != "Acme Cloud" {
+		t.Fatalf("From %q", m.Header.Get("From"))
+	}
+	if sig := m.Header.Get("DKIM-Signature"); !strings.Contains(sig, "d=acme.example; s=berth;") || m.Header.Get("Message-Id") != "<dlv-1@acme.example>" {
+		t.Fatalf("DKIM-Signature %q, Message-ID %q", sig, m.Header.Get("Message-Id"))
+	}
+	for _, bad := range []string{"alerts@acme.example\r\nBcc: x@y.example", "not an address", "Acme <a@b>"} {
+		e.From = bad
+		if err := s.Send(ctx, e); !errors.Is(err, notifymail.ErrInvalidAddress) && !errors.Is(err, notifymail.ErrInvalidHeader) {
+			t.Fatalf("From %q: %v", e.From, err)
+		}
 	}
 }
 
