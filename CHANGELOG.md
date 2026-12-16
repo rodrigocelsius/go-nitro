@@ -17,6 +17,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   identity middleware now put the session's tenant in the request context.
 - data/adapter/sql: `WithSetLocal` (Postgres), the same as `pgx.WithSetLocal` for apps opened with `sqladapter.OpenEnv`.
 
+### Fixed
+
+- domain: `JSON[T]` and `JSONSlice[T]` (`nitro.JSON`, `nitro.StringSlice`) return the JSON text as a `string` from
+  `Value()`, not `[]byte`. With pgx in simple protocol mode (`pgbouncer=true`) a `[]byte` parameter is sent as a bytea
+  literal and Postgres rejected the insert with `invalid input syntax for type json`.
+
 ## [2.4.6] - 2026-12-11
 
 ### Added

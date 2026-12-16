@@ -15,12 +15,23 @@ import (
 //	// or: nitro.StringSlice
 type JSONSlice[T any] []T
 
-// Value implements driver.Valuer.
+// Value implements driver.Valuer. It returns the JSON text as a string, not []byte:
+// with pgx in simple protocol mode (pgbouncer=true) a []byte parameter is sent as a
+// bytea literal ('\x5b…'), which Postgres rejects as json/jsonb input.
 func (s JSONSlice[T]) Value() (driver.Value, error) {
 	if s == nil {
-		return []byte("[]"), nil
+		return "[]", nil
 	}
-	return json.Marshal([]T(s))
+	return jsonText([]T(s))
+}
+
+// jsonText marshals v and returns the JSON as a string driver value (see JSONSlice.Value).
+func jsonText(v any) (driver.Value, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	return string(b), nil
 }
 
 // Scan implements sql.Scanner.
@@ -61,9 +72,9 @@ func (j *JSON[T]) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, &j.V)
 }
 
-// Value implements driver.Valuer.
+// Value implements driver.Valuer (JSON text as a string; see JSONSlice.Value).
 func (j JSON[T]) Value() (driver.Value, error) {
-	return json.Marshal(j.V)
+	return jsonText(j.V)
 }
 
 // Scan implements sql.Scanner.

@@ -14,12 +14,12 @@ func TestJSONSlice_RoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, ok := v.([]byte)
+	str, ok := v.(string) // string, not []byte: see JSONSlice.Value
 	if !ok {
 		t.Fatalf("%T", v)
 	}
 	var out domain.StringSlice
-	if err := out.Scan(b); err != nil {
+	if err := out.Scan(str); err != nil {
 		t.Fatal(err)
 	}
 	if len(out) != 2 || out[0] != "a" {
@@ -33,7 +33,7 @@ func TestJSONSlice_NilValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(v.([]byte)) != "[]" {
+	if v != "[]" {
 		t.Fatalf("%s", v)
 	}
 	var out domain.StringSlice
@@ -70,6 +70,9 @@ func TestJSON_Object(t *testing.T) {
 	v, err := j.Value()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, ok := v.(string); !ok {
+		t.Fatalf("Value() = %T, want string", v)
 	}
 	_ = driver.Value(v)
 	var out domain.JSON[map[string]int]
