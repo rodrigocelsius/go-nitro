@@ -543,3 +543,71 @@ func (id *Identity) ResetPassword(ctx context.Context, token, password string, m
 	id.cache.forgetAccount(a.ID)
 	return nil
 }
+
+// AccountInput is an account created by the app itself (CreateAccount).
+type AccountInput struct {
+	Email    string
+	Name     string
+	Password string // checked by the password policy; empty: no password (passwordless, federated or set later)
+	// EmailVerified creates the account with the address already confirmed (the
+	// app verified it some other way); otherwise a verification e-mail is sent.
+	EmailVerified bool
+}
+
+// CreateAccount creates an account for the app's own flows (first platform
+// admin, the owner of a provisioned tenant). Unlike Register it reports a
+// taken address (ErrEmailTaken) and returns the account, so use it only
+// behind a route that is not an open sign-up. Inside a transaction of the same
+// database (sqlstore), it joins it.
+func (id *Identity) CreateAccount(ctx context.Context, in AccountInput, m Meta) (*Account, error) {
+	ctx, sp := span(ctx, "create_account")
+	defer sp.End()
+	email := NormalizeEmail(in.Email)
+	if email == "" {
+		return nil, invalidInput("a valid email address is required")
+	}
+	name, ok := normalizeName(in.Name)
+	if !ok {
+		return nil, invalidInput("name is too long or has invalid characters")
+	}
+	hash := ""
+	if in.Password != "" {
+		if err := id.cfg.Password.Check(ctx, in.Password, email, name); err != nil {
+			return nil, err
+		}
+		pw, _ := NormalizePassword(in.Password)
+		var err error
+		if hash, err = id.hasher.Hash(pw); err != nil {
+			return nil, internal(err)
+		}
+	}
+	now := id.now()
+	a := &Account{ID: newID(), Email: email, Name: name, PasswordHash: hash, Status: StatusActive, CreatedAt: now, UpdatedAt: now}
+	if in.EmailVerified {
+		a.EmailVerifiedAt = &now
+	}
+	err := id.store.InTx(ctx, func(ctx context.Context) error {
+		if err := id.store.CreateAccount(ctx, a); err != nil {
+			return err
+		}
+		if id.hooks.OnRegister != nil {
+			if err := id.hooks.OnRegister(ctx, a.clone()); err != nil {
+				return err
+			}
+		}
+		if !in.EmailVerified {
+			if err := id.sendVerification(ctx, a); err != nil {
+				return err
+			}
+		}
+		id.emit(ctx, Event{Type: EventRegistered, AccountID: a.ID, Email: a.Email, IP: m.IP, UserAgent: m.UserAgent})
+		return nil
+	})
+	if errors.Is(err, ErrDuplicateEmail) {
+		return nil, ErrEmailTaken
+	}
+	if err != nil {
+		return nil, internal(err)
+	}
+	return a.clone(), nil
+}

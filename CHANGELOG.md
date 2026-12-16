@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- identity: `CreateAccount` (an account created by the app, optionally with the e-mail already verified; reports
+  `ErrEmailTaken`) and `CreateOrgFor` (an organization owned by a given account, without a session; `OrgInput.ID`
+  presets its id). Both join a surrounding transaction of the same database, for provisioning flows.
 - data/gateway: `TxScope` (`WithTxScope`) applies per-request settings at the start of every transaction; statements
   outside `InTx` run in a short implicit transaction when the context has settings, and the SELECT cache key includes
   them, so a cached result never crosses scopes.

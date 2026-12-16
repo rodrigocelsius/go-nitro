@@ -12,6 +12,8 @@ import (
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
+
+	nitrouuid "github.com/rodrigocelsius/go-nitro/pkg/uuid/v2"
 )
 
 // Organization lifecycle errors.
@@ -72,6 +74,10 @@ func slugSuffix() string {
 type OrgInput struct {
 	Name string
 	Slug string
+	// ID presets the organization id (a UUID) for CreateOrgFor, so the app can
+	// write its own rows for the tenant in the same transaction. Empty: a new
+	// UUID v7. CreateOrgWith ignores it.
+	ID string
 }
 
 // CreateOrgWith creates an organization with the caller as its owner. A
@@ -89,6 +95,48 @@ func (id *Identity) CreateOrgWith(ctx context.Context, p *Principal, in OrgInput
 	if p.ClientID != "" {
 		return nil, ErrForbidden
 	}
+	a, err := id.account(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	if ok, retry, err := id.limiter.Allow(ctx, "org_create:"+a.ID, orgsPerHour, time.Hour); err != nil {
+		return nil, internal(err)
+	} else if !ok {
+		return nil, tooMany(retry)
+	}
+	in.ID = ""
+	return id.createOrg(ctx, a, p.SessionID, in, m)
+}
+
+// CreateOrgFor creates an organization owned by ownerAccountID without a
+// session: for the app's own flows (provisioning a tenant, a platform admin),
+// typically with WithoutOrgCreation. It is not rate limited; guard the route
+// that leads here. in.ID may preset the organization id. Inside a transaction
+// of the same database (sqlstore), it joins it.
+func (id *Identity) CreateOrgFor(ctx context.Context, ownerAccountID string, in OrgInput, m Meta) (*Organization, error) {
+	ctx, sp := span(ctx, "create_org_for")
+	defer sp.End()
+	if err := id.orgsOn(); err != nil {
+		return nil, err
+	}
+	if in.ID != "" {
+		u, err := nitrouuid.Parse(in.ID)
+		if err != nil {
+			return nil, invalidInput("id: a UUID is required")
+		}
+		in.ID = u.String()
+	}
+	a, err := id.store.AccountByID(ctx, ownerAccountID)
+	if errors.Is(err, ErrRecordNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, internal(err)
+	}
+	return id.createOrg(ctx, a, "", in, m)
+}
+
+func (id *Identity) createOrg(ctx context.Context, a *Account, sessionID string, in OrgInput, m Meta) (*Organization, error) {
 	name, err := orgName(in.Name)
 	if err != nil {
 		return nil, err
@@ -101,17 +149,12 @@ func (id *Identity) CreateOrgWith(ctx context.Context, p *Principal, in OrgInput
 	if !explicit {
 		slug = Slugify(name)
 	}
-	a, err := id.account(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	if ok, retry, err := id.limiter.Allow(ctx, "org_create:"+a.ID, orgsPerHour, time.Hour); err != nil {
-		return nil, internal(err)
-	} else if !ok {
-		return nil, tooMany(retry)
-	}
 	now := id.now()
-	o := &Organization{ID: newID(), Name: name, Slug: slug, CreatedBy: a.ID, CreatedAt: now, UpdatedAt: now}
+	oid := in.ID
+	if oid == "" {
+		oid = newID()
+	}
+	o := &Organization{ID: oid, Name: name, Slug: slug, CreatedBy: a.ID, CreatedAt: now, UpdatedAt: now}
 	for attempt := 0; ; attempt++ {
 		err = id.store.InTx(ctx, func(ctx context.Context) error {
 			if err := id.store.CreateOrg(ctx, o); err != nil {
@@ -120,7 +163,7 @@ func (id *Identity) CreateOrgWith(ctx context.Context, p *Principal, in OrgInput
 			if err := id.store.AssignRole(ctx, a.ID, id.orgs.owner, o.ID); err != nil {
 				return err
 			}
-			id.emit(ctx, Event{Type: EventOrgCreated, AccountID: a.ID, SessionID: p.SessionID, Email: a.Email, IP: m.IP, UserAgent: m.UserAgent, TenantID: o.ID, Reason: name})
+			id.emit(ctx, Event{Type: EventOrgCreated, AccountID: a.ID, SessionID: sessionID, Email: a.Email, IP: m.IP, UserAgent: m.UserAgent, TenantID: o.ID, Reason: name})
 			return nil
 		})
 		if errors.Is(err, ErrDuplicateSlug) && !explicit && attempt < 4 {

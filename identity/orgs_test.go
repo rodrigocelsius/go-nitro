@@ -636,3 +636,49 @@ func TestWithoutOrgCreation(t *testing.T) {
 		t.Fatalf("list: %d %s", r.Status, r.Raw)
 	}
 }
+
+func TestCreateAccountAndOrgFor(t *testing.T) {
+	k := newOrgKit(t, identity.Config{Development: true})
+
+	// Verified: no e-mail, logs in right away.
+	a, err := k.ID.CreateAccount(ctx, identity.AccountInput{Email: "Dona@Example.com", Name: "Dona", Password: pw, EmailVerified: true}, meta())
+	if err != nil || a.Email != "dona@example.com" || !a.EmailVerified() {
+		t.Fatalf("CreateAccount: %+v %v", a, err)
+	}
+	k.ID.Flush()
+	if n := len(k.Mailer.To("dona@example.com")); n != 0 {
+		t.Fatalf("verified account got %d e-mails", n)
+	}
+	if _, err := k.ID.CreateAccount(ctx, identity.AccountInput{Email: "dona@example.com", Name: "X", Password: pw}, meta()); !errors.Is(err, identity.ErrEmailTaken) {
+		t.Fatalf("taken: %v", err)
+	}
+	// Unverified: a verification e-mail goes out.
+	if _, err := k.ID.CreateAccount(ctx, identity.AccountInput{Email: "novo@example.com", Name: "Novo", Password: pw}, meta()); err != nil {
+		t.Fatal(err)
+	}
+	k.ID.Flush()
+	if k.Mailer.Token("novo@example.com", identity.MailVerifyEmail) == "" {
+		t.Fatal("no verification e-mail")
+	}
+
+	const preset = "0193a000-0000-7000-8000-0000000000aa"
+	o, err := k.ID.CreateOrgFor(ctx, a.ID, identity.OrgInput{Name: "Acme", ID: preset}, meta())
+	if err != nil || o.ID != preset {
+		t.Fatalf("CreateOrgFor: %+v %v", o, err)
+	}
+	if roles, _ := k.ID.RolesOf(ctx, a.ID, preset); len(roles) != 1 || roles[0] != "owner" {
+		t.Fatalf("owner roles: %v", roles)
+	}
+	if _, err := k.ID.CreateOrgFor(ctx, a.ID, identity.OrgInput{Name: "X", ID: "not-a-uuid"}, meta()); err == nil {
+		t.Fatal("invalid preset id accepted")
+	}
+	if _, err := k.ID.CreateOrgFor(ctx, "missing", identity.OrgInput{Name: "X"}, meta()); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("missing owner: %v", err)
+	}
+	// CreateOrgWith ignores a preset id.
+	p := k.relogin(t, "dona@example.com")
+	o2, err := k.ID.CreateOrgWith(ctx, p, identity.OrgInput{Name: "Beta", ID: preset}, meta())
+	if err != nil || o2.ID == preset {
+		t.Fatalf("CreateOrgWith: %+v %v", o2, err)
+	}
+}
