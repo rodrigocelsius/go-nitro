@@ -436,3 +436,13 @@ func (id *Identity) AccountByEmail(ctx context.Context, email string) (*Account,
 	}
 	return a, internal(err)
 }
+
+// AccountByID finds an account by id (admin tooling, notification
+// resolvers). ErrNotFound when there is none.
+func (id *Identity) AccountByID(ctx context.Context, accountID string) (*Account, error) {
+	a, err := id.store.AccountByID(ctx, accountID)
+	if errors.Is(err, ErrRecordNotFound) {
+		return nil, ErrNotFound
+	}
+	return a, internal(err)
+}

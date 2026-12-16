@@ -91,6 +91,12 @@ func TestOptionsAndHelpers(t *testing.T) {
 		t.Fatal("accessors")
 	}
 	a, _ := id.AccountByEmail(ctx, "a@x.com")
+	if byID, err := id.AccountByID(ctx, a.ID); err != nil || byID.Email != "a@x.com" {
+		t.Fatalf("AccountByID: %v %v", byID, err)
+	}
+	if _, err := id.AccountByID(ctx, "missing"); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("AccountByID missing: %v", err)
+	}
 	_ = id.Store().AssignRole(ctx, a.ID, "admin", "t1")
 	_ = id.Store().AssignRole(ctx, a.ID, "viewer", "")
 	if roles, _ := id.Store().RolesOf(ctx, a.ID, "t1"); len(roles) != 2 {
