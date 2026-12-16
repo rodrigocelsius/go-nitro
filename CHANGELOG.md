@@ -22,6 +22,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - domain: `JSON[T]` and `JSONSlice[T]` (`nitro.JSON`, `nitro.StringSlice`) return the JSON text as a `string` from
   `Value()`, not `[]byte`. With pgx in simple protocol mode (`pgbouncer=true`) a `[]byte` parameter is sent as a bytea
   literal and Postgres rejected the insert with `invalid input syntax for type json`.
+- data/adapter/pgx: uuid columns come back as canonical text in row maps (`Gateway.Query`, `Store.Find`, Resource
+  responses), not as `[16]byte`, which scanned into a `string` field became `"[1 162 …]"` and encoded to JSON as an
+  array of numbers.
 
 ## [2.4.6] - 2026-12-11
 

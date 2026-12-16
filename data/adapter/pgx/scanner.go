@@ -20,6 +20,7 @@ func ScanRows(rows pgx.Rows) ([]map[string]any, error) {
 		if err != nil {
 			return nil, err
 		}
+		values = normalizeValues(values)
 
 		row := make(map[string]any, len(values))
 		for i, fd := range fieldDescriptions {

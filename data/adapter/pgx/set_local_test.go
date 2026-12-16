@@ -3,6 +3,7 @@ package pgx_test
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 
 	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
@@ -107,5 +108,87 @@ func TestWithSetLocal_RowLevelSecurity(t *testing.T) {
 		if got := count(ctx); got != 0 {
 			t.Fatalf("iteration %d: setting leaked, no-tenant sees %d rows", i, got)
 		}
+	}
+}
+
+// TestJSONValues_SimpleProtocol writes nitro JSON values through the simple protocol
+// (pgbouncer=true): []byte parameters would be sent as bytea literals there.
+func TestJSONValues_SimpleProtocol(t *testing.T) {
+	dsn := os.Getenv("PG_URL")
+	if dsn == "" {
+		t.Skip("PG_URL not set; skipping integration tests")
+	}
+	ctx := context.Background()
+	for _, mode := range []string{"extended", "simple"} {
+		t.Run(mode, func(t *testing.T) {
+			d := dsn
+			if mode == "simple" {
+				d = withQuery(d, "pgbouncer=true")
+			}
+			db, err := pgxadapter.Open(ctx, d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(db.Close)
+			g := db.Gateway
+			var out string
+			err = g.InTx(ctx, func(ctx context.Context) error {
+				if _, err := g.Exec(ctx, "ddl", `CREATE TEMP TABLE nitro_json_probe (o jsonb, a jsonb, t json) ON COMMIT DROP`, nil); err != nil {
+					return err
+				}
+				if _, err := g.Exec(ctx, "insert", `INSERT INTO nitro_json_probe VALUES ($1, $2, $3)`, []any{
+					domain.JSON[map[string]any]{V: map[string]any{"n": 1, "s": "ação"}},
+					domain.StringSlice{"a", "b"},
+					domain.JSON[[]int]{V: []int{1}},
+				}); err != nil {
+					return err
+				}
+				return g.QueryRow(ctx, `SELECT o::text || a::text || t::text FROM nitro_json_probe`, nil).Scan(&out)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := `{"n": 1, "s": "ação"}["a", "b"][1]`; out != want {
+				t.Fatalf("got %s, want %s", out, want)
+			}
+		})
+	}
+}
+
+func withQuery(dsn, kv string) string {
+	if strings.Contains(dsn, "?") {
+		return dsn + "&" + kv
+	}
+	return dsn + "?" + kv
+}
+
+// TestUUIDValues_AsText reads uuid columns through the gateway (maps used by Store and
+// Resource): they must come back as canonical text, not [16]byte.
+func TestUUIDValues_AsText(t *testing.T) {
+	dsn := os.Getenv("PG_URL")
+	if dsn == "" {
+		t.Skip("PG_URL not set; skipping integration tests")
+	}
+	ctx := context.Background()
+	const id = "0193a000-0000-7000-8000-00000000000a"
+	for _, mode := range []string{"extended", "simple"} {
+		t.Run(mode, func(t *testing.T) {
+			d := dsn
+			if mode == "simple" {
+				d = withQuery(d, "pgbouncer=true")
+			}
+			db, err := pgxadapter.Open(ctx, d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(db.Close)
+			rows, err := db.Gateway.Query(ctx, `SELECT $1::uuid AS id, NULL::uuid AS vazio`, []any{id})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rows) != 1 || rows[0]["id"] != id || rows[0]["vazio"] != nil {
+				t.Fatalf("rows = %#v", rows)
+			}
+		})
 	}
 }
