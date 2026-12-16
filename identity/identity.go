@@ -46,9 +46,11 @@ type Identity struct {
 	oauth    map[string]nitro.OAuthProvider
 	webauthn WebAuthn
 	orgs     *orgsOptions
-	keyCache *apiKeyCache
-	scopes   map[string]Scope
-	brand    MailBrandFunc
+	// noOrgCreation: WithoutOrgCreation (no POST {prefix}/orgs).
+	noOrgCreation bool
+	keyCache      *apiKeyCache
+	scopes        map[string]Scope
+	brand         MailBrandFunc
 
 	dummyOnce sync.Once
 	dummyHash string

@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - domain, pkg: `TenantFrom` / `WithTenant` carry the request tenant in a `context.Context`; `TenantMiddleware` and the
   identity middleware now put the session's tenant in the request context.
 - data/adapter/sql: `WithSetLocal` (Postgres), the same as `pgx.WithSetLocal` for apps opened with `sqladapter.OpenEnv`.
+- identity: `WithoutOrgCreation()` keeps organizations on without mounting `POST {prefix}/orgs`, for apps that create
+  organizations only through their own flow (`CreateOrg` / `CreateOrgWith`).
 
 ### Fixed
 

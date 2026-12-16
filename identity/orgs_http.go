@@ -7,7 +7,9 @@ import (
 )
 
 func (id *Identity) mountOrgs(g *nitro.Group, pub, auth nitro.Handler) {
-	g.Post("/orgs", id.handle(id.hCreateOrg), auth)
+	if !id.noOrgCreation {
+		g.Post("/orgs", id.handle(id.hCreateOrg), auth)
+	}
 	g.Get("/orgs", id.handle(id.hOrgs), auth)
 	g.Get("/orgs/deleted", id.handle(id.hDeletedOrgs), auth)
 	g.Get("/orgs/:org", id.handle(id.hOrg), auth)

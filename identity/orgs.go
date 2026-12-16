@@ -70,6 +70,15 @@ func WithOrganizations(ownerRole string) Option {
 	return func(i *Identity) { i.orgs = &orgsOptions{owner: ownerRole} }
 }
 
+// WithoutOrgCreation keeps organizations on but does not mount POST
+// {prefix}/orgs: accounts cannot create one themselves. Use it when
+// organizations are created only by the app (provisioning, a platform
+// admin), through Identity.CreateOrg / CreateOrgWith. The other organization
+// routes (members, invitations, API keys) stay mounted.
+func WithoutOrgCreation() Option {
+	return func(i *Identity) { i.noOrgCreation = true }
+}
+
 func (id *Identity) validateOrgs() error {
 	if id.orgs == nil {
 		return nil

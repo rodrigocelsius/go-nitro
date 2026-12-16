@@ -609,3 +609,30 @@ func TestMiddlewarePutsSessionTenantInContext(t *testing.T) {
 		t.Fatalf("GET with session: %d %s", r.Status, r.Raw)
 	}
 }
+
+func TestWithoutOrgCreation(t *testing.T) {
+	az := authz.MustNew(orgPerms, orgRoles)
+	k := identitytest.New(t, identity.Config{Development: true}, identity.WithAuthorizer(az),
+		identity.WithOrganizations("owner"), identity.WithoutOrgCreation())
+	app := nitro.New(nitro.Config{DisableTelemetry: true})
+	k.ID.Mount(app, "/auth")
+	c := identitytest.NewClient(t, identitytest.Serve(t, app))
+	srv := &server{k: k}
+	srv.url = c.Base
+	srv.signUp(t, c, "ana@example.com")
+	c.Headers["Sec-Fetch-Site"] = "same-origin"
+	if r := c.Do("POST", "/auth/login", map[string]any{"email": "ana@example.com", "password": pw}); r.Status != 200 {
+		t.Fatalf("login: %d", r.Status)
+	}
+	if r := c.Do("POST", "/auth/orgs", map[string]any{"name": "Acme"}); r.Status != 404 && r.Status != 405 {
+		t.Fatalf("POST /auth/orgs = %d, want 404/405 %s", r.Status, r.Raw)
+	}
+	// The app still creates organizations, and the other routes stay mounted.
+	ana := principal(t, k, login(t, k, "ana@example.com", identity.KindToken))
+	if _, err := k.ID.CreateOrg(ctx, ana, "Acme", meta()); err != nil {
+		t.Fatal(err)
+	}
+	if r := c.Do("GET", "/auth/orgs", nil); r.Status != 200 || len(r.Body["orgs"].([]any)) != 1 {
+		t.Fatalf("list: %d %s", r.Status, r.Raw)
+	}
+}
