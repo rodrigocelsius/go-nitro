@@ -22,6 +22,9 @@ type Gateway struct {
 	// root is set on gateways pinned to a transaction (Pin): the database
 	// whose ambient transactions this gateway joins.
 	root *Gateway
+
+	// scope applies per-request settings inside every transaction (TxScope).
+	scope *TxScope
 }
 
 // Config configures the Gateway.
@@ -45,6 +48,10 @@ type Config struct {
 	// SlowQuery: successful queries log at DEBUG; at or above this duration
 	// they log at WARN ("db slow query"). Default NITRO_DB_SLOW_MS or 200ms.
 	SlowQuery time.Duration
+
+	// TxScope applies per-request settings (e.g. the tenant for row level
+	// security) inside every transaction. See TxScope.
+	TxScope *TxScope
 }
 
 // Option is a functional configuration option.
@@ -136,6 +143,7 @@ func New(executor SQLExecutor, opts ...Option) *Gateway {
 		cache:    cfg.Cache,
 		cacheTTL: ttl,
 		slow:     cfg.SlowQuery,
+		scope:    cfg.TxScope,
 	}
 }
 

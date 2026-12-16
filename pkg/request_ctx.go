@@ -29,3 +29,14 @@ func RequestFrom(ctx context.Context) (*Ctx, bool) {
 	fc, ok := dc.AdapterData.(*Ctx)
 	return fc, ok && fc != nil
 }
+
+// TenantFrom returns the request tenant bound to ctx (set by TenantMiddleware,
+// a Resource hook context or WithTenant), "" when there is none. Use it where
+// only a context.Context arrives, such as use cases and pgx.WithSetLocal.
+func TenantFrom(ctx context.Context) string { return domain.TenantFrom(ctx) }
+
+// WithTenant returns ctx carrying tenantID, for work outside a request (jobs,
+// workers, tests) that must run as one tenant.
+func WithTenant(ctx context.Context, tenantID string) context.Context {
+	return domain.WithTenant(ctx, tenantID)
+}

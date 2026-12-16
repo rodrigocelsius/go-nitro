@@ -63,6 +63,8 @@ func (g *Gateway) inTx(ctx context.Context) bool {
 // transaction. A nested InTx on the same database joins the outer one (no
 // savepoint): the outermost call commits or rolls back.
 //
+// With a TxScope, its Setup runs first on the new transaction.
+//
 // fn returning an error or panicking rolls back; transient failures
 // (serialization / deadlock, see domain.IsRetryable) are returned as
 // *domain.TxConflictError so callers (and Resource → HTTP 409) can retry.
@@ -80,13 +82,9 @@ func (g *Gateway) InTx(ctx context.Context, fn func(ctx context.Context) error) 
 		return fn(ctx) // join the enclosing transaction
 	}
 	root := g.rootGateway()
-	beginner, ok := root.executor.(TxBeginner)
-	if !ok {
-		return ErrNoTxSupport
-	}
-	tx, err := beginner.BeginTx(ctx)
+	tx, err := g.begin(ctx)
 	if err != nil {
-		return fmt.Errorf("gateway: begin: %w", err)
+		return err
 	}
 	txCtx, scope, owner := domain.BeginTxScope(ctx)
 	txCtx = context.WithValue(txCtx, txKey{root}, tx)

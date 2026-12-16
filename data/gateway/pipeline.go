@@ -24,7 +24,7 @@ func (g *Gateway) Query(ctx context.Context, sql string, args []any) ([]map[stri
 	if useCache {
 		table = selectCacheTable(sql)
 		if table != "" {
-			key := selectKeyPrefix + table + ":" + queryHash(sql, args)
+			key := selectKeyPrefix + table + ":" + g.selectHash(ctx, sql, args)
 			var cached []map[string]any
 			if err := g.cache.Get(key, &cached); err == nil && cached != nil {
 				g.logQuery("select", 0, len(cached), true, len(args))
@@ -40,41 +40,41 @@ func (g *Gateway) Query(ctx context.Context, sql string, args []any) ([]map[stri
 		defer span.End()
 	}
 
-	rows, err := g.exec(ctx).Query(ctx, sql, args)
-	duration := time.Since(start)
-	if err != nil {
-		g.recordError(span, "select", duration, err)
-		return nil, err
-	}
-	defer rows.Close()
-
-	cols := rows.Columns()
 	var results []map[string]any
-	for rows.Next() {
-		values, err := rows.Values()
+	err := g.scoped(ctx, func(ctx context.Context) error {
+		rows, err := g.exec(ctx).Query(ctx, sql, args)
 		if err != nil {
-			g.recordError(span, "select", time.Since(start), err)
-			return nil, err
+			return err
 		}
-		row := make(map[string]any, len(values))
-		for i, name := range cols {
-			if i < len(values) {
-				row[name] = values[i]
+		defer rows.Close()
+
+		cols := rows.Columns()
+		for rows.Next() {
+			values, err := rows.Values()
+			if err != nil {
+				return err
 			}
+			row := make(map[string]any, len(values))
+			for i, name := range cols {
+				if i < len(values) {
+					row[name] = values[i]
+				}
+			}
+			results = append(results, row)
 		}
-		results = append(results, row)
-	}
-	if err := rows.Err(); err != nil {
+		return rows.Err()
+	})
+	if err != nil {
 		g.recordError(span, "select", time.Since(start), err)
 		return nil, err
 	}
 
-	duration = time.Since(start)
+	duration := time.Since(start)
 	g.recordMetrics("select", duration, len(results), false)
 	g.logQuery("select", duration, len(results), false, len(args))
 
 	if useCache && table != "" {
-		_ = g.cache.Set(selectKeyPrefix+table+":"+queryHash(sql, args), results, g.selectTTL())
+		_ = g.cache.Set(selectKeyPrefix+table+":"+g.selectHash(ctx, sql, args), results, g.selectTTL())
 	}
 
 	return results, nil
@@ -92,7 +92,20 @@ func (g *Gateway) QueryCursor(ctx context.Context, sql string, args []any) (Rows
 		span.SetAttribute("db.args_count", len(args))
 		defer span.End()
 	}
-	return g.exec(ctx).Query(ctx, sql, args)
+	if !g.implicitTx(ctx) {
+		return g.exec(ctx).Query(ctx, sql, args)
+	}
+	// Implicit transaction: committed when the caller closes the cursor.
+	tx, err := g.begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, sql, args)
+	if err != nil {
+		_ = tx.Rollback(ctx)
+		return nil, err
+	}
+	return &txRows{Rows: rows, ctx: ctx, tx: tx}, nil
 }
 
 // Exec runs INSERT/UPDATE/DELETE and returns rows affected.
@@ -106,14 +119,21 @@ func (g *Gateway) Exec(ctx context.Context, operation, sql string, args []any) (
 		defer span.End()
 	}
 
-	tag, err := g.exec(ctx).Exec(ctx, sql, args)
+	var n int64
+	err := g.scoped(ctx, func(ctx context.Context) error {
+		tag, err := g.exec(ctx).Exec(ctx, sql, args)
+		if err != nil {
+			return err
+		}
+		n = tag.RowsAffected()
+		return nil
+	})
 	duration := time.Since(start)
 	if err != nil {
 		g.recordError(span, operation, duration, err)
 		return 0, err
 	}
 
-	n := tag.RowsAffected()
 	g.recordMetrics(operation, duration, int(n), false)
 	g.logQuery(operation, duration, int(n), false, len(args))
 
@@ -132,14 +152,19 @@ func (g *Gateway) Exec(ctx context.Context, operation, sql string, args []any) (
 // QueryRow runs a single-row query with the same observability.
 // The span starts at Scan (pgx is lazy) so it is not orphaned if Scan is never called.
 func (g *Gateway) QueryRow(ctx context.Context, sql string, args []any) Row {
-	return &observedRow{
+	o := &observedRow{
 		g:     g,
 		ctx:   ctx,
 		sql:   sql,
 		args:  args,
 		start: time.Now(),
-		row:   g.exec(ctx).QueryRow(ctx, sql, args),
 	}
+	// With scope settings outside a transaction the row is fetched in Scan,
+	// inside an implicit transaction.
+	if !g.implicitTx(ctx) {
+		o.row = g.exec(ctx).QueryRow(ctx, sql, args)
+	}
+	return o
 }
 
 type observedRow struct {
@@ -158,7 +183,14 @@ func (o *observedRow) Scan(dest ...any) error {
 		span.SetAttribute("db.args_count", len(o.args))
 		defer span.End()
 	}
-	err := o.row.Scan(dest...)
+	var err error
+	if o.row != nil {
+		err = o.row.Scan(dest...)
+	} else {
+		err = o.g.InTx(o.ctx, func(ctx context.Context) error {
+			return o.g.exec(ctx).QueryRow(ctx, o.sql, o.args).Scan(dest...)
+		})
+	}
 	duration := time.Since(o.start)
 	if err != nil {
 		o.g.recordError(span, "query_row", duration, err)

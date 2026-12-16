@@ -61,6 +61,30 @@ app.Resource(&Order{}, store) // list filter, get/update/delete check, create st
 
 Or use `OwnerCheck` for user-owned rows (Get/Update/Delete only — not List).
 
+3. Defense in depth — **Postgres row level security** keyed by the request tenant. `TenantMiddleware` puts the tenant in
+   the request context (`nitro.TenantFrom(ctx)`), and `pgx.WithSetLocal` runs `set_config(…, true)` at the start of
+   every transaction; statements outside `InTx` run in a short implicit transaction, so none runs without the setting.
+   Safe with PgBouncer in transaction mode; the SELECT cache is partitioned by the setting.
+
+```go
+db, err := sqladapter.OpenEnv(ctx, sqladapter.WithSetLocal(func(ctx context.Context) map[string]string {
+    return map[string]string{"app.tenant_id": nitro.TenantFrom(ctx)}
+}))
+```
+
+```sql
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE orders FORCE ROW LEVEL SECURITY;   -- the table owner obeys it too
+CREATE POLICY tenant ON orders
+  USING      (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+```
+
+   Connect the app with a role that is neither superuser nor `BYPASSRLS`. Keep `NULLIF`: on a pooled connection that
+   has seen the setting, `current_setting(name, true)` returns `''` (not `NULL`) after the transaction ends. Without a
+   tenant the policy fails closed (zero rows, writes refused). Other settings work the same way; the generic hook is
+   `gateway.TxScope` (`gateway.WithTxScope`).
+
 ## Do / Don't
 
 | Do | Don't |

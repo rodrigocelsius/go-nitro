@@ -73,8 +73,14 @@ func TenantMiddleware(cfg ...TenantConfig) domain.Handler {
 				fc.SetTenantID(id)
 			}
 		}
-		if require && fc.TenantID() == "" {
+		id = fc.TenantID()
+		if require && id == "" {
 			return &domain.UnauthorizedError{Message: "missing tenant"}
+		}
+		if id != "" {
+			// Code that only gets a context.Context (use cases, stores,
+			// gateway.TxScope) reads it with domain.TenantFrom.
+			fc.SetRequestContext(domain.WithTenant(fc.RequestContext(), id))
 		}
 		return nil
 	}

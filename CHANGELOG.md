@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- data/gateway: `TxScope` (`WithTxScope`) applies per-request settings at the start of every transaction; statements
+  outside `InTx` run in a short implicit transaction when the context has settings, and the SELECT cache key includes
+  them, so a cached result never crosses scopes.
+- data/adapter/pgx: `WithSetLocal` / `SetLocalScope` bind Postgres settings with `set_config(…, true)` through
+  `TxScope`, for row level security per tenant; safe with PgBouncer in transaction mode.
+- domain, pkg: `TenantFrom` / `WithTenant` carry the request tenant in a `context.Context`; `TenantMiddleware` now puts
+  the resolved tenant in the request context.
+
 ## [2.4.6] - 2026-12-11
 
 ### Added
