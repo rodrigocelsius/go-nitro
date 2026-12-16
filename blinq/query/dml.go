@@ -91,9 +91,20 @@ func (q Query) Chunk(n int) Query {
 	return q
 }
 
-// OnConflict sets ON CONFLICT columns (upsert).
+// promoteUpsert turns an InsertInto into an upsert once a conflict clause is
+// set: the INSERT compiler has no ON CONFLICT, so the clause was dropped
+// silently and the statement failed on the first duplicate.
+func (q *Query) promoteUpsert() {
+	if q.ast.Kind == expr.KindInsert {
+		q.ast.Kind = expr.KindUpsert
+	}
+}
+
+// OnConflict sets ON CONFLICT columns (upsert). On an InsertInto it turns the
+// query into an upsert, the same as UpsertInto.
 func (q Query) OnConflict(cols ...expr.FieldRef) Query {
 	q = q.clone()
+	q.promoteUpsert()
 	if q.ast.Conflict == nil {
 		q.ast.Conflict = &expr.ConflictClause{}
 	}
@@ -107,6 +118,7 @@ func (q Query) OnConflict(cols ...expr.FieldRef) Query {
 // DoNothing sets ON CONFLICT DO NOTHING.
 func (q Query) DoNothing() Query {
 	q = q.clone()
+	q.promoteUpsert()
 	if q.ast.Conflict == nil {
 		q.ast.Conflict = &expr.ConflictClause{}
 	}
@@ -118,6 +130,7 @@ func (q Query) DoNothing() Query {
 // DoUpdate sets ON CONFLICT DO UPDATE SET …
 func (q Query) DoUpdate(sets ...expr.Assignment) Query {
 	q = q.clone()
+	q.promoteUpsert()
 	if q.ast.Conflict == nil {
 		q.ast.Conflict = &expr.ConflictClause{}
 	}

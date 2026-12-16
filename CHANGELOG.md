@@ -25,6 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - data/adapter/pgx: uuid columns come back as canonical text in row maps (`Gateway.Query`, `Store.Find`, Resource
   responses), not as `[16]byte`, which scanned into a `string` field became `"[1 162 …]"` and encoded to JSON as an
   array of numbers.
+- blinq/query: `OnConflict`, `DoNothing` and `DoUpdate` on an `InsertInto` turn it into an upsert, as `UpsertInto`. The
+  INSERT compiler has no conflict clause, so it was dropped silently and the statement failed on the first duplicate.
 
 ## [2.4.6] - 2026-12-11
 

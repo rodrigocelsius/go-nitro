@@ -101,6 +101,22 @@ func TestCompile_UpsertDoNothing(t *testing.T) {
 	}
 }
 
+// InsertInto + OnConflict compiles as an upsert (the clause used to be dropped).
+func TestCompile_InsertIntoOnConflict(t *testing.T) {
+	ent := field.Entity{Name: "users"}
+	email := field.Col[string]("users", "email")
+	q := query.InsertInto(ent).
+		Values(email.Set("a@b.c")).
+		OnConflict(email.Ref()).
+		DoNothing()
+
+	got, _ := compile(q)
+	want := "INSERT INTO \"users\" (\"email\") VALUES ($1) ON CONFLICT (\"email\") DO NOTHING RETURNING *"
+	if got != want {
+		t.Fatalf("SQL:\ngot:  %q\nwant: %q", got, want)
+	}
+}
+
 func TestCompile_BulkInsert(t *testing.T) {
 	ent := field.Entity{Name: "users"}
 	name := field.Col[string]("users", "name")
