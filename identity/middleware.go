@@ -182,7 +182,7 @@ func (id *Identity) setPrincipal(c *nitro.Ctx, p *Principal) {
 			authz.Attach(c, id.az)
 			authz.Set(c, id.az.PermissionSubject("api_key:"+p.APIKeyID, p.TenantID, p.Permissions))
 		}
-		c.SetRequestContext(context.WithValue(c.RequestContext(), principalCtxKey{}, p))
+		c.SetRequestContext(context.WithValue(domain.WithTenant(c.RequestContext(), p.TenantID), principalCtxKey{}, p))
 		return
 	}
 	c.Set("claims", &domain.Claims{UserID: p.AccountID, Email: p.Email, Roles: p.Roles, TenantID: p.TenantID})
@@ -193,10 +193,14 @@ func (id *Identity) setPrincipal(c *nitro.Ctx, p *Principal) {
 	if id.az != nil {
 		authz.Attach(c, id.az)
 	}
+	reqCtx := c.RequestContext()
 	if p.TenantID != "" {
 		c.Set("tenant_id", p.TenantID)
+		// Code that only gets a context.Context (stores, pgx.WithSetLocal)
+		// reads it with domain.TenantFrom / nitro.TenantFrom.
+		reqCtx = domain.WithTenant(reqCtx, p.TenantID)
 	}
-	c.SetRequestContext(context.WithValue(c.RequestContext(), principalCtxKey{}, p))
+	c.SetRequestContext(context.WithValue(reqCtx, principalCtxKey{}, p))
 }
 
 // sameOrigin implements cross-origin protection for cookie-authenticated

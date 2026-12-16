@@ -13,8 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   them, so a cached result never crosses scopes.
 - data/adapter/pgx: `WithSetLocal` / `SetLocalScope` bind Postgres settings with `set_config(…, true)` through
   `TxScope`, for row level security per tenant; safe with PgBouncer in transaction mode.
-- domain, pkg: `TenantFrom` / `WithTenant` carry the request tenant in a `context.Context`; `TenantMiddleware` now puts
-  the resolved tenant in the request context.
+- domain, pkg: `TenantFrom` / `WithTenant` carry the request tenant in a `context.Context`; `TenantMiddleware` and the
+  identity middleware now put the session's tenant in the request context.
+- data/adapter/sql: `WithSetLocal` (Postgres), the same as `pgx.WithSetLocal` for apps opened with `sqladapter.OpenEnv`.
 
 ## [2.4.6] - 2026-12-11
 

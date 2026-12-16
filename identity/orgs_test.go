@@ -288,7 +288,9 @@ func newOrgServer(t *testing.T) (*orgKit, *identitytest.Client) {
 	api := app.Group("/api", k.ID.Middleware())
 	api.Get("/posts", func(c *nitro.Ctx) error {
 		p := identity.PrincipalFrom(c)
-		return c.OK(nitro.Map{"tenant": c.TenantID(), "key": p.APIKeyID, "user": c.UserID()})
+		// A wrapped context still carries the tenant (pgx.WithSetLocal, use cases).
+		wrapped := context.WithValue(context.Context(c), struct{}{}, 1)
+		return c.OK(nitro.Map{"tenant": c.TenantID(), "ctx_tenant": nitro.TenantFrom(wrapped), "key": p.APIKeyID, "user": c.UserID()})
 	}, authz.Can("posts.read"))
 	api.Post("/posts", okHandler, authz.Can("posts.write"))
 	return k, identitytest.NewClient(t, identitytest.Serve(t, app))
@@ -320,7 +322,7 @@ func TestAPIKeys(t *testing.T) {
 	// The key works on app routes, with its permissions only.
 	auth := []string{"Authorization", "Bearer " + key.Secret}
 	r := c.Do("GET", "/api/posts", nil, auth...)
-	if r.Status != 200 || r.Str("tenant") != o.ID || r.Str("key") != key.ID || r.Str("user") != "" {
+	if r.Status != 200 || r.Str("tenant") != o.ID || r.Str("ctx_tenant") != o.ID || r.Str("key") != key.ID || r.Str("user") != "" {
 		t.Fatalf("GET with key: %d %s", r.Status, r.Raw)
 	}
 	if r := c.Do("POST", "/api/posts", nil, auth...); r.Status != 403 {
@@ -588,5 +590,22 @@ func TestInvitationMailBrand(t *testing.T) {
 	k.inviteToken(t, ana, o.ID, "dan@example.com", "member")
 	if m := k.Mailer.To("dan@example.com", identity.MailInvitation)[0]; !strings.HasPrefix(m.Link, "https://app.test/") || strings.Contains(m.Text, "Reseller") {
 		t.Fatalf("%+v", m)
+	}
+}
+
+func TestMiddlewarePutsSessionTenantInContext(t *testing.T) {
+	k, c := newOrgServer(t)
+	ana := k.user(t, "ana@example.com")
+	o, err := k.ID.CreateOrg(ctx, ana, "Acme", meta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cr, err := k.ID.SwitchTenant(ctx, k.relogin(t, "ana@example.com"), o.ID, meta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := c.Do("GET", "/api/posts", nil, "Authorization", "Bearer "+cr.AccessToken)
+	if r.Status != 200 || r.Str("tenant") != o.ID || r.Str("ctx_tenant") != o.ID {
+		t.Fatalf("GET with session: %d %s", r.Status, r.Raw)
 	}
 }
