@@ -55,6 +55,25 @@ func (d *DB) InTx(ctx context.Context, fn func(ctx context.Context) error) error
 	return gw.InTx(ctx, fn)
 }
 
+// InScope runs fn with the TxScope settings of ctx (WithSetLocal) in effect:
+// InTx outside a transaction; inside one it switches the open transaction to
+// the settings of ctx for fn and back afterwards (gateway.Gateway.InScope).
+// For hooks that run in a transaction opened without the tenant:
+//
+//	err := db.InScope(nitro.WithTenant(ctx, tenantID), func(ctx context.Context) error {
+//	    _, err := members.Insert(ctx, &m)
+//	    return err
+//	})
+func (d *DB) InScope(ctx context.Context, fn func(ctx context.Context) error) error {
+	if d == nil || d.Gateway() == nil {
+		return fmt.Errorf("sqladapter: InScope on nil DB")
+	}
+	if ctx != nil && domain.InTx(ctx) {
+		return d.Gateway().InScope(ctx, fn)
+	}
+	return d.InTx(ctx, func(ctx context.Context) error { return fn(ctx) })
+}
+
 // InTxRetry is InTx retried up to attempts times (with exponential backoff
 // from 50ms) when the transaction fails with a retryable error. fn must be
 // safe to re-run: side effects belong in domain.AfterCommit.

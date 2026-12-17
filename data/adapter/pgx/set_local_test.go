@@ -192,3 +192,76 @@ func TestUUIDValues_AsText(t *testing.T) {
 		})
 	}
 }
+
+// TestInScope_SwitchesTenantInsideAnOpenTransaction: a transaction opened
+// without a tenant (as a library's own) writes a tenant row through InScope,
+// and the tenant is cleared again for the rest of the transaction.
+func TestInScope_SwitchesTenantInsideAnOpenTransaction(t *testing.T) {
+	dsn := os.Getenv("PG_URL")
+	if dsn == "" {
+		t.Skip("PG_URL not set; skipping integration tests")
+	}
+	ctx := context.Background()
+	db, err := pgxadapter.Open(ctx, dsn, pgxadapter.WithSetLocal(func(ctx context.Context) map[string]string {
+		return map[string]string{"app.tenant_id": domain.TenantFrom(ctx)}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	g := db.Gateway
+	for _, s := range []string{
+		`DROP TABLE IF EXISTS nitro_scope_probe`,
+		`CREATE TABLE nitro_scope_probe (tenant_id uuid NOT NULL, name text NOT NULL)`,
+		`ALTER TABLE nitro_scope_probe ENABLE ROW LEVEL SECURITY`,
+		`ALTER TABLE nitro_scope_probe FORCE ROW LEVEL SECURITY`,
+		`CREATE POLICY tenant ON nitro_scope_probe
+		   USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+		   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)`,
+	} {
+		if _, err := g.Exec(ctx, "ddl", s, nil); err != nil {
+			t.Fatal(s, err)
+		}
+	}
+	t.Cleanup(func() { _, _ = g.Exec(context.Background(), "ddl", `DROP TABLE IF EXISTS nitro_scope_probe`, nil) })
+
+	const ta = "00000000-0000-7000-8000-00000000000a"
+	tenant := func(ctx context.Context) string {
+		var v string
+		if err := g.QueryRow(ctx, `SELECT coalesce(current_setting('app.tenant_id', true), '')`, nil).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	err = g.InTx(ctx, func(ctx context.Context) error {
+		if _, err := g.Exec(ctx, "insert", `INSERT INTO nitro_scope_probe VALUES ($1, 'x')`, []any{ta}); err == nil {
+			t.Fatal("insert without tenant passed the policy")
+		}
+		return nil
+	})
+	if err == nil {
+		t.Fatal("the failed insert should abort the transaction")
+	}
+	err = g.InTx(ctx, func(ctx context.Context) error {
+		if err := g.InScope(domain.WithTenant(ctx, ta), func(ctx context.Context) error {
+			if got := tenant(ctx); got != ta {
+				t.Fatalf("tenant inside InScope = %q", got)
+			}
+			_, err := g.Exec(ctx, "insert", `INSERT INTO nitro_scope_probe VALUES ($1, 'a1')`, []any{ta})
+			return err
+		}); err != nil {
+			return err
+		}
+		if got := tenant(ctx); got != "" {
+			t.Fatalf("tenant after InScope = %q, want cleared", got)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := g.QueryRow(domain.WithTenant(ctx, ta), `SELECT count(*) FROM nitro_scope_probe`, nil).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("tenant A rows = %d (%v), want 1", n, err)
+	}
+}

@@ -32,6 +32,10 @@ import (
 //
 // Use NULLIF in policies: on a pooled connection that has seen the setting,
 // current_setting(name, true) returns ” (not NULL) once the transaction ends.
+//
+// Return every name even when its value is empty: Gateway.InScope switches a
+// transaction that is already open to the settings of another ctx and back,
+// and a name left out would keep its previous value.
 func WithSetLocal(settings func(ctx context.Context) map[string]string) gateway.Option {
 	return gateway.WithTxScope(SetLocalScope(settings))
 }
@@ -53,6 +57,33 @@ func SetLocalScope(settings func(ctx context.Context) map[string]string) gateway
 		}
 		return out
 	}
+	// all returns every setting of ctx, empty values included (Switch clears them).
+	all := func(ctx context.Context) []string {
+		m := settings(ctx)
+		names := make([]string, 0, len(m))
+		for k := range m {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		out := make([]string, 0, 2*len(names))
+		for _, k := range names {
+			out = append(out, k, m[k])
+		}
+		return out
+	}
+	apply := func(ctx context.Context, tx gateway.SQLExecutor, p []string) error {
+		if len(p) == 0 {
+			return nil
+		}
+		calls := make([]string, 0, len(p)/2)
+		args := make([]any, 0, len(p))
+		for i := 0; i < len(p); i += 2 {
+			calls = append(calls, fmt.Sprintf("set_config($%d, $%d, true)", i+1, i+2))
+			args = append(args, p[i], p[i+1])
+		}
+		_, err := tx.Exec(ctx, "SELECT "+strings.Join(calls, ", "), args)
+		return err
+	}
 	return gateway.TxScope{
 		Key: func(ctx context.Context) string {
 			p := pairs(ctx)
@@ -62,18 +93,13 @@ func SetLocalScope(settings func(ctx context.Context) map[string]string) gateway
 			return strings.Join(p, "\x00")
 		},
 		Setup: func(ctx context.Context, tx gateway.SQLExecutor) error {
-			p := pairs(ctx)
-			if len(p) == 0 {
-				return nil
-			}
-			calls := make([]string, 0, len(p)/2)
-			args := make([]any, 0, len(p))
-			for i := 0; i < len(p); i += 2 {
-				calls = append(calls, fmt.Sprintf("set_config($%d, $%d, true)", i+1, i+2))
-				args = append(args, p[i], p[i+1])
-			}
-			_, err := tx.Exec(ctx, "SELECT "+strings.Join(calls, ", "), args)
-			return err
+			return apply(ctx, tx, pairs(ctx))
+		},
+		// Switch sets every name settings returns, the empty ones to '' (cleared
+		// for current_setting(name, true) and NULLIF), so settings must return
+		// all its names even when their values are empty.
+		Switch: func(ctx context.Context, tx gateway.SQLExecutor) error {
+			return apply(ctx, tx, all(ctx))
 		},
 	}
 }

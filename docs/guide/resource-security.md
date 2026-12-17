@@ -85,6 +85,17 @@ CREATE POLICY tenant ON orders
    tenant the policy fails closed (zero rows, writes refused). Other settings work the same way; the generic hook is
    `gateway.TxScope` (`gateway.WithTxScope`).
 
+   Code that runs in a transaction opened without the tenant (a library hook such as identity's `OnEventTx`) switches
+   it with `db.InScope`: the settings of the ctx apply for fn and the previous ones come back afterwards. Return every
+   setting name from the `WithSetLocal` function, even empty, so the switch back clears it.
+
+```go
+err := db.InScope(nitro.WithTenant(ctx, e.TenantID), func(ctx context.Context) error {
+    _, err := members.Insert(ctx, &m)
+    return err
+})
+```
+
 ## Do / Don't
 
 | Do | Don't |

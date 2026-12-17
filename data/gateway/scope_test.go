@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -170,5 +171,74 @@ func TestTxScope_SelectCacheIsPartitionedByScope(t *testing.T) {
 	_, _ = g.Query(b, sql, nil)
 	if pool.begins != 4 {
 		t.Fatalf("after write: begins=%d, want 4 (B re-read)", pool.begins)
+	}
+}
+
+// switchingScope records Switch calls (the key switched to) next to Setup.
+func switchingScope(setups, switches *[]string) TxScope {
+	key := func(ctx context.Context) string { v, _ := ctx.Value(scopeKeyT{}).(string); return v }
+	return TxScope{
+		Key: key,
+		Setup: func(ctx context.Context, tx SQLExecutor) error {
+			*setups = append(*setups, key(ctx))
+			return nil
+		},
+		Switch: func(ctx context.Context, tx SQLExecutor) error {
+			*switches = append(*switches, key(ctx))
+			return nil
+		},
+	}
+}
+
+func TestInScope_SwitchesAnOpenTransactionAndRestores(t *testing.T) {
+	pool := &txTestExec{name: "pool"}
+	var setups, switches []string
+	g := New(pool, DisableObservability(), WithTxScope(switchingScope(&setups, &switches)))
+	boom := errors.New("boom")
+
+	err := g.InTx(context.Background(), func(ctx context.Context) error { // opened without settings
+		if err := g.InScope(withScope(ctx, "t1"), func(ctx context.Context) error {
+			// Nested InScope with the same settings: no switch.
+			return g.InScope(ctx, func(context.Context) error { return nil })
+		}); err != nil {
+			return err
+		}
+		if err := g.InScope(withScope(ctx, "t2"), func(context.Context) error { return boom }); !errors.Is(err, boom) {
+			t.Fatalf("fn error not returned: %v", err)
+		}
+		return g.InScope(ctx, func(context.Context) error { return nil }) // same as the tx: no switch
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"t1", "", "t2", ""}
+	if len(setups) != 0 || strings.Join(switches, ",") != strings.Join(want, ",") {
+		t.Fatalf("setups=%v switches=%v, want %v", setups, switches, want)
+	}
+	if pool.begins != 1 {
+		t.Fatalf("begins=%d", pool.begins)
+	}
+
+	// Outside a transaction InScope is InTx (Setup, no Switch).
+	switches = nil
+	if err := g.InScope(withScope(context.Background(), "t3"), func(context.Context) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if len(switches) != 0 || len(setups) != 1 || setups[0] != "t3" || pool.begins != 2 {
+		t.Fatalf("setups=%v switches=%v begins=%d", setups, switches, pool.begins)
+	}
+}
+
+func TestInScope_WithoutSwitchRefusesToChangeAnOpenTransaction(t *testing.T) {
+	pool := &txTestExec{name: "pool"}
+	var setups []string
+	var onTx []SQLExecutor
+	g := New(pool, DisableObservability(), WithTxScope(recordingScope(&setups, &onTx, nil)))
+	ran := false
+	err := g.InTx(context.Background(), func(ctx context.Context) error {
+		return g.InScope(withScope(ctx, "t1"), func(context.Context) error { ran = true; return nil })
+	})
+	if !errors.Is(err, ErrScopeSwitch) || ran {
+		t.Fatalf("err=%v ran=%v", err, ran)
 	}
 }

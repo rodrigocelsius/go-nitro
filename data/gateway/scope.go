@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -32,6 +33,68 @@ type TxScope struct {
 	Key func(ctx context.Context) string
 	// Setup applies the settings on tx (e.g. SELECT set_config(…, true)).
 	Setup func(ctx context.Context, tx SQLExecutor) error
+	// Switch replaces the settings of a transaction that is already open with
+	// those of ctx, clearing any that ctx does not have (Gateway.InScope).
+	// Optional: without it InScope refuses to change the settings of an open
+	// transaction.
+	Switch func(ctx context.Context, tx SQLExecutor) error
+}
+
+// ErrScopeSwitch is returned by InScope when the settings of an open
+// transaction must change and the TxScope has no Switch.
+var ErrScopeSwitch = errors.New("gateway: TxScope cannot switch the settings of an open transaction (no Switch)")
+
+// scopeCtxKey holds, in a transaction's ctx, the ctx whose scope settings are
+// active on that transaction.
+type scopeCtxKey struct{ root *Gateway }
+
+// InScope runs fn with the TxScope settings of ctx in effect.
+//
+// Outside a transaction it is InTx. Inside one it applies the settings of ctx
+// on that transaction (TxScope.Switch), runs fn and then restores the settings
+// the transaction had before, whether fn fails or not. This is for code that
+// runs in a transaction opened by someone else without the request's
+// settings, such as a hook of a library that must write rows protected by
+// row level security:
+//
+//	identity.OnEventTx(func(ctx context.Context, e identity.Event) error {
+//	    return db.Gateway().InScope(nitro.WithTenant(ctx, e.TenantID), func(ctx context.Context) error {
+//	        _, err := members.Insert(ctx, &m) // runs with app.tenant_id = e.TenantID
+//	        return err
+//	    })
+//	})
+//
+// Without a TxScope, or when the settings do not change, fn runs as is.
+func (g *Gateway) InScope(ctx context.Context, fn func(ctx context.Context) error) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if !g.inTx(ctx) {
+		return g.InTx(ctx, fn)
+	}
+	if g.scope == nil {
+		return fn(ctx)
+	}
+	root := g.rootGateway()
+	prev, _ := ctx.Value(scopeCtxKey{root}).(context.Context)
+	if prev == nil {
+		prev = context.Background()
+	}
+	if g.scopeKey(ctx) == g.scopeKey(prev) {
+		return fn(ctx)
+	}
+	if g.scope.Switch == nil {
+		return ErrScopeSwitch
+	}
+	tx := g.exec(ctx)
+	if err := g.scope.Switch(ctx, tx); err != nil {
+		return fmt.Errorf("gateway: tx scope: %w", err)
+	}
+	err := fn(context.WithValue(ctx, scopeCtxKey{root}, ctx))
+	if rerr := g.scope.Switch(prev, tx); rerr != nil && err == nil {
+		err = fmt.Errorf("gateway: tx scope restore: %w", rerr)
+	}
+	return err
 }
 
 // WithTxScope sets the Gateway's TxScope (see TxScope).

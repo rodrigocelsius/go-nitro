@@ -88,6 +88,7 @@ func (g *Gateway) InTx(ctx context.Context, fn func(ctx context.Context) error) 
 	}
 	txCtx, scope, owner := domain.BeginTxScope(ctx)
 	txCtx = context.WithValue(txCtx, txKey{root}, tx)
+	txCtx = context.WithValue(txCtx, scopeCtxKey{root}, ctx) // settings applied by begin (InScope)
 
 	finish := func(committed bool) {
 		if !owner {
