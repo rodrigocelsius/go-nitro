@@ -137,6 +137,13 @@ func (f Field[T]) EndsWith(suffix string) Pred {
 	return f.Like("%" + escapeLikeText(suffix))
 }
 
+// EqFold matches text equal to v ignoring case (ILIKE with no wildcards: "%"
+// and "_" in v are literal). For e-mails, slugs and other case-insensitive
+// keys stored as typed: store.Query().Where(Users.Email.EqFold(email)).
+func (f Field[T]) EqFold(v string) Pred {
+	return f.ILike(escapeLikeText(v))
+}
+
 // IsTrue / IsFalse for bool fields (typed Eq).
 func IsTrue(f Field[bool]) Pred  { return f.Eq(true) }
 func IsFalse(f Field[bool]) Pred { return f.Eq(false) }

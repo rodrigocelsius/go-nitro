@@ -175,6 +175,40 @@ func (s *Store[T]) Insert(ctx context.Context, rows ...*T) (int64, error) {
 	return total, nil
 }
 
+// Upsert inserts row or, when it conflicts with an existing row on the conflict
+// columns (a primary key or unique constraint), applies updates to that row
+// instead. Without updates the conflict is ignored (ON CONFLICT DO NOTHING).
+// It returns rows affected: 1 when inserted or updated, 0 when skipped.
+// Entity defaults (id, timestamps) are filled on row as in Insert.
+//
+//	m := modelgen.Members
+//	_, err := store.Upsert(ctx, &member, []expr.FieldRef{m.TenantID.Ref(), m.AccountID.Ref()},
+//	    m.Status.Set("active"), m.Role.Set(member.Role))
+func (s *Store[T]) Upsert(ctx context.Context, row *T, conflict []expr.FieldRef, updates ...expr.Assignment) (int64, error) {
+	if row == nil {
+		return 0, fmt.Errorf("pgx: Upsert: nil row")
+	}
+	if len(conflict) == 0 {
+		return 0, fmt.Errorf("pgx: Upsert requires conflict columns")
+	}
+	domain.ApplyEntityDefaults(row, domain.EntityDefaults{AutoID: true, AutoTimestamps: true}, true)
+	q, err := insertQuery(s.Entity(), row)
+	if err != nil {
+		return 0, err
+	}
+	q = q.OnConflict(conflict...)
+	if len(updates) == 0 {
+		q = q.DoNothing()
+	} else {
+		q = q.DoUpdate(updates...)
+	}
+	res, err := q.Execute(ctx, s.api.Provider())
+	if err != nil {
+		return 0, err
+	}
+	return res.Count()
+}
+
 func insertQuery(e field.Entity, row any) (query.Query, error) {
 	cols, vals := structDBValues(row, true)
 	if len(cols) == 0 {

@@ -39,6 +39,7 @@ func TestContains_EscapesLikeWildcards(t *testing.T) {
 		{name.IContains, "50%_off", `%50\%\_off%`},
 		{name.StartsWith, `a\b`, `a\\b%`},
 		{name.EndsWith, "100%", `%100\%`},
+		{name.EqFold, "Ana_B@x.com", `Ana\_B@x.com`},
 	}
 	for _, tc := range cases {
 		p := tc.build(tc.text)
