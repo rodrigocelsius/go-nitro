@@ -40,6 +40,37 @@ func (id *Identity) Invite(ctx context.Context, p *Principal, orgID string, in I
 	if !id.az.Covers(sc.subject, in.Role) {
 		return nil, ErrForbidden
 	}
+	return id.invite(ctx, sc.org, sc.account.ID, p.SessionID, email, in.Role, m)
+}
+
+// InviteFor sends an invitation on the application's authority: no session,
+// permission, sudo or role-coverage check, which the caller has made with
+// its own rules (an app with per-user permissions). invitedBy is the
+// account recorded as the inviter. Everything else is as in Invite: the
+// address must not be a member, pending invitations are capped, a pending
+// one to the same address is replaced, and the e-mail goes after commit.
+func (id *Identity) InviteFor(ctx context.Context, orgID, invitedBy string, in InviteInput, m Meta) (*Invitation, error) {
+	ctx, sp := span(ctx, "invite_for")
+	defer sp.End()
+	if err := id.orgsOn(); err != nil {
+		return nil, err
+	}
+	o, err := id.liveOrg(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	email := NormalizeEmail(in.Email)
+	if email == "" {
+		return nil, invalidInput("a valid email address is required")
+	}
+	if err := id.checkRole(in.Role, orgID); err != nil {
+		return nil, err
+	}
+	return id.invite(ctx, o, invitedBy, "", email, in.Role, m)
+}
+
+func (id *Identity) invite(ctx context.Context, org *Organization, inviter, sessionID, email, role string, m Meta) (*Invitation, error) {
+	orgID := org.ID
 	if a, err := id.store.AccountByEmail(ctx, email); err == nil {
 		if member, err := id.IsMember(ctx, a, orgID); err != nil {
 			return nil, internal(err)
@@ -59,8 +90,8 @@ func (id *Identity) Invite(ctx context.Context, p *Principal, orgID string, in I
 	secret := randomToken()
 	now := id.now()
 	inv := &Invitation{
-		ID: newID(), OrgID: orgID, Email: email, Role: in.Role, Hash: hashSecret(secret),
-		InvitedBy: sc.account.ID, ExpiresAt: now.Add(id.cfg.InvitationTTL), CreatedAt: now,
+		ID: newID(), OrgID: orgID, Email: email, Role: role, Hash: hashSecret(secret),
+		InvitedBy: inviter, ExpiresAt: now.Add(id.cfg.InvitationTTL), CreatedAt: now,
 	}
 	send := id.allowMail(ctx, email)
 	app, base := "", ""
@@ -71,10 +102,10 @@ func (id *Identity) Invite(ctx context.Context, p *Principal, orgID string, in I
 		if err := id.store.CreateInvitation(ctx, inv); err != nil {
 			return err
 		}
-		id.emit(ctx, Event{Type: EventMemberInvited, AccountID: sc.account.ID, SessionID: p.SessionID, Email: email, IP: m.IP, UserAgent: m.UserAgent, TenantID: orgID, Reason: in.Role})
+		id.emit(ctx, Event{Type: EventMemberInvited, AccountID: inviter, SessionID: sessionID, Email: email, IP: m.IP, UserAgent: m.UserAgent, TenantID: orgID, Reason: role})
 		if send {
 			id.deliverMail(ctx, MailInvitation, mailData{
-				App: app, Email: email, Org: sc.org.Name, Role: in.Role,
+				App: app, Email: email, Org: org.Name, Role: role,
 				Link: linkAt(base, id.cfg.Links.AcceptInvitation, secret), OrgID: orgID,
 			})
 		}
@@ -114,7 +145,16 @@ func (id *Identity) RevokeInvitation(ctx context.Context, p *Principal, orgID, i
 	if err := sc.require(PermMembersManage); err != nil {
 		return err
 	}
-	err = id.store.DeleteInvitation(ctx, orgID, invitationID)
+	return id.RevokeInvitationFor(ctx, orgID, invitationID)
+}
+
+// RevokeInvitationFor deletes a pending invitation on the application's
+// authority (no permission check; see InviteFor).
+func (id *Identity) RevokeInvitationFor(ctx context.Context, orgID, invitationID string) error {
+	if err := id.orgsOn(); err != nil {
+		return err
+	}
+	err := id.store.DeleteInvitation(ctx, orgID, invitationID)
 	if errors.Is(err, ErrRecordNotFound) {
 		return ErrNotFound
 	}

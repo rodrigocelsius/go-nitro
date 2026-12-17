@@ -134,6 +134,10 @@ Errors use the framework's JSON error with a `code`: `INVALID_CREDENTIALS`, `EMA
   the replica that revoked it.
 - Sensitive actions (e-mail change, account deletion, MFA) need a password confirmed in the last
   `IDENTITY_SUDO_TTL`, or a fresh login: otherwise `403 REAUTH_REQUIRED`.
+- `InviteFor(ctx, orgID, invitedBy, in, meta)`, `RevokeInvitationFor(ctx, orgID, invitationID)` and
+  `RemoveMemberFor(ctx, orgID, accountID, by, meta)` change membership on the application's authority: no session,
+  permission, sudo or role-coverage check (the app made its own), but the same membership, invitation-cap and
+  last-owner rules as `Invite`, `RevokeInvitation` and `RemoveMember`.
 - `VerifyCredentials(ctx, email, password, meta)` proves an account's password without a session (same limiter as
   login), for app flows that link an existing account, such as a sign-up that finds the e-mail taken.
 - `EndTenantSessions(ctx, tenantID, accountID, reason)` ends the sessions whose active tenant is `tenantID`: all of

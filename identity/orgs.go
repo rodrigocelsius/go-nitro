@@ -426,7 +426,38 @@ func (id *Identity) RemoveMember(ctx context.Context, p *Principal, orgID, accou
 			}
 		}
 	}
-	err = id.withOrgLocked(ctx, orgID, func(ctx context.Context) error {
+	return id.removeMember(ctx, orgID, accountID, roles, sc.account.ID, p.SessionID, m)
+}
+
+// RemoveMemberFor takes every role of an account in the organization on the
+// application's authority (no permission check; see InviteFor). by is the
+// account recorded as the remover. The last owner stays (ErrLastOwner);
+// ErrNotFound when the account has no role there.
+func (id *Identity) RemoveMemberFor(ctx context.Context, orgID, accountID, by string, m Meta) error {
+	if err := id.orgsOn(); err != nil {
+		return err
+	}
+	if _, err := id.liveOrg(ctx, orgID); err != nil {
+		return err
+	}
+	rows, err := id.store.TenantRoles(ctx, orgID)
+	if err != nil {
+		return internal(err)
+	}
+	var roles []string
+	for _, r := range rows {
+		if r.AccountID == accountID {
+			roles = append(roles, r.Role)
+		}
+	}
+	if len(roles) == 0 {
+		return ErrNotFound
+	}
+	return id.removeMember(ctx, orgID, accountID, roles, by, "", m)
+}
+
+func (id *Identity) removeMember(ctx context.Context, orgID, accountID string, roles []string, by, sessionID string, m Meta) error {
+	err := id.withOrgLocked(ctx, orgID, func(ctx context.Context) error {
 		if slices.Contains(roles, id.orgs.owner) {
 			owners, err := id.owners(ctx, orgID)
 			if err != nil {
@@ -441,7 +472,7 @@ func (id *Identity) RemoveMember(ctx context.Context, p *Principal, orgID, accou
 				return err
 			}
 		}
-		id.emit(ctx, Event{Type: EventMemberRemoved, AccountID: accountID, SessionID: p.SessionID, IP: m.IP, UserAgent: m.UserAgent, TenantID: orgID, Reason: sc.account.ID})
+		id.emit(ctx, Event{Type: EventMemberRemoved, AccountID: accountID, SessionID: sessionID, IP: m.IP, UserAgent: m.UserAgent, TenantID: orgID, Reason: by})
 		return nil
 	})
 	id.azCache.forget(accountID)

@@ -682,3 +682,53 @@ func TestCreateAccountAndOrgFor(t *testing.T) {
 		t.Fatalf("CreateOrgWith: %+v %v", o2, err)
 	}
 }
+
+// The *For variants act on the application's authority: no session or
+// permission, but the same membership, role and last-owner rules.
+func TestMembershipOnAppAuthority(t *testing.T) {
+	k := newOrgKit(t, identity.Config{})
+	ana := k.user(t, "ana@example.com")
+	o, _ := k.ID.CreateOrg(ctx, ana, "Acme", meta())
+	bia := k.user(t, "bia@example.com")
+
+	if _, err := k.ID.InviteFor(ctx, o.ID, ana.AccountID, identity.InviteInput{Email: "bia@example.com", Role: "nope"}, meta()); err == nil {
+		t.Fatal("unknown role accepted")
+	}
+	if _, err := k.ID.InviteFor(ctx, "00000000-0000-0000-0000-000000000000", ana.AccountID, identity.InviteInput{Email: "bia@example.com", Role: "member"}, meta()); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("unknown org: %v", err)
+	}
+	inv, err := k.ID.InviteFor(ctx, o.ID, ana.AccountID, identity.InviteInput{Email: "BIA@example.com", Role: "admin"}, meta())
+	if err != nil || inv.InvitedBy != ana.AccountID || inv.Email != "bia@example.com" {
+		t.Fatalf("InviteFor = %+v %v", inv, err)
+	}
+	if err := k.ID.RevokeInvitationFor(ctx, o.ID, inv.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.ID.RevokeInvitationFor(ctx, o.ID, inv.ID); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("revoked twice: %v", err)
+	}
+	k.ID.Flush()
+	k.Mailer.Reset()
+	if _, err := k.ID.InviteFor(ctx, o.ID, ana.AccountID, identity.InviteInput{Email: "bia@example.com", Role: "admin"}, meta()); err != nil {
+		t.Fatal(err)
+	}
+	k.ID.Flush()
+	if _, err := k.ID.AcceptInvitation(ctx, bia, k.Mailer.Token("bia@example.com", identity.MailInvitation), meta()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.ID.InviteFor(ctx, o.ID, ana.AccountID, identity.InviteInput{Email: "bia@example.com", Role: "member"}, meta()); !errors.Is(err, identity.ErrAlreadyMember) {
+		t.Fatalf("member invited again: %v", err)
+	}
+	if err := k.ID.RemoveMemberFor(ctx, o.ID, ana.AccountID, bia.AccountID, meta()); !errors.Is(err, identity.ErrLastOwner) {
+		t.Fatalf("last owner removed: %v", err)
+	}
+	if err := k.ID.RemoveMemberFor(ctx, o.ID, bia.AccountID, ana.AccountID, meta()); err != nil {
+		t.Fatal(err)
+	}
+	if roles, _ := k.ID.RolesOf(ctx, bia.AccountID, o.ID); len(roles) != 0 {
+		t.Fatalf("roles after RemoveMemberFor: %v", roles)
+	}
+	if err := k.ID.RemoveMemberFor(ctx, o.ID, bia.AccountID, ana.AccountID, meta()); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("removed twice: %v", err)
+	}
+}
