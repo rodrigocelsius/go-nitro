@@ -811,3 +811,28 @@ func TestEndTenantSessions(t *testing.T) {
 		t.Fatalf("session in another tenant: %v", err)
 	}
 }
+
+// VerifyCredentials proves the password without a session and shares the
+// login limiter.
+func TestVerifyCredentials(t *testing.T) {
+	k := identitytest.New(t, identity.Config{LoginMaxFailures: 3})
+	register(t, k, "ana@example.com")
+	a, err := k.ID.VerifyCredentials(ctx, " ANA@example.com ", pw, meta())
+	if err != nil || a.Email != "ana@example.com" {
+		t.Fatalf("VerifyCredentials = %+v %v", a, err)
+	}
+	if n, _ := k.Store.ListSessions(ctx, a.ID); len(n) != 0 {
+		t.Fatalf("sessions started: %d", len(n))
+	}
+	for _, c := range []struct{ email, pw string }{{"ana@example.com", "wrong-password-1"}, {"nobody@example.com", pw}} {
+		if _, err := k.ID.VerifyCredentials(ctx, c.email, c.pw, meta()); !errors.Is(err, identity.ErrInvalidCredentials) {
+			t.Fatalf("%s: %v", c.email, err)
+		}
+	}
+	for range 3 {
+		_, _ = k.ID.VerifyCredentials(ctx, "ana@example.com", "wrong-password-1", meta())
+	}
+	if _, err := k.ID.VerifyCredentials(ctx, "ana@example.com", pw, meta()); err == nil {
+		t.Fatal("limiter not shared")
+	}
+}

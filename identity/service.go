@@ -206,48 +206,14 @@ func (id *Identity) Login(ctx context.Context, in LoginInput, m Meta) (*Credenti
 	if in.Kind != KindCookie && in.Kind != KindToken {
 		in.Kind = KindToken
 	}
-	email := NormalizeEmail(in.Email)
-	pw, okPW := NormalizePassword(in.Password)
-	if email == "" || !okPW || len(in.Password) > id.cfg.Password.maxBytes() {
-		return nil, ErrInvalidCredentials
-	}
-	key := "login:" + email
-	if blocked, retry, err := id.limiter.Exceeded(ctx, key, id.cfg.LoginMaxFailures); err != nil {
-		return nil, internal(err)
-	} else if blocked {
-		return nil, tooMany(retry)
-	}
-
-	fail := func(accountID, reason string) (*Credentials, error) {
-		if _, _, err := id.limiter.Allow(ctx, key, id.cfg.LoginMaxFailures, id.cfg.LoginFailureWindow); err != nil {
-			id.log.Error("identity: limiter", "err", err)
-		}
-		id.emit(ctx, Event{Type: EventLoginFailed, AccountID: accountID, Email: email, IP: m.IP, UserAgent: m.UserAgent, Reason: reason})
-		return nil, ErrInvalidCredentials
-	}
-
-	a, err := id.store.AccountByEmail(ctx, email)
-	if errors.Is(err, ErrRecordNotFound) {
-		_, _, _ = id.hasher.Verify(pw, id.dummy())
-		return fail("", "unknown_email")
-	}
+	a, pw, rehash, err := id.passwordAccount(ctx, in.Email, in.Password, m)
 	if err != nil {
-		return nil, internal(err)
-	}
-	ok, rehash, err := id.hasher.Verify(pw, a.PasswordHash)
-	if err != nil && !errors.Is(err, errMalformedHash) {
-		return nil, internal(err)
-	}
-	if !ok {
-		return fail(a.ID, "bad_password")
-	}
-	if !a.Active() {
-		return fail(a.ID, "disabled")
+		return nil, err
 	}
 	if !a.EmailVerified() && !id.cfg.SkipEmailVerification {
 		return nil, ErrEmailNotVerified
 	}
-	_ = id.limiter.Reset(ctx, key)
+	_ = id.limiter.Reset(ctx, "login:"+NormalizeEmail(in.Email))
 
 	newHash := ""
 	if rehash {
@@ -265,6 +231,68 @@ func (id *Identity) Login(ctx context.Context, in LoginInput, m Meta) (*Credenti
 		return nil, id.challenge(a, in.Kind, in.Remember, AMRPassword)
 	}
 	return id.finishLogin(ctx, a, in.Kind, in.Remember, []string{AMRPassword}, newHash, m)
+}
+
+// passwordAccount checks email and password under the login limiter (failures
+// count toward LoginMaxFailures and emit EventLoginFailed) and returns the
+// active account, the normalized password and whether its hash needs rehashing.
+// Any mismatch is ErrInvalidCredentials, timed like a real check.
+func (id *Identity) passwordAccount(ctx context.Context, rawEmail, password string, m Meta) (*Account, string, bool, error) {
+	email := NormalizeEmail(rawEmail)
+	pw, okPW := NormalizePassword(password)
+	if email == "" || !okPW || len(password) > id.cfg.Password.maxBytes() {
+		return nil, "", false, ErrInvalidCredentials
+	}
+	key := "login:" + email
+	if blocked, retry, err := id.limiter.Exceeded(ctx, key, id.cfg.LoginMaxFailures); err != nil {
+		return nil, "", false, internal(err)
+	} else if blocked {
+		return nil, "", false, tooMany(retry)
+	}
+	fail := func(accountID, reason string) (*Account, string, bool, error) {
+		if _, _, err := id.limiter.Allow(ctx, key, id.cfg.LoginMaxFailures, id.cfg.LoginFailureWindow); err != nil {
+			id.log.Error("identity: limiter", "err", err)
+		}
+		id.emit(ctx, Event{Type: EventLoginFailed, AccountID: accountID, Email: email, IP: m.IP, UserAgent: m.UserAgent, Reason: reason})
+		return nil, "", false, ErrInvalidCredentials
+	}
+	a, err := id.store.AccountByEmail(ctx, email)
+	if errors.Is(err, ErrRecordNotFound) {
+		_, _, _ = id.hasher.Verify(pw, id.dummy())
+		return fail("", "unknown_email")
+	}
+	if err != nil {
+		return nil, "", false, internal(err)
+	}
+	ok, rehash, err := id.hasher.Verify(pw, a.PasswordHash)
+	if err != nil && !errors.Is(err, errMalformedHash) {
+		return nil, "", false, internal(err)
+	}
+	if !ok {
+		return fail(a.ID, "bad_password")
+	}
+	if !a.Active() {
+		return fail(a.ID, "disabled")
+	}
+	return a, pw, rehash, nil
+}
+
+// VerifyCredentials checks an account's e-mail and password without starting a
+// session, for flows where an existing account proves it is the one being
+// linked (an app's own sign-up that finds the e-mail taken). It shares the
+// login limiter: failures count toward LoginMaxFailures, and too many answer
+// 429. A wrong e-mail, a wrong password and a disabled account are all
+// ErrInvalidCredentials. The e-mail need not be verified, and a second factor
+// is not asked: the account still needs both to sign in.
+func (id *Identity) VerifyCredentials(ctx context.Context, email, password string, m Meta) (*Account, error) {
+	ctx, sp := span(ctx, "verify_credentials")
+	defer sp.End()
+	a, _, _, err := id.passwordAccount(ctx, email, password, m)
+	if err != nil {
+		return nil, err
+	}
+	_ = id.limiter.Reset(ctx, "login:"+NormalizeEmail(email))
+	return a, nil
 }
 
 // finishLogin records the sign-in and starts the session.

@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `pgx.WithSetLocal`.
 - data/adapter/sql: `DB.RunExclusive` runs fn under a transaction advisory lock (one replica at a time, works through
   PgBouncer) and `DB.Call` runs a database function by validated name.
+- identity: `VerifyCredentials` checks an e-mail and password without starting a session, under the login limiter,
+  for app flows where an existing account proves it is the one being linked.
 - identity: `EndTenantSessions` ends the sessions of a tenant, or of one account in it, through the optional
   `TenantSessionStore` (memory and sqlstore; sqlstore migration 00011 indexes sessions by tenant).
 - identity: `CreateAccount` (an account created by the app, optionally with the e-mail already verified; reports
