@@ -774,3 +774,40 @@ func TestEndSessions(t *testing.T) {
 	}
 	principal(t, k, login(t, k, "ana@example.com", identity.KindToken))
 }
+
+// Ending a tenant's sessions stops them there and keeps the account's
+// sessions in other tenants.
+func TestEndTenantSessions(t *testing.T) {
+	k := identitytest.New(t, identity.Config{})
+	register(t, k, "ana@example.com")
+	a := login(t, k, "ana@example.com", identity.KindToken)
+	b := login(t, k, "ana@example.com", identity.KindToken)
+	p := principal(t, k, a)
+	const t1, t2 = "tenant-1", "tenant-2"
+	for _, tn := range []string{t1, t2} {
+		if err := k.Store.AssignRole(ctx, p.AccountID, "member", tn); err != nil {
+			t.Fatal(err)
+		}
+	}
+	inA, err := k.ID.SwitchTenant(ctx, principal(t, k, a), t1, meta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	inB, err := k.ID.SwitchTenant(ctx, principal(t, k, b), t2, meta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.ID.EndTenantSessions(ctx, "", "", ""); !errors.Is(err, identity.ErrInvalidInput) {
+		t.Fatalf("empty tenant: %v", err)
+	}
+	n, err := k.ID.EndTenantSessions(ctx, t1, p.AccountID, "")
+	if err != nil || n != 1 {
+		t.Fatalf("EndTenantSessions = %d %v", n, err)
+	}
+	if _, err := k.ID.AuthenticateBearer(ctx, inA.AccessToken); !errors.Is(err, identity.ErrSessionRevoked) {
+		t.Fatalf("session in the tenant: %v", err)
+	}
+	if _, err := k.ID.AuthenticateBearer(ctx, inB.AccessToken); err != nil {
+		t.Fatalf("session in another tenant: %v", err)
+	}
+}

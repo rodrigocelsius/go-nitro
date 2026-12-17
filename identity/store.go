@@ -153,3 +153,11 @@ type Store interface {
 	// PruneEvents deletes events older than before and returns how many.
 	PruneEvents(ctx context.Context, before time.Time) (int, error)
 }
+
+// TenantSessionStore is an optional Store extension for
+// Identity.EndTenantSessions. MemoryStore and sqlstore implement it.
+type TenantSessionStore interface {
+	// RevokeTenantSessions revokes the unrevoked sessions whose active tenant
+	// is tenantID (only accountID's when it is not empty) and returns their ids.
+	RevokeTenantSessions(ctx context.Context, tenantID, accountID, reason string, now time.Time) ([]string, error)
+}

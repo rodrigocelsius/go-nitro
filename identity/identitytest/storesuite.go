@@ -221,6 +221,47 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		}
 	})
 
+	t.Run("TenantSessions", func(t *testing.T) {
+		s := newStore(t)
+		ts, ok := s.(identity.TenantSessionStore)
+		if !ok {
+			t.Skip("store does not implement identity.TenantSessionStore")
+		}
+		a := newAccount(t, s, "ana@example.com")
+		b := newAccount(t, s, "bob@example.com")
+		inTenant := func(accountID, tenant string) *identity.Session {
+			x := newSession(t, s, accountID)
+			x.TenantID = tenant
+			if err := s.UpdateSession(ctx, x); err != nil {
+				t.Fatalf("UpdateSession: %v", err)
+			}
+			return x
+		}
+		a1, a2, aOther := inTenant(a.ID, "t1"), inTenant(a.ID, "t1"), inTenant(a.ID, "t2")
+		b1 := inTenant(b.ID, "t1")
+		ids, err := ts.RevokeTenantSessions(ctx, "t1", a.ID, identity.RevokeEnded, now)
+		want := []string{a1.ID, a2.ID}
+		slices.Sort(want)
+		if err != nil || !slices.Equal(ids, want) {
+			t.Fatalf("RevokeTenantSessions(account) = %v, %v; want %v", ids, err, want)
+		}
+		if r, _ := s.SessionByID(ctx, a1.ID); r.RevokedAt == nil || r.RevokeReason != identity.RevokeEnded {
+			t.Fatalf("revoked session: %+v", r)
+		}
+		for _, x := range []*identity.Session{aOther, b1} {
+			if r, _ := s.SessionByID(ctx, x.ID); r.RevokedAt != nil {
+				t.Fatalf("session %s (tenant %s) was revoked", x.ID, x.TenantID)
+			}
+		}
+		ids, err = ts.RevokeTenantSessions(ctx, "t1", "", identity.RevokeEnded, now)
+		if err != nil || !slices.Equal(ids, []string{b1.ID}) {
+			t.Fatalf("RevokeTenantSessions(tenant) = %v, %v", ids, err)
+		}
+		if ids, err := ts.RevokeTenantSessions(ctx, "t1", "", identity.RevokeEnded, now); err != nil || len(ids) != 0 {
+			t.Fatalf("second revoke = %v, %v", ids, err)
+		}
+	})
+
 	t.Run("Roles", func(t *testing.T) {
 		s := newStore(t)
 		a := newAccount(t, s, "ana@example.com")

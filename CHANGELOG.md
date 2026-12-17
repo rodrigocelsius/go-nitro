@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- blinq/field: `EqFold(text)`, equality ignoring case (`ILIKE` with `%` and `_` escaped), for e-mails and slugs.
+- data/adapter/pgx, sqladapter: `Store.Upsert(ctx, row, conflict, updates…)` inserts a model row or updates the
+  existing one on the conflict columns (no updates = `DO NOTHING`), with entity defaults as in `Insert`.
+- data/gateway: `Gateway.InScope` (and `sqladapter.DB.InScope`) switches an open transaction to the `TxScope` settings
+  of a ctx and back, for hooks running in a transaction opened without the tenant; `TxScope.Switch`, implemented by
+  `pgx.WithSetLocal`.
+- data/adapter/sql: `DB.RunExclusive` runs fn under a transaction advisory lock (one replica at a time, works through
+  PgBouncer) and `DB.Call` runs a database function by validated name.
+- identity: `EndTenantSessions` ends the sessions of a tenant, or of one account in it, through the optional
+  `TenantSessionStore` (memory and sqlstore; sqlstore migration 00011 indexes sessions by tenant).
 - identity: `CreateAccount` (an account created by the app, optionally with the e-mail already verified; reports
   `ErrEmailTaken`) and `CreateOrgFor` (an organization owned by a given account, without a session; `OrgInput.ID`
   presets its id). Both join a surrounding transaction of the same database, for provisioning flows.

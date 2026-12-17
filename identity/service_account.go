@@ -385,6 +385,42 @@ func (id *Identity) EndSessions(ctx context.Context, accountID, reason string) (
 	return n, internal(err)
 }
 
+// ErrTenantSessionsUnsupported is returned by EndTenantSessions when the
+// Store does not implement TenantSessionStore.
+var ErrTenantSessionsUnsupported = errors.New("identity: the store cannot revoke sessions by tenant")
+
+// EndTenantSessions revokes the sessions whose active tenant is tenantID:
+// every one when accountID is empty (a suspended or deleted tenant), else only
+// that account's (its access to the tenant was blocked or removed). Sessions
+// of the same accounts in other tenants stay. reason defaults to RevokeEnded.
+// Cookie and refresh use stop at once; bearer access tokens stop at their
+// next session check (at once on this replica, within SessionCacheTTL on the
+// others). It emits EventSessionRevoked per session and returns how many
+// sessions it revoked. Joins a transaction of ctx on the same database.
+func (id *Identity) EndTenantSessions(ctx context.Context, tenantID, accountID, reason string) (int, error) {
+	ctx, sp := span(ctx, "end_tenant_sessions")
+	defer sp.End()
+	if tenantID == "" {
+		return 0, ErrInvalidInput
+	}
+	ts, ok := id.store.(TenantSessionStore)
+	if !ok {
+		return 0, ErrTenantSessionsUnsupported
+	}
+	if reason == "" {
+		reason = RevokeEnded
+	}
+	ids, err := ts.RevokeTenantSessions(ctx, tenantID, accountID, reason, id.now())
+	if err != nil {
+		return 0, internal(err)
+	}
+	id.cache.forget(ids...)
+	for _, sid := range ids {
+		id.emit(ctx, Event{Type: EventSessionRevoked, AccountID: accountID, SessionID: sid, TenantID: tenantID, Reason: reason})
+	}
+	return len(ids), nil
+}
+
 // DisableAccount blocks sign-in and revokes every session (admin action).
 func (id *Identity) DisableAccount(ctx context.Context, accountID string) error {
 	return id.setStatus(ctx, accountID, StatusDisabled)

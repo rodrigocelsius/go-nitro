@@ -10,6 +10,7 @@ package sqlstore
 import (
 	"context"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 
@@ -62,6 +63,7 @@ type Store struct {
 }
 
 var _ identity.Store = (*Store)(nil)
+var _ identity.TenantSessionStore = (*Store)(nil)
 
 // New returns a Store on db. Run Migrate (or the app's migrations) first.
 func New(db *sqladapter.DB, opts ...Option) *Store {
@@ -590,6 +592,37 @@ func (s *Store) RevokeSessions(ctx context.Context, accountID, exceptID, reason 
 	}
 	n, err := s.sessions.UpdateWhere(ctx, q, s.s.RevokedAt.Set(&at), s.s.RevokeReason.Set(reason), s.s.Version.Inc(1))
 	return int(n), err
+}
+
+// RevokeTenantSessions implements identity.TenantSessionStore.
+func (s *Store) RevokeTenantSessions(ctx context.Context, tenantID, accountID, reason string, now time.Time) ([]string, error) {
+	at := utc(now)
+	var ids []string
+	err := s.db.InTx(ctx, func(ctx context.Context) error {
+		q := s.sessions.Query().Where(s.s.TenantID.Eq(tenantID)).Where(s.s.RevokedAt.IsNull())
+		if accountID != "" {
+			if _, err := nitrouuid.Parse(accountID); err != nil {
+				return nil
+			}
+			q = q.Where(s.s.AccountID.Eq(accountID))
+		}
+		rows, err := s.sessions.Find(ctx, q.ForUpdate())
+		if err != nil || len(rows) == 0 {
+			return err
+		}
+		ids = make([]string, len(rows))
+		for i := range rows {
+			ids[i] = rows[i].ID.String()
+		}
+		_, err = s.sessions.UpdateWhere(ctx, s.sessions.Query().Where(s.s.ID.In(ids...)).Where(s.s.RevokedAt.IsNull()),
+			s.s.RevokedAt.Set(&at), s.s.RevokeReason.Set(reason), s.s.Version.Inc(1))
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 // --- roles ---

@@ -134,6 +134,9 @@ Errors use the framework's JSON error with a `code`: `INVALID_CREDENTIALS`, `EMA
   the replica that revoked it.
 - Sensitive actions (e-mail change, account deletion, MFA) need a password confirmed in the last
   `IDENTITY_SUDO_TTL`, or a fresh login: otherwise `403 REAUTH_REQUIRED`.
+- `EndTenantSessions(ctx, tenantID, accountID, reason)` ends the sessions whose active tenant is `tenantID`: all of
+  them (a suspended or deleted tenant) or one account's (its access there was removed); its sessions in other tenants
+  stay. Needs a store with `TenantSessionStore` (memory and `sqlstore` have it).
 - Password reset, disabling an account and refresh reuse end every session. A password change ends them too and
   gives the current device a new one; turning MFA on or off ends the other sessions.
 

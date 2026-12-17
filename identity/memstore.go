@@ -57,6 +57,7 @@ func NewMemoryStore() *MemoryStore {
 }
 
 var _ Store = (*MemoryStore)(nil)
+var _ TenantSessionStore = (*MemoryStore)(nil)
 
 type memTxKey struct{}
 
@@ -450,6 +451,26 @@ func (m *MemoryStore) RevokeSessions(ctx context.Context, accountID, exceptID, r
 		n++
 	}
 	return n, nil
+}
+
+// RevokeTenantSessions implements TenantSessionStore.
+func (m *MemoryStore) RevokeTenantSessions(ctx context.Context, tenantID, accountID, reason string, now time.Time) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var ids []string
+	for _, s := range m.sessions {
+		if s.TenantID != tenantID || s.RevokedAt != nil || (accountID != "" && s.AccountID != accountID) {
+			continue
+		}
+		r := s.clone()
+		at := now
+		r.RevokedAt, r.RevokeReason = &at, reason
+		r.Version++
+		m.putSession(ctx, r)
+		ids = append(ids, r.ID)
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 func (m *MemoryStore) RolesOf(_ context.Context, accountID, tenantID string) ([]string, error) {
