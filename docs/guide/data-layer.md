@@ -94,6 +94,7 @@ q = q.Where(field.Not(UserModel.Active.Eq(false)))
 | `ILike(pattern)` | `col ILIKE $N` |
 | `Contains(text)` | `col LIKE '%text%'` |
 | `IContains(text)` | `col ILIKE '%text%'` |
+| `EqFold(text)` | `col ILIKE $N` with `%`/`_` escaped: equal ignoring case (e-mails, slugs) |
 | `In(values...)` | `col IN ($N, ...)` |
 | `IsNull()` | `col IS NULL` |
 | `IsNotNull()` | `col IS NOT NULL` |
@@ -168,6 +169,10 @@ query.InsertInto(users).
     Rows(row1, row2, /* … */).
     Chunk(1000).
     Execute(ctx, p)
+
+// Upsert one model row through its Store (defaults filled as in Insert; no updates = DO NOTHING).
+n, err := members.Upsert(ctx, &m, []expr.FieldRef{Members.TenantID.Ref(), Members.AccountID.Ref()},
+    Members.Status.Set("active"))
 
 // Bulk UPDATE (same SET for all matching rows). OmitReturning avoids loading rows.
 query.Update(users).
@@ -531,7 +536,18 @@ Enable with **one** of: `?pgbouncer=true` in `DATABASE_URL`, `NITRO_DB_PGBOUNCER
 - runs migrations over **`DATABASE_DIRECT_URL`** (or `NITRO_DB_DIRECT_URL`) — a DSN straight to Postgres — because the migration lock is a session-level `pg_advisory_lock`. Without it, migrations run without the lock (log warning): run them from a single instance;
 - `nitro.InTx` / Resource transactions work unchanged (one transaction = one server connection in PgBouncer).
 
-Avoid session state through PgBouncer: `SET`, `LISTEN`, temporary tables and session advisory locks do not survive between transactions. `search_path` as a startup parameter needs `track_extra_parameters = search_path` (PgBouncer ≥ 1.20) or `ignore_startup_parameters`.
+Avoid session state through PgBouncer: `SET`, `LISTEN`, temporary tables and session advisory locks do not survive between transactions.
+
+For one-replica-at-a-time jobs use `db.RunExclusive(ctx, name, fn)`: it takes a *transaction* advisory lock
+(`pg_try_advisory_xact_lock`), which works through PgBouncer and is released on commit or rollback; when another
+replica holds it, fn does not run and it returns `false`. `db.Call(ctx, "fn", args…)` runs `SELECT fn(…)` for database
+functions that do work (maintenance, `SECURITY DEFINER` helpers), with the name validated:
+
+```go
+ran, err := db.RunExclusive(ctx, "partitions", func(ctx context.Context) error {
+    return db.Call(ctx, "maintain_partitions")
+})
+``` `search_path` as a startup parameter needs `track_extra_parameters = search_path` (PgBouncer ≥ 1.20) or `ignore_startup_parameters`.
 
 Retryable conflicts (deadlock / serialization: Postgres 40001/40P01, MySQL 1213/1205) surface as 409 `tx_conflict` — see [transactions.md](transactions.md).
 
