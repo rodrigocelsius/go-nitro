@@ -18,6 +18,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   PgBouncer) and `DB.Call` runs a database function by validated name.
 - identity: `InviteFor`, `RevokeInvitationFor` and `RemoveMemberFor` act on the application's authority (no
   session or permission check), for apps that authorize membership changes with their own per-user permissions.
+- blinq/field: `EqCol`, `NeqCol`, `LtCol`, `LteCol`, `GtCol`, `GteCol` compare two columns of the same row
+  (`Registered.LtCol(Capacity.Ref())`), in the SQL and memory providers.
+- data/adapter/sql: `DB.LockTx(ctx, names…)` takes blocking transaction advisory locks, sorted and deduplicated so
+  transactions locking the same set never deadlock.
+- data/adapter/sql: `DescribeTable`, `ReferencingTables`, `ExportRows`, `ImportRows` and `DeleteScope` export and
+  import the rows of a table for one scope column (per-tenant backup, restore and wipe) without raw SQL. Postgres.
+- pkg: `App.PrometheusWithToken` (metrics behind a bearer token, 404 otherwise), `RunHealthProbe` (the binary is its
+  own Docker HEALTHCHECK), `FormatMetrics` (Prometheus text for custom gauges), `BearerTokenValid` and `Sealer`
+  (AES-256-GCM for secrets at rest, key derived by HKDF from a master secret and a purpose).
 - identity: `VerifyCredentials` checks an e-mail and password without starting a session, under the login limiter,
   for app flows where an existing account proves it is the one being linked.
 - identity: `EndTenantSessions` ends the sessions of a tenant, or of one account in it, through the optional
