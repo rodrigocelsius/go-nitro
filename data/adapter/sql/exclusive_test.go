@@ -31,3 +31,36 @@ func TestRunExclusive_SQLiteRunsAndCallValidates(t *testing.T) {
 		t.Fatal("Call on sqlite should be unsupported")
 	}
 }
+
+func TestLockTx_SQLiteAndOutsideTx(t *testing.T) {
+	ctx := context.Background()
+	db, err := sqladapter.OpenTest(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	if err := db.LockTx(ctx, "a"); err == nil {
+		t.Fatal("LockTx outside a transaction accepted")
+	}
+	if err := db.InTx(ctx, func(ctx context.Context) error { return db.LockTx(ctx, "b", "a", "a") }); err != nil {
+		t.Fatalf("sqlite: %v", err)
+	}
+	if err := db.InTx(ctx, func(ctx context.Context) error { return db.LockTx(ctx, "") }); err != nil {
+		t.Fatalf("sqlite is a no-op: %v", err)
+	}
+}
+
+func TestTables_PostgresOnlyAndIdentifiers(t *testing.T) {
+	ctx := context.Background()
+	db, err := sqladapter.OpenTest(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	if _, err := db.DescribeTable(ctx, "x"); err == nil {
+		t.Fatal("sqlite accepted")
+	}
+	if _, err := db.DeleteScope(ctx, `x"; drop table y; --`, sqladapter.Scope{Column: "a", Value: 1}); err == nil {
+		t.Fatal("bad identifier accepted")
+	}
+}

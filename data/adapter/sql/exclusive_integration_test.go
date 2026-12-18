@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"testing"
+	"time"
 
 	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
 )
@@ -50,5 +51,56 @@ func TestRunExclusive_PostgresOneHolderAndCall(t *testing.T) {
 	var n int
 	if err := db.Gateway().QueryRow(ctx, `SELECT count(*) FROM ex_runs WHERE n = 7`, nil).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("ex_runs = %d (%v)", n, err)
+	}
+}
+
+// LockTx blocks a second transaction on the same name until the first ends.
+func TestLockTx_PostgresSerializes(t *testing.T) {
+	dsn := os.Getenv("NITRO_PG_DSN")
+	if dsn == "" {
+		t.Skip("set NITRO_PG_DSN")
+	}
+	ctx := context.Background()
+	db, err := sqladapter.Open(ctx, "postgresql", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	segurando := make(chan struct{})
+	liberar := make(chan struct{})
+	ordem := make(chan string, 2)
+	go func() {
+		_ = db.InTx(ctx, func(ctx context.Context) error {
+			if err := db.LockTx(ctx, "lk:b", "lk:a"); err != nil {
+				return err
+			}
+			close(segurando)
+			<-liberar
+			ordem <- "primeira"
+			return nil
+		})
+	}()
+	<-segurando
+	feito := make(chan error, 1)
+	go func() {
+		feito <- db.InTx(ctx, func(ctx context.Context) error {
+			if err := db.LockTx(ctx, "lk:a"); err != nil {
+				return err
+			}
+			ordem <- "segunda"
+			return nil
+		})
+	}()
+	select {
+	case <-ordem:
+		t.Fatal("the second transaction got the lock while the first held it")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(liberar)
+	if err := <-feito; err != nil {
+		t.Fatal(err)
+	}
+	if a, b := <-ordem, <-ordem; a != "primeira" || b != "segunda" {
+		t.Fatalf("order %s, %s", a, b)
 	}
 }
