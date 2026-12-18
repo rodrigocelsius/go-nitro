@@ -33,6 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - storage (new modules): `storage.Store` for object storage, with `storage.NewDisk` (a directory per bucket, atomic
   writes, HMAC-signed links served by `Disk.Resolve` + `Ctx.SendFile`; no extra process) and `storage/s3` for
   S3-compatible services (AWS, R2, B2, MinIO).
+- storage: `SingleBucket` maps logical buckets to prefixes of one physical bucket; `storage/s3` presigns against
+  `Config.PublicEndpoint` (internal endpoint for calls, public host for links).
 - fasthttp: `App.Test` returns streamed bodies (`SendFile`, `SetBodyStream`); they came back empty.
 - metrics: `nitro_requests_server_errors` counts 5xx only (`nitro_requests_errors` also counts 4xx), so a 5xx alert
   needs no proxy metrics.

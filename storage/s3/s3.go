@@ -22,11 +22,20 @@ type Config struct {
 	AccessKey string
 	SecretKey string
 	UseSSL    bool
-	Region    string // optional
+	Region    string // optional; set it (us-east-1 for most S3-compatible services) to skip the region lookup
+	// PublicEndpoint is the host[:port] that clients outside the network use
+	// (the app talks to http://minio:9000, the phone needs https://s3.example.com).
+	// When set, URL presigns against it; the signature covers the host, so it
+	// must be the address the client will call. Empty: the Endpoint.
+	PublicEndpoint string
+	PublicUseSSL   bool
 }
 
 // Store talks to the service.
-type Store struct{ cli *minio.Client }
+type Store struct {
+	cli    *minio.Client
+	public *minio.Client // presigns URL; == cli without PublicEndpoint
+}
 
 var _ storage.Store = (*Store)(nil)
 
@@ -40,7 +49,22 @@ func New(c Config) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("storage/s3: %w", err)
 	}
-	return &Store{cli: cli}, nil
+	st := &Store{cli: cli, public: cli}
+	if c.PublicEndpoint != "" {
+		region := c.Region
+		if region == "" {
+			region = "us-east-1" // presigning must not call the public host to look the region up
+		}
+		st.public, err = minio.New(c.PublicEndpoint, &minio.Options{
+			Creds:  credentials.NewStaticV4(c.AccessKey, c.SecretKey, ""),
+			Secure: c.PublicUseSSL,
+			Region: region,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("storage/s3: public endpoint: %w", err)
+		}
+	}
+	return st, nil
 }
 
 // Client exposes minio-go for what the interface does not cover.
@@ -145,7 +169,7 @@ func (s *Store) List(ctx context.Context, bucket, prefix string) ([]storage.Obje
 
 // URL presigns a GET (S3 allows at most 7 days).
 func (s *Store) URL(ctx context.Context, bucket, key string, ttl time.Duration) (string, error) {
-	u, err := s.cli.PresignedGetObject(ctx, bucket, key, ttl, nil)
+	u, err := s.public.PresignedGetObject(ctx, bucket, key, ttl, nil)
 	if err != nil {
 		return "", fmt.Errorf("storage/s3: presign %s: %w", key, err)
 	}

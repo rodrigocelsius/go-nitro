@@ -60,6 +60,21 @@ func TestS3Store(t *testing.T) {
 	if resp.StatusCode != 200 || string(body) != "ola" {
 		t.Fatalf("presigned: %d %q", resp.StatusCode, body)
 	}
+	// Presigned against another host name of the same service (the public address).
+	pub, err := s3.New(s3.Config{Endpoint: ep, PublicEndpoint: strings.Replace(ep, "127.0.0.1", "localhost", 1),
+		AccessKey: os.Getenv("NITRO_S3_ACCESS_KEY"), SecretKey: os.Getenv("NITRO_S3_SECRET_KEY")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err = pub.URL(ctx, b, "a/x.txt", time.Minute)
+	if err != nil || !strings.HasPrefix(u, "http://localhost") {
+		t.Fatalf("public url: %s %v", u, err)
+	}
+	if resp, err := http.Get(u); err != nil || resp.StatusCode != 200 {
+		t.Fatalf("public presigned: %v %v", err, resp)
+	} else {
+		resp.Body.Close()
+	}
 	if err := st.Delete(ctx, b, "a/x.txt"); err != nil {
 		t.Fatal(err)
 	}

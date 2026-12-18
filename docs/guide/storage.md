@@ -33,3 +33,18 @@ app.Get("/files/:bucket/*key", func(c *nitro.Ctx) error {
 
 Back the volume up with the database (or `rclone`/`restic` to another provider). Moving to S3 later only changes the
 driver: copy the objects with `List` + `Get` + `Put`.
+
+## One bucket, many logical buckets
+
+When the provider hands out a single bucket with a key limited to it, wrap the store: each logical bucket becomes a
+key prefix (`<bucket>/<key>`).
+
+```go
+st = storage.SingleBucket(s3store, os.Getenv("S3_BUCKET")) // EnsureBucket("tenant-1") only validates
+```
+
+## Public address for presigned links
+
+Inside a cluster the app reaches S3 by an internal name (`http://minio:9000`), but a presigned link opens on the
+user's device. `s3.Config{PublicEndpoint: "s3.example.com", PublicUseSSL: true}` signs links against the public host
+(the signature covers it) and keeps every other call on `Endpoint`.

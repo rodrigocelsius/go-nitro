@@ -33,3 +33,18 @@ app.Get("/arquivos/:bucket/*key", func(c *nitro.Ctx) error {
 
 Faça cópia do volume junto com o banco (ou `rclone`/`restic` para outro provedor). Migrar para S3 depois só troca o
 driver: copie os objetos com `List` + `Get` + `Put`.
+
+## Um bucket, vários buckets lógicos
+
+Quando o provedor entrega um bucket só, com a chave limitada a ele, embrulhe o store: cada bucket lógico vira um
+prefixo da chave (`<bucket>/<chave>`).
+
+```go
+st = storage.SingleBucket(s3store, os.Getenv("S3_BUCKET")) // EnsureBucket("tenant-1") só valida
+```
+
+## Endereço público dos links assinados
+
+Dentro do cluster o app fala com o S3 por um nome interno (`http://minio:9000`), mas o link assinado abre no aparelho
+do usuário. `s3.Config{PublicEndpoint: "s3.exemplo.com", PublicUseSSL: true}` assina os links para o host público (a
+assinatura cobre o host) e mantém as outras chamadas no `Endpoint`.
