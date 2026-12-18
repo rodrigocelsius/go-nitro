@@ -87,7 +87,7 @@ nitrogen install kafka   # KAFKA_BROKERS + docker-compose (Kafka KRaft)
 | Ordering | per subject | per partition — set `metadata["key"]` (e.g. `nitro.WithQueueMetadata(map[string]string{"key": customerID})`) |
 | Metadata | NATS headers | record headers |
 
-Explicit clients: `nitro.NewNATSQueue(nitro.NATSConfig{…})` / `NewNATSQueueFromEnv()`, `nitro.NewKafkaQueue(nitro.KafkaConfig{…})` / `NewKafkaQueueFromEnv()`. Postgres-only or RabbitMQ-only binaries can drop the clients with `-tags nitro_nonats,nitro_nokafka`.
+Explicit clients: `nitro.NewNATSQueue(nitro.NATSConfig{…})` / `NewNATSQueueFromEnv()`, `nitro.NewKafkaQueue(nitro.KafkaConfig{…})` / `NewKafkaQueueFromEnv()`. Binaries that do not use a broker drop its client with `-tags nitro_noamqp,nitro_nonats,nitro_nokafka` (any subset); with `nitro_nosqlite,nitro_nomysql,nitro_nomssql` the SQL drivers too, for small images and memory.
 
 ## Worker scaffold
 

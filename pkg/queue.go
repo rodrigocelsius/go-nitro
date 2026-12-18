@@ -2,13 +2,11 @@ package nitro
 
 import (
 	"context"
-	"os"
 
-	"github.com/rodrigocelsius/go-nitro/adapters/amqp/v2"
 	"github.com/rodrigocelsius/go-nitro/queue/v2"
 )
 
-// Queue is the messaging abstraction (in-memory or RabbitMQ).
+// Queue is the messaging abstraction (in-memory, RabbitMQ, NATS or Kafka).
 type Queue = queue.Queue
 
 // QueueMessage is a dequeued message.
@@ -32,12 +30,6 @@ type MetaPublisher = queue.MetaPublisher
 // RouteSubscriber binds a queue to a routing key (topic brokers).
 type RouteSubscriber = queue.RouteSubscriber
 
-// RabbitConfig configures the RabbitMQ adapter.
-type RabbitConfig = amqp.Config
-
-// RabbitQueue is the RabbitMQ client (implements Queue).
-type RabbitQueue = amqp.Client
-
 // WithQueueMetadata attaches metadata on publish.
 func WithQueueMetadata(meta map[string]string) PublishOption {
 	return queue.WithMetadata(meta)
@@ -60,36 +52,6 @@ func NewInternalQueue(cfg ...QueueConfig) Queue {
 		c = cfg[0]
 	}
 	return queue.NewInternal(c)
-}
-
-// NewRabbitQueue dials RabbitMQ (topic exchange).
-func NewRabbitQueue(cfg RabbitConfig) (*RabbitQueue, error) {
-	return amqp.Open(cfg)
-}
-
-// NewRabbitQueueFromEnv reads RABBITMQ_URL / RABBITMQ_EXCHANGE / RABBITMQ_PREFETCH.
-func NewRabbitQueueFromEnv() (*RabbitQueue, error) {
-	cfg := amqp.DefaultConfig()
-	if v := os.Getenv("RABBITMQ_URL"); v != "" {
-		cfg.URL = v
-	}
-	if v := os.Getenv("RABBITMQ_EXCHANGE"); v != "" {
-		cfg.Exchange = v
-	}
-	if v := os.Getenv("RABBITMQ_PREFETCH"); v != "" {
-		var n int
-		for _, c := range v {
-			if c < '0' || c > '9' {
-				n = 0
-				break
-			}
-			n = n*10 + int(c-'0')
-		}
-		if n > 0 {
-			cfg.Prefetch = n
-		}
-	}
-	return amqp.Open(cfg)
 }
 
 // Publish is a convenience for q.Publish.
@@ -116,9 +78,4 @@ func SubscribeRoute(q Queue, name, routingKey string, h QueueHandler) error {
 		return rs.SubscribeRoute(name, routingKey, h)
 	}
 	return q.Subscribe(name, h)
-}
-
-// DefaultRabbitConfig returns adapter defaults.
-func DefaultRabbitConfig() RabbitConfig {
-	return amqp.DefaultConfig()
 }

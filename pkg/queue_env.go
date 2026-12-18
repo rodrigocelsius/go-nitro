@@ -38,11 +38,10 @@ type brokerEntry struct {
 	open      func() (Queue, error)
 }
 
-// brokers in selection order (RabbitMQ first; NATS / Kafka register from
-// build-tagged files so they can be compiled out).
-var brokers = []brokerEntry{
-	{name: "rabbitmq", env: "RABBITMQ_URL", open: func() (Queue, error) { return NewRabbitQueueFromEnv() }},
-}
+// brokers QueueFromEnv can pick. RabbitMQ, NATS and Kafka register from
+// build-tagged files (nitro_noamqp, nitro_nonats, nitro_nokafka) so they can be
+// compiled out; selectBroker keeps the RabbitMQ → NATS → Kafka order.
+var brokers []brokerEntry
 
 func registerBroker(name, env string, open func() (Queue, error)) {
 	brokers = append(brokers, brokerEntry{name: name, env: env, open: open})
