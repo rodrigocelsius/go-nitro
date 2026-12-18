@@ -89,6 +89,30 @@ nitrogen install kafka   # KAFKA_BROKERS + docker-compose (Kafka KRaft)
 
 Clientes explícitos: `nitro.NewNATSQueue(nitro.NATSConfig{…})` / `NewNATSQueueFromEnv()`, `nitro.NewKafkaQueue(nitro.KafkaConfig{…})` / `NewKafkaQueueFromEnv()`. Binários que não usam um broker removem o cliente com `-tags nitro_noamqp,nitro_nonats,nitro_nokafka` (qualquer subconjunto); com `nitro_nosqlite,nitro_nomysql,nitro_nomssql`, também os drivers SQL, para imagens e memória menores.
 
+## Fila no Postgres (sem broker)
+
+Em servidores pequenos, ou quando a tarefa só pode existir se a escrita do negócio for confirmada, use a fila no banco
+que você já tem: `sqladapter.NewQueue(db, sqladapter.QueueConfig{})` implementa `Queue` numa tabela `nitro_queue`
+(`sqladapter.QueueSchemaSQL` numa migração, ou `q.EnsureSchema(ctx)`).
+
+```go
+q := sqladapter.NewQueue(db, sqladapter.QueueConfig{}) // Poll 1s, Batch 10, Workers 2, MaxRetry 8, Lease 5m
+_ = q.Subscribe("emails", enviarEmail)
+_ = q.Start(ctx)
+
+err := db.InTx(ctx, func(ctx context.Context) error {
+    if _, err := pedidos.Insert(ctx, &p); err != nil {
+        return err
+    }
+    return q.Publish(ctx, "emails", Email{Para: p.Email}) // confirmada junto com o pedido, ou não existe
+})
+```
+
+Várias réplicas dividem a tabela (`FOR UPDATE SKIP LOCKED`); falhas tentam de novo com espera crescente (10 s, 20 s,
+40 s… até 1 h) e, sem tentativas, ficam como mortas (`Stats.Failed`, `last_error`). A entrega é pelo menos uma vez e
+a latência vai até `Poll`. `QueueConfig.Context` prepara o ctx do handler a partir da mensagem (tenant da RLS).
+Prefira um broker para fan-out, vazão muito alta ou latência abaixo de 1 s.
+
 ## Scaffold de worker
 
 ```bash

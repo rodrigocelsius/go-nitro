@@ -28,6 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   own Docker HEALTHCHECK), `FormatMetrics` (Prometheus text for custom gauges), `BearerTokenValid` and `Sealer`
   (AES-256-GCM for secrets at rest, key derived by HKDF from a master secret and a purpose).
 - pkg: build tag `nitro_noamqp` drops the RabbitMQ client, like `nitro_nonats` and `nitro_nokafka`.
+- data/adapter/sql: `NewQueue` is a durable `queue.Queue` on Postgres (no broker): `FOR UPDATE SKIP LOCKED` across
+  replicas, lease, exponential backoff, dead letters, and `Publish` inside the business transaction.
 - identity: `VerifyCredentials` checks an e-mail and password without starting a session, under the login limiter,
   for app flows where an existing account proves it is the one being linked.
 - identity: `EndTenantSessions` ends the sessions of a tenant, or of one account in it, through the optional

@@ -81,7 +81,7 @@ require (
 	github.com/rodrigocelsius/go-nitro/codegen/openapi/v2 v2.4.6 // indirect
 	github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 v2.4.6 // indirect
 	github.com/rodrigocelsius/go-nitro/ports/v2 v2.4.6 // indirect
-	github.com/rodrigocelsius/go-nitro/queue/v2 v2.4.6 // indirect
+	github.com/rodrigocelsius/go-nitro/queue/v2 v2.4.6
 	github.com/rodrigocelsius/go-nitro/resilience/v2 v2.4.6 // indirect
 	github.com/rodrigocelsius/go-nitro/scheduler/v2 v2.4.6 // indirect
 	github.com/rodrigocelsius/go-nitro/usecases/v2 v2.4.6 // indirect
