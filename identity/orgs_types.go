@@ -52,6 +52,11 @@ type Invitation struct {
 	ExpiresAt  time.Time  `json:"expires_at"`
 	AcceptedAt *time.Time `json:"-"`
 	CreatedAt  time.Time  `json:"created_at"`
+	// Link is the acceptance link (AppURL + Links.AcceptInvitation + token),
+	// set only on the value Invite and InviteFor return: the token is not
+	// stored, so this is the one chance to hand it over by another channel
+	// (copy and send it) besides the e-mail.
+	Link string `json:"-"`
 }
 
 // APIKey is a credential of an organization for machines (row of

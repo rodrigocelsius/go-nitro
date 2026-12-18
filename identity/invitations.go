@@ -94,10 +94,8 @@ func (id *Identity) invite(ctx context.Context, org *Organization, inviter, sess
 		InvitedBy: inviter, ExpiresAt: now.Add(id.cfg.InvitationTTL), CreatedAt: now,
 	}
 	send := id.allowMail(ctx, email)
-	app, base := "", ""
-	if send {
-		app, base = id.orgMail(ctx, orgID)
-	}
+	app, base := id.orgMail(ctx, orgID)
+	inv.Link = linkAt(base, id.cfg.Links.AcceptInvitation, secret)
 	err = id.store.InTx(ctx, func(ctx context.Context) error {
 		if err := id.store.CreateInvitation(ctx, inv); err != nil {
 			return err
@@ -106,7 +104,7 @@ func (id *Identity) invite(ctx context.Context, org *Organization, inviter, sess
 		if send {
 			id.deliverMail(ctx, MailInvitation, mailData{
 				App: app, Email: email, Org: org.Name, Role: role,
-				Link: linkAt(base, id.cfg.Links.AcceptInvitation, secret), OrgID: orgID,
+				Link: inv.Link, OrgID: orgID,
 			})
 		}
 		return nil

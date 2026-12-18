@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -709,11 +710,17 @@ func TestMembershipOnAppAuthority(t *testing.T) {
 	}
 	k.ID.Flush()
 	k.Mailer.Reset()
-	if _, err := k.ID.InviteFor(ctx, o.ID, ana.AccountID, identity.InviteInput{Email: "bia@example.com", Role: "admin"}, meta()); err != nil {
+	inv, err = k.ID.InviteFor(ctx, o.ID, ana.AccountID, identity.InviteInput{Email: "bia@example.com", Role: "admin"}, meta())
+	if err != nil {
 		t.Fatal(err)
 	}
 	k.ID.Flush()
-	if _, err := k.ID.AcceptInvitation(ctx, bia, k.Mailer.Token("bia@example.com", identity.MailInvitation), meta()); err != nil {
+	// The returned Link carries the same token as the e-mail, so it can be handed over by another channel.
+	tok := k.Mailer.Token("bia@example.com", identity.MailInvitation)
+	if !strings.HasSuffix(inv.Link, "?token="+url.QueryEscape(tok)) || !strings.Contains(inv.Link, "/invitations/accept") {
+		t.Fatalf("Link = %q, token %q", inv.Link, tok)
+	}
+	if _, err := k.ID.AcceptInvitation(ctx, bia, tok, meta()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := k.ID.InviteFor(ctx, o.ID, ana.AccountID, identity.InviteInput{Email: "bia@example.com", Role: "member"}, meta()); !errors.Is(err, identity.ErrAlreadyMember) {
