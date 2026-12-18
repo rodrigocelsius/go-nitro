@@ -20,9 +20,11 @@ type MiddlewareMetrics struct {
 
 // RequestStats stores request statistics.
 type RequestStats struct {
-	TotalRequests  int64   `json:"totalRequests"`
-	SuccessCount   int64   `json:"successCount"`
-	ErrorCount     int64   `json:"errorCount"`
+	TotalRequests int64 `json:"totalRequests"`
+	SuccessCount  int64 `json:"successCount"`
+	ErrorCount    int64 `json:"errorCount"`
+	// ServerErrors counts 5xx only (ErrorCount includes 4xx, normal for validation and rate limits).
+	ServerErrors   int64   `json:"serverErrors"`
 	RequestsPerSec float64 `json:"requestsPerSec"`
 	AvgLatencyNs   int64   `json:"avgLatencyNs"`
 	P50LatencyNs   int64   `json:"p50LatencyNs"`
@@ -42,6 +44,7 @@ type MetricsCollector struct {
 	totalRequests atomic.Int64
 	successCount  atomic.Int64
 	errorCount    atomic.Int64
+	serverErrors  atomic.Int64
 	totalLatency  atomic.Int64
 	latencies     []int64
 	latencyMu     sync.Mutex
@@ -92,6 +95,9 @@ func (mc *MetricsCollector) RecordRequest(statusCode int, latency time.Duration)
 
 	if statusCode >= 400 {
 		mc.errorCount.Add(1)
+		if statusCode >= 500 {
+			mc.serverErrors.Add(1)
+		}
 	} else {
 		mc.successCount.Add(1)
 	}
@@ -163,6 +169,7 @@ func (mc *MetricsCollector) GetRequestStats() RequestStats {
 		TotalRequests:  total,
 		SuccessCount:   mc.successCount.Load(),
 		ErrorCount:     mc.errorCount.Load(),
+		ServerErrors:   mc.serverErrors.Load(),
 		RequestsPerSec: rps,
 		AvgLatencyNs:   avgLatency,
 		P50LatencyNs:   p50,
@@ -217,6 +224,7 @@ func (mc *MetricsCollector) Reset() {
 	mc.totalRequests.Store(0)
 	mc.successCount.Store(0)
 	mc.errorCount.Store(0)
+	mc.serverErrors.Store(0)
 	mc.totalLatency.Store(0)
 }
 
@@ -258,6 +266,10 @@ func PrometheusHandler(mc *MetricsCollector) domain.Handler {
 		out.WriteString("# HELP nitro_requests_errors Error requests\n")
 		out.WriteString("# TYPE nitro_requests_errors counter\n")
 		fmt.Fprintf(&out, "nitro_requests_errors %d\n", stats.ErrorCount)
+
+		out.WriteString("# HELP nitro_requests_server_errors Requests answered with 5xx\n")
+		out.WriteString("# TYPE nitro_requests_server_errors counter\n")
+		fmt.Fprintf(&out, "nitro_requests_server_errors %d\n", stats.ServerErrors)
 
 		out.WriteString("# HELP nitro_request_duration_seconds Request duration in seconds\n")
 		out.WriteString("# TYPE nitro_request_duration_seconds summary\n")
