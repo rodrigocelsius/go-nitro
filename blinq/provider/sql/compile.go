@@ -393,6 +393,13 @@ func compileBinary(b expr.Binary, d dialect.Dialect, idx int, qualify bool) (str
 	case expr.OpJSONContains, expr.OpJSONPathEq:
 		return compileJSON(b, col, d, idx)
 	default:
+		if other, ok := b.Value.(expr.ColRef); ok {
+			switch b.Op {
+			case expr.OpEq, expr.OpNeq, expr.OpLt, expr.OpLte, expr.OpGt, expr.OpGte:
+				return col + " " + string(b.Op) + " " + colName(other.Field, qualify, d), nil, idx, nil
+			}
+			return "", nil, idx, fmt.Errorf("blinq: column comparison does not support %s", b.Op)
+		}
 		if outer, ok := b.Value.(expr.OuterRef); ok {
 			// Correlation: qualify both sides (table.col = outer.table.col).
 			left := colName(b.Field, true, d)

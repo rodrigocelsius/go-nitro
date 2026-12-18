@@ -65,6 +65,16 @@ func (e *evaluator) evalExists(ctx context.Context, sub expr.Query, outerRow map
 }
 
 func (e *evaluator) evalBinary(ctx context.Context, b expr.Binary, row map[string]any) (bool, error) {
+	if other, ok := b.Value.(expr.ColRef); ok {
+		ov, found := lookupRow(row, other.Field.Column)
+		if !found {
+			return false, fmt.Errorf("blinq/memory: column %s not found", other.Field.Column)
+		}
+		if ov == nil {
+			return false, nil // SQL: comparison with NULL is never true
+		}
+		return evalBinary(expr.Binary{Field: b.Field, Op: b.Op, Value: ov}, row)
+	}
 	if outer, ok := b.Value.(expr.OuterRef); ok {
 		val, _ := lookupRow(row, b.Field.Column)
 		ovar, ok2 := lookupRow(e.outer, outer.Field.Column)

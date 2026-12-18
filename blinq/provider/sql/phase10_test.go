@@ -223,3 +223,24 @@ func (c *cacheStubDB) QueryMaps(context.Context, string, []any) ([]map[string]an
 }
 func (c *cacheStubDB) Exec(context.Context, string, string, []any) (int64, error) { return 0, nil }
 func (c *cacheStubDB) QueryRowScan(context.Context, string, []any, ...any) error  { return nil }
+
+func TestColumnComparisonSameRow(t *testing.T) {
+	reg := field.Col[int]("slots", "registered")
+	capa := field.Col[int]("slots", "capacity")
+	got, args := compile(query.FromName("slots").Where(reg.LtCol(capa.Ref()).And(reg.Gte(1))))
+	if !strings.Contains(got, `"registered" < "capacity"`) {
+		t.Fatalf("%s", got)
+	}
+	if len(args) != 1 || args[0] != 1 {
+		t.Fatalf("column comparison must not use placeholders: %v", args)
+	}
+	for _, p := range []struct {
+		pred field.Pred
+		op   string
+	}{{reg.EqCol(capa.Ref()), "="}, {reg.NeqCol(capa.Ref()), "<>"}, {reg.LteCol(capa.Ref()), "<="},
+		{reg.GtCol(capa.Ref()), ">"}, {reg.GteCol(capa.Ref()), ">="}} {
+		if got, _ := compile(query.FromName("slots").Where(p.pred)); !strings.Contains(got, `"registered" `+p.op+` "capacity"`) {
+			t.Fatalf("%s: %s", p.op, got)
+		}
+	}
+}

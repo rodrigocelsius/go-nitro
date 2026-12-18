@@ -108,6 +108,12 @@ type OuterRef struct {
 	Field FieldRef
 }
 
+// ColRef references another column of the same row, for column-to-column comparisons
+// (e.g. registered < capacity). Used as Binary.Value — compiled as col with no placeholder.
+type ColRef struct {
+	Field FieldRef
+}
+
 // RawPred is a raw SQL predicate (SQL provider embeds as (sql) + args).
 type RawPred struct {
 	SQL  string

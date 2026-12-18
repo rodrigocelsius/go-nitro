@@ -158,6 +158,7 @@ The `data/runtime` package (old LINQ) was **removed** in BLinq Phase 2. Quick ma
 - Dialects Postgres, SQLite, MySQL, MSSQL  
 - QuoteIdent on SQL identifiers; `SuggestIndexes`; `sql.WithCache`  
 - DX: `Any`/`All`, keyset `After`/`Before`, `RawWhere`, `CollectTyped`, `EqOuter` / JSON  
+- Column-to-column on the same row (SQL and memory): `Registered.LtCol(Capacity.Ref())`, `EqCol`, `NeqCol`, `LteCol`, `GtCol`, `GteCol`  
 - Elastic / GraphQL / migrate MVP; Mongo driver in a submodule  
 
 ## Concurrent, Cache, and Hooks (P2)

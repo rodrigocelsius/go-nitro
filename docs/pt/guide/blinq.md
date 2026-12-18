@@ -156,6 +156,7 @@ O pacote `data/runtime` (LINQ antigo) foi **removido** na Fase 2 do BLinq. Mapea
 - Dialetos Postgres, SQLite, MySQL, MSSQL  
 - QuoteIdent nos identificadores SQL; `SuggestIndexes`; `sql.WithCache`  
 - DX: `Any`/`All`, keyset `After`/`Before`, `RawWhere`, `CollectTyped`, `EqOuter` / JSON  
+- Comparação entre colunas da mesma linha (SQL e memória): `Registered.LtCol(Capacity.Ref())`, `EqCol`, `NeqCol`, `LteCol`, `GtCol`, `GteCol`  
 - Elastic / GraphQL / migrate MVP; Mongo driver em submodule  
 
 ## Concurrent, Cache e Hooks (P2)

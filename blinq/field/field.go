@@ -54,6 +54,24 @@ func (f Field[T]) EqOuter(outer expr.FieldRef) Pred {
 	return bin(f, expr.OpEq, expr.OuterRef{Field: outer})
 }
 
+// EqCol compares the field with another column of the same row (f = other).
+func (f Field[T]) EqCol(other expr.FieldRef) Pred { return bin(f, expr.OpEq, expr.ColRef{Field: other}) }
+
+// NeqCol is f <> other (same row).
+func (f Field[T]) NeqCol(other expr.FieldRef) Pred { return bin(f, expr.OpNeq, expr.ColRef{Field: other}) }
+
+// LtCol is f < other (same row), e.g. Registered.LtCol(Capacity.Ref()).
+func (f Field[T]) LtCol(other expr.FieldRef) Pred { return bin(f, expr.OpLt, expr.ColRef{Field: other}) }
+
+// LteCol is f <= other (same row).
+func (f Field[T]) LteCol(other expr.FieldRef) Pred { return bin(f, expr.OpLte, expr.ColRef{Field: other}) }
+
+// GtCol is f > other (same row).
+func (f Field[T]) GtCol(other expr.FieldRef) Pred { return bin(f, expr.OpGt, expr.ColRef{Field: other}) }
+
+// GteCol is f >= other (same row).
+func (f Field[T]) GteCol(other expr.FieldRef) Pred { return bin(f, expr.OpGte, expr.ColRef{Field: other}) }
+
 // JSONContains builds a JSON @> predicate (Postgres) / subset on other dialects.
 func (f Field[T]) JSONContains(v any) Pred {
 	return bin(f, expr.OpJSONContains, expr.JSONValue{Value: v})

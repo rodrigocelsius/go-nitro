@@ -87,3 +87,30 @@ func TestContains_EscapedWildcardsMatchLiterally(t *testing.T) {
 		t.Fatalf("expected only the literal \"50%%\" match, got %#v", got)
 	}
 }
+
+func TestColumnComparisonSameRow(t *testing.T) {
+	ctx := context.Background()
+	db := memory.NewMulti(map[string][]map[string]any{
+		"slots": {
+			{"id": 1, "registered": 2, "capacity": 4},
+			{"id": 2, "registered": 4, "capacity": 4},
+			{"id": 3, "registered": 0, "capacity": nil},
+		},
+	})
+	reg := field.Col[int]("slots", "registered")
+	capa := field.Col[int]("slots", "capacity")
+	var livres []map[string]any
+	if err := query.FromName("slots").Where(reg.LtCol(capa.Ref())).Collect(ctx, db, &livres); err != nil {
+		t.Fatal(err)
+	}
+	if len(livres) != 1 || livres[0]["id"] != 1 {
+		t.Fatalf("lt: %v", livres)
+	}
+	var cheios []map[string]any
+	if err := query.FromName("slots").Where(reg.GteCol(capa.Ref())).Collect(ctx, db, &cheios); err != nil {
+		t.Fatal(err)
+	}
+	if len(cheios) != 1 || cheios[0]["id"] != 2 {
+		t.Fatalf("gte: %v", cheios)
+	}
+}
