@@ -19,8 +19,8 @@ No disco, a gravação é atômica (arquivo temporário + rename) e a chave não
 levam validade e assinatura HMAC; sirva-os com uma rota que manda o arquivo direto do disco:
 
 ```go
-app.Get("/arquivos/:bucket/*", func(c *nitro.Ctx) error {
-    f, err := st.Resolve(c.Param("bucket"), c.Param("*"), c.Query("exp"), c.Query("sig"))
+app.Get("/arquivos/:bucket/*key", func(c *nitro.Ctx) error {
+    f, err := st.Resolve(c.Param("bucket"), c.Param("key"), c.Query("exp"), c.Query("sig"))
     if err != nil {
         return nitro.Err(404, "NAO_ENCONTRADO", "Não encontrado.")
     }

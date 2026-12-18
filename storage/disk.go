@@ -251,8 +251,8 @@ var ErrBadLink = errors.New("storage: invalid or expired link")
 // Resolve checks a link made by URL (bucket and key from the path, exp and sig
 // from the query) and returns the file to serve. Answer 404 on any error.
 //
-//	app.Get("/files/:bucket/*", func(c *nitro.Ctx) error {
-//	    f, err := disk.Resolve(c.Param("bucket"), c.Param("*"), c.Query("exp"), c.Query("sig"))
+//	app.Get("/files/:bucket/*key", func(c *nitro.Ctx) error {
+//	    f, err := disk.Resolve(c.Param("bucket"), c.Param("key"), c.Query("exp"), c.Query("sig"))
 //	    if err != nil {
 //	        return nitro.Err(404, "NOT_FOUND", "Not found.")
 //	    }

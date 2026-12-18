@@ -46,6 +46,10 @@ func (a *App) TestWithHeaders(method, path string, body io.Reader, headers map[s
 
 	a.Handler()(fctx)
 
+	// CopyTo skips a streamed body (SendFile, SetBodyStream): read it into the buffer first.
+	if fctx.Response.IsBodyStream() {
+		_ = fctx.Response.Body()
+	}
 	resp := &fasthttp.Response{}
 	fctx.Response.CopyTo(resp)
 	return resp, nil

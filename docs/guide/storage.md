@@ -19,8 +19,8 @@ Disk writes are atomic (temporary file + rename) and keys cannot leave their buc
 carry an expiry and an HMAC signature; serve them with a route that streams the file from disk:
 
 ```go
-app.Get("/files/:bucket/*", func(c *nitro.Ctx) error {
-    f, err := st.Resolve(c.Param("bucket"), c.Param("*"), c.Query("exp"), c.Query("sig"))
+app.Get("/files/:bucket/*key", func(c *nitro.Ctx) error {
+    f, err := st.Resolve(c.Param("bucket"), c.Param("key"), c.Query("exp"), c.Query("sig"))
     if err != nil {
         return nitro.Err(404, "NOT_FOUND", "Not found.")
     }
