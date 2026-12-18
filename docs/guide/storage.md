@@ -1,0 +1,35 @@
+# Storage
+
+`github.com/rodrigocelsius/go-nitro/storage/v2` puts object storage behind one interface, `storage.Store`: buckets of
+objects addressed by key, read by the app or handed to clients as expiring links.
+
+| Driver | Module | When |
+|--------|--------|------|
+| `storage.NewDisk(root, baseURL, secret)` | `storage/v2` (stdlib only) | One server: a directory per bucket on a volume, no extra process |
+| `s3.New(s3.Config{…})` | `storage/s3/v2` (minio-go) | AWS S3, Cloudflare R2, Backblaze B2, MinIO |
+
+```go
+st := storage.MustDisk("/data/objects", "https://api.example.com/files", os.Getenv("IDENTITY_SECRET"))
+_ = st.EnsureBucket(ctx, "tenant-1")
+_, err := st.Put(ctx, "tenant-1", "photos/a.jpg", r, size, storage.PutOptions{ContentType: "image/jpeg"})
+link, err := st.URL(ctx, "tenant-1", "photos/a.jpg", 15*time.Minute)
+```
+
+Disk writes are atomic (temporary file + rename) and keys cannot leave their bucket (`storage.ValidKey`). Its links
+carry an expiry and an HMAC signature; serve them with a route that streams the file from disk:
+
+```go
+app.Get("/files/:bucket/*", func(c *nitro.Ctx) error {
+    f, err := st.Resolve(c.Param("bucket"), c.Param("*"), c.Query("exp"), c.Query("sig"))
+    if err != nil {
+        return nitro.Err(404, "NOT_FOUND", "Not found.")
+    }
+    if f.ContentType != "" {
+        c.SetHeader("Content-Type", f.ContentType)
+    }
+    return c.SendFile(f.Path)
+})
+```
+
+Back the volume up with the database (or `rclone`/`restic` to another provider). Moving to S3 later only changes the
+driver: copy the objects with `List` + `Get` + `Put`.

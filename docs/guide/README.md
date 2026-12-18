@@ -52,7 +52,8 @@ Human docs for Nitro v1. For agents: [PLAYBOOK (EN)](../ai/PLAYBOOK.en.md) · [P
 | Guide | Contents |
 |------|----------|
 | [CLI (nitrogen)](cli.md) | `new`, `install`, `make:*`, `migrate`, doctor |
-| [Messaging](messaging.md) | In-memory / RabbitMQ queue, workers, fleet, resilience |
+| [Messaging](messaging.md) | In-memory / Postgres / RabbitMQ / NATS / Kafka queue, workers, fleet, resilience |
+| [Storage](storage.md) | Object storage: local disk with signed links, or S3-compatible |
 | [Testing](testing.md) | TestClient |
 | [Deployment](deployment.md) | Deploy |
 | [Benchmarks](../extra/benchmarks.md) | Current numbers |

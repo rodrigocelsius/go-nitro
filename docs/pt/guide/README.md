@@ -48,7 +48,8 @@ Validação (EN + PT): [English](../../guide/validation.md) · [Português](vali
 | Guia | Conteúdo |
 |------|----------|
 | [CLI (nitrogen)](cli.md) | `new`, `install`, `make:*`, `migrate`, doctor |
-| [Messaging](messaging.md) | Queue in-memory / RabbitMQ, workers, fleet, resilience |
+| [Messaging](messaging.md) | Fila em memória / Postgres / RabbitMQ / NATS / Kafka, workers, fleet, resilience |
+| [Armazenamento](storage.md) | Objetos: disco local com links assinados, ou compatível com S3 |
 | [Testing](testing.md) | TestClient |
 | [Deployment](deployment.md) | Deploy |
 | [Benchmarks](../extra/benchmarks.md) | Números atuais |

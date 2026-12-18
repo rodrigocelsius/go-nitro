@@ -30,6 +30,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - pkg: build tag `nitro_noamqp` drops the RabbitMQ client, like `nitro_nonats` and `nitro_nokafka`.
 - data/adapter/sql: `NewQueue` is a durable `queue.Queue` on Postgres (no broker): `FOR UPDATE SKIP LOCKED` across
   replicas, lease, exponential backoff, dead letters, and `Publish` inside the business transaction.
+- storage (new modules): `storage.Store` for object storage, with `storage.NewDisk` (a directory per bucket, atomic
+  writes, HMAC-signed links served by `Disk.Resolve` + `Ctx.SendFile`; no extra process) and `storage/s3` for
+  S3-compatible services (AWS, R2, B2, MinIO).
 - identity: `VerifyCredentials` checks an e-mail and password without starting a session, under the login limiter,
   for app flows where an existing account proves it is the one being linked.
 - identity: `EndTenantSessions` ends the sessions of a tenant, or of one account in it, through the optional
