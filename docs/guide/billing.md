@@ -124,6 +124,7 @@ refuses an invoice a round is already charging, and allows one attempt a minute 
 | `POST /billing/webhooks/:provider` | provider signature |
 | `/admin/billing/*`: customers, spend limits, invoices, coupons, the round | `billing.admin` |
 | `POST /admin/billing/…/credits`, `…/charges`, `…/mark-paid`, `…/void`, `…/refund`, `/admin/billing/coupons` | `billing.admin` + sudo, audited |
+| `PUT /admin/billing/customers/:owner/status` (`SetCustomerStatus`: `active`, `past_due` or `suspended` by hand, outside dunning) | `billing.admin` + sudo, audited |
 
 Another owner's invoice answers 404.
 

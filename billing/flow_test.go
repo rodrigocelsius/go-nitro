@@ -719,3 +719,31 @@ func TestCollectNow(t *testing.T) {
 		t.Fatalf("paid invoice: %v", err)
 	}
 }
+
+func TestSetCustomerStatus(t *testing.T) {
+	k := newKit(t)
+	if _, err := k.b.SetCustomerStatus(ctx, "nobody", "suspended", "op"); !errors.Is(err, billing.ErrNotFound) {
+		t.Fatalf("unknown customer: %v", err)
+	}
+	k.customer(t, "t1")
+	if _, err := k.b.SetCustomerStatus(ctx, "t1", "frozen", "op"); err == nil {
+		t.Fatal("invalid status accepted")
+	}
+	c, err := k.b.SetCustomerStatus(ctx, "t1", "suspended", "op")
+	if err != nil || c.Status != "suspended" {
+		t.Fatalf("suspend: %+v %v", c, err)
+	}
+	if st, _ := k.b.StatusOf(ctx, "t1"); st.CustomerStatus != "suspended" {
+		t.Fatalf("cached status not refreshed: %+v", st)
+	}
+	if _, err := k.b.SetCustomerStatus(ctx, "t1", "suspended", "op"); err != nil {
+		t.Fatal(err)
+	}
+	k.round(t)
+	if n := k.events.Count(billing.EventCustomerStatus); n != 1 {
+		t.Fatalf("status events %d (the repeat is a no-op)", n)
+	}
+	if c, _ := k.b.SetCustomerStatus(ctx, "t1", "active", "op"); c.Status != "active" {
+		t.Fatalf("lift: %+v", c)
+	}
+}

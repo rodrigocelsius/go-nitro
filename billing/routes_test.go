@@ -309,6 +309,18 @@ func TestAdminMoneyNeedsSudo(t *testing.T) {
 	if r := a.do(t, "PUT", "/admin/billing/customers/t1/spend-limit", "staff", "admin", map[string]any{"amount": 50_00}); r.status != 200 {
 		t.Fatalf("spend limit %d %s", r.status, r.raw)
 	}
+	if r := a.do(t, "PUT", "/admin/billing/customers/t1/status", "staff", "admin", map[string]any{"status": "suspended"}); r.status != 403 || r.code() != "REAUTH_REQUIRED" {
+		t.Fatalf("status without sudo %d %s", r.status, r.raw)
+	}
+	if r := a.do(t, "PUT", "/admin/billing/customers/t1/status", "staff", "admin", map[string]any{"status": "suspended"}, true); r.status != 200 {
+		t.Fatalf("status %d %s", r.status, r.raw)
+	}
+	if st, _ := a.b.StatusOf(ctx, "t1"); st.CustomerStatus != "suspended" {
+		t.Fatalf("status after suspension: %+v", st)
+	}
+	if r := a.do(t, "PUT", "/admin/billing/customers/t1/status", "staff", "admin", map[string]any{"status": "gone"}, true); r.status != 422 {
+		t.Fatalf("invalid status %d %s", r.status, r.raw)
+	}
 	if r := a.do(t, "GET", "/admin/billing/customers/nobody", "staff", "admin", nil); r.status != 404 {
 		t.Fatalf("unknown customer %d", r.status)
 	}

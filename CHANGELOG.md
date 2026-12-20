@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- billing: `SetCustomerStatus(ctx, owner, status, actor)` and `PUT /admin/billing/customers/:owner/status` (sudo)
+  change a customer's standing by hand (an operator suspends outside dunning or lifts it), with
+  `customer.status_changed` and an audit event.
 - blinq/field: `EqFold(text)`, equality ignoring case (`ILIKE` with `%` and `_` escaped), for e-mails and slugs.
 - data/adapter/pgx, sqladapter: `Store.Upsert(ctx, row, conflict, updates…)` inserts a model row or updates the
   existing one on the conflict columns (no updates = `DO NOTHING`), with entity defaults as in `Insert`.

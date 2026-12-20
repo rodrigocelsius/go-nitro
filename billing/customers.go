@@ -109,6 +109,34 @@ func (b *Billing) SetSpendLimit(ctx context.Context, ownerID string, amount int6
 	return c, err
 }
 
+// SetCustomerStatus changes an owner's standing by hand (active, past_due or
+// suspended): an operator suspends a customer outside dunning or lifts a
+// suspension. It emits customer.status_changed and an audit event by actor;
+// the current status is a no-op.
+func (b *Billing) SetCustomerStatus(ctx context.Context, ownerID, status, actor string) (*Customer, error) {
+	switch status {
+	case domain.CustomerActive, domain.CustomerPastDue, domain.CustomerSuspended:
+	default:
+		return nil, domain.Invalid("status is active, past_due or suspended")
+	}
+	var c *Customer
+	err := b.inTx(ctx, func(ctx context.Context) error {
+		var err error
+		if c, err = b.store.CustomerByOwner(ctx, ownerID); err != nil {
+			return err
+		}
+		prev := c.Status
+		if prev == status {
+			return nil
+		}
+		if err := b.setStatus(ctx, c, status); err != nil {
+			return err
+		}
+		return b.audit(ctx, c, actor, "customer.status_set", map[string]any{"status": status, "previous_status": prev})
+	})
+	return c, err
+}
+
 // PaymentSetupURL is the provider page where the customer saves a payment
 // method; it comes back to successURL or cancelURL (absolute URLs under
 // Config.AppURL when set).

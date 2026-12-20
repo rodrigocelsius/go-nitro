@@ -58,6 +58,7 @@ func (b *Billing) MountAdmin(app *nitro.App, prefix string, opts ...MountOption)
 	g.Get("/customers", a(b.aCustomers))
 	g.Get("/customers/:owner", a(b.aCustomer))
 	g.Put("/customers/:owner/spend-limit", a(b.aSpendLimit))
+	g.Put("/customers/:owner/status", sudo(b.aSetStatus))
 	g.Post("/customers/:owner/credits", sudo(b.aCredit))
 	g.Post("/customers/:owner/charges", sudo(b.aCharge))
 	g.Post("/customers/:owner/invoice-now", a(b.aInvoiceNow))
@@ -119,6 +120,24 @@ func (b *Billing) aSpendLimit(c *nitro.Ctx) error {
 		return err
 	}
 	cu, err := b.SetSpendLimit(c.Context(), owner, in.Amount)
+	if err != nil {
+		return err
+	}
+	return c.OK(nitro.Map{"customer": cu})
+}
+
+func (b *Billing) aSetStatus(c *nitro.Ctx, actor string) error {
+	owner, err := ownerParam(c)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Status string `json:"status"`
+	}
+	if err := bind(c, &in); err != nil {
+		return err
+	}
+	cu, err := b.SetCustomerStatus(c.Context(), owner, in.Status, actor)
 	if err != nil {
 		return err
 	}
