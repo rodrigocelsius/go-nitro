@@ -2,7 +2,7 @@ module github.com/rodrigocelsius/go-nitro/adapters/amqp/v3
 
 go 1.26.0
 
-require github.com/rabbitmq/amqp091-go v1.16.0
+require github.com/rabbitmq/amqp091-go v1.17.0
 
 require github.com/rodrigocelsius/go-nitro/core/v3 v3.0.0
 
