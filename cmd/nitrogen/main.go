@@ -19,7 +19,7 @@ import (
 
 // devVersion is reported by local builds (go build / go run), which carry no
 // module version.
-const devVersion = "2.1.1-dev"
+var devVersion = strings.TrimPrefix(frameworkVersion, "v") + "-dev"
 
 // nitrogenVersion is the module version stamped by `go install …@vX.Y.Z`.
 var nitrogenVersion = moduleVersion(debug.ReadBuildInfo)

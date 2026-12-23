@@ -11,7 +11,7 @@ released together with the same version.
 ## Steps
 
 1. Move the `Unreleased` notes of `CHANGELOG.md` to the new version and make sure CI is green.
-2. Set the version in `cmd/nitrogen/framework_version.go` and run `make mods`: it writes that version in every
+2. Set the version in `cmd/nitrogen/framework_version.go` and `adapters/fasthttp/banner.go`, and run `make mods`: it writes that version in every
    internal `require` and regenerates the `replace` blocks.
 3. `scripts/release.sh v3.0.0` (dry run: prints the tags) → `scripts/release.sh v3.0.0 --push`.
 4. Verify from a clean directory:

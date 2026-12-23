@@ -9,8 +9,9 @@ import (
 	"syscall"
 )
 
-// Version shown on the startup banner (update when publishing).
-const Version = "2.0.0"
+// Version is shown on the startup banner. scripts/release.sh refuses to tag a
+// release while it differs from the version being released.
+const Version = "3.0.0"
 
 const (
 	cBlack = "\u001b[30m"
