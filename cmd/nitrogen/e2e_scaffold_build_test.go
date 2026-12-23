@@ -20,10 +20,7 @@ func TestE2E_ScaffoldManyResourcesBuilds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nitroRoot := filepath.Clean(filepath.Join(cwd, "../.."))
-	if _, err := os.Stat(filepath.Join(nitroRoot, "pkg")); err != nil {
-		t.Skip("cannot locate nitro pkg for --nitro-path")
-	}
+	nitroRoot := checkoutRoot(t, cwd)
 	root := t.TempDir()
 	t.Cleanup(func() { _ = os.Chdir(cwd) })
 	if err := os.Chdir(root); err != nil {

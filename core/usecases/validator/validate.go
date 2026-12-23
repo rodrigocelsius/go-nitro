@@ -172,7 +172,7 @@ func validateDive(path string, field reflect.StructField, value reflect.Value, d
 
 // jsonFieldName resolves the wire key for error labels/paths and presence
 // detection: explicit `json` tag → snake_case(field name) (same default used
-// when the tag is omitted entirely — see usecases/jsontag).
+// when the tag is omitted entirely — see core/usecases/jsontag).
 func jsonFieldName(field reflect.StructField) string {
 	key := fieldNameKey{field.Name, field.Tag}
 	if v, ok := jsonNameCache.Load(key); ok {

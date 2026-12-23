@@ -5,14 +5,14 @@ updates:
     schedule: { interval: weekly }
   - package-ecosystem: gomod
     directories:
-      - "/pkg"
-      - "/domain"
-      - "/usecases"
+      - "/"
       - "/adapters/*"
       - "/adapters/auth/*"
       - "/blinq"
       - "/data/*"
       - "/data/adapter/*"
+      - "/modules/*"
+      - "/modules/*/*"
       - "/cmd/nitrogen"
     schedule: { interval: weekly }
     groups:

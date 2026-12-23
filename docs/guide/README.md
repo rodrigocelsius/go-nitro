@@ -2,18 +2,21 @@
 
 **Language:** [English](README.md) · [Português](../pt/guide/README.md)
 
-Human docs for Nitro v1. For agents: [PLAYBOOK (EN)](../ai/PLAYBOOK.en.md) · [Playbook (PT)](../ai/PLAYBOOK.md) · [`../../AGENTS.md`](../../AGENTS.md).
+Human docs for Nitro. For agents: [PLAYBOOK (EN)](../ai/PLAYBOOK.en.md) · [Playbook (PT)](../ai/PLAYBOOK.md) · [`../../AGENTS.md`](../../AGENTS.md).
 
 ## Getting started
 
 | Guide | Contents |
 |------|----------|
 | [Welcome](welcome.md) | Install and hello world |
-| [philosophy](philosophy.md) | Nitro v1 philosophy and legacy migration |
+| [philosophy](philosophy.md) | The rules behind the API |
+| [architecture](architecture.md) | Layers, modules and the dependency rule |
+| [migration to v3](migration-v3.md) | From v2, with `nitrogen upgrade` |
 | [Cache](cache.md) | L1/L2 resource cache, replicas, tenants |
 | [Production](production.md) | Checklist: what to set, what is verified |
-| [Conventions](conventions.md) | CoC contract: defaults, tenant, IP, migration table |
-| [api changelog](api-changelog.md) | Legacy → v1 table |
+| [Performance](performance.md) | Costs and tuning |
+| [Typed handlers](typed-handlers.md) | `nitro.Handle`, deprecation, Problem Details |
+| [Conventions](conventions.md) | CoC contract: defaults, tenant, IP |
 
 ## HTTP
 
@@ -26,7 +29,8 @@ Human docs for Nitro v1. For agents: [PLAYBOOK (EN)](../ai/PLAYBOOK.en.md) · [P
 | [Context](context.md) | Ctx cheatsheet |
 | [Middleware](middleware.md) | Defaults and opt-in |
 | [Recipes](recipes.md) | Pagination, upload, SSE, WS, Resource |
-| [Business Resource](business-resource.md) | Commands, Queries, Rules on `ResourceConfig` (v2) |
+| [Business Resource](business-resource.md) | Commands, Queries, Rules on `ResourceConfig` |
+| [Resource security](resource-security.md) | Authentication, ownership, tenant, RLS |
 | [Resource hooks](resource-hooks.md) | `AfterCreate`, `BeforeUpdate`, … |
 | [Transactions](transactions.md) | Ambient `InTx`, atomic Resource hooks, `AfterCommit`, retries |
 

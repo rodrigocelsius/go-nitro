@@ -8,7 +8,6 @@ import (
 
 func TestCheckLeaks_NoLeak(t *testing.T) {
 	CheckLeaks(t)
-	_ = GoroutineCount()
 }
 
 func TestCheckLeaks_WithGoroutine(t *testing.T) {
@@ -24,14 +23,6 @@ func TestCheckLeaks_WithGoroutine(t *testing.T) {
 	wg.Wait()
 }
 
-func TestCheckLeaksWithTimeout(t *testing.T) {
-	CheckLeaksWithTimeout(t, 50*time.Millisecond)
-	_ = GoroutineCount()
-}
-
-func TestGoroutineCount(t *testing.T) {
-	before := GoroutineCount()
-	if before <= 0 {
-		t.Errorf("GoroutineCount = %d, want > 0", before)
-	}
+func TestCheckLeaks_Settle(t *testing.T) {
+	CheckLeaks(t, 50*time.Millisecond)
 }

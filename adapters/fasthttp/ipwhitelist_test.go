@@ -18,8 +18,8 @@ func requestFromTrustedProxy(uri, proxyIP string) *fasthttp.RequestCtx {
 	return ctx
 }
 
-// TestIPWhitelist_XFFSpoofBlocked reproduces the bypass fixed in vuln.md
-// (V-06): an attacker connecting through the single trusted proxy used to
+// TestIPWhitelist_XFFSpoofBlocked covers a former bypass:
+// an attacker connecting through the single trusted proxy used to
 // be able to forge X-Forwarded-For with a whitelisted IP as the *first*
 // entry and be treated as that IP. The middleware must instead use the
 // rightmost *untrusted* entry (the one the proxy itself appended).

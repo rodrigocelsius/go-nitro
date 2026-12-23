@@ -7,7 +7,7 @@ import (
 	"github.com/rodrigocelsius/go-nitro/core/v3/usecases/validator"
 )
 
-// Validation facade — implementation in usecases/validator (Clean Arch).
+// Validation facade — implementation in core/usecases/validator (Clean Arch).
 
 // StructValidator is an alias of the registry-driven validator engine.
 type StructValidator = validator.StructValidator

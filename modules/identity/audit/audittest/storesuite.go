@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/audit"
 	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/audit"
 )
 
 // StoreSuite runs the contract of audit.Store; newStore returns an empty

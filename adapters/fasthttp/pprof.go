@@ -82,8 +82,7 @@ var pprofSlots = make(chan struct{}, 1)
 //
 // pprof exposes memory contents, goroutine stacks and on-demand profiling, so
 // in production (Env == EnvProduction) at least one protecting middleware is
-// REQUIRED — SetupPprof panics at registration otherwise (CWE-200/CWE-306;
-// vuln.md V-08):
+// REQUIRED — SetupPprof is a configuration error otherwise (CWE-200/CWE-306):
 //
 //	fasthttp.SetupPprof(app, fasthttp.IPWhitelistMiddleware("10.0.0.0/8"))
 //

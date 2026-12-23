@@ -49,7 +49,7 @@ func main() {
 	}
 	app := nitro.New(nitro.Config{Env: nitro.EnvDevelopment})
 	handler.Register(app)
-	nitro.Ok(app.Listen(fmt.Sprintf(":%d", cfg.Port)))
+	app.Run(fmt.Sprintf(":%d", cfg.Port))
 }
 `
 	_ = os.WriteFile("cmd/server/main.go", []byte(main), 0644)

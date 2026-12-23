@@ -15,18 +15,6 @@ func RecoverMiddleware() domain.Handler {
 	return recoverMiddleware(false)
 }
 
-// RecoverMiddlewareWithEnv returns middleware with environment-aware panic recovery.
-// In development mode, stack traces are included in responses.
-//
-// Deprecated: Env also gates CORS/HSTS and other production hardening —
-// a staging/internal deployment left at Env=EnvDevelopment for those
-// reasons would unintentionally also leak stack traces to any client
-// that can reach it. Prefer RecoverMiddlewareWithDebug with an explicit,
-// separate Config.Debug flag (see vuln.md V-33).
-func RecoverMiddlewareWithEnv(env domain.Env) domain.Handler {
-	return recoverMiddleware(env == domain.EnvDevelopment)
-}
-
 // RecoverMiddlewareWithDebug returns middleware whose stack-trace exposure
 // is controlled by an explicit debug flag, decoupled from Env.
 func RecoverMiddlewareWithDebug(debugMode bool) domain.Handler {

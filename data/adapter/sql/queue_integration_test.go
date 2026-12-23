@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 	"github.com/rodrigocelsius/go-nitro/core/v3/queue"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 )
 
 func abrirFila(t *testing.T) (*sqladapter.DB, context.Context) {

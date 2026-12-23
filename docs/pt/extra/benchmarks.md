@@ -13,7 +13,7 @@ Comparação Nitro × Fiber × `net/http` (stdlib).
 - **Comando**:
 
 ```bash
-cd bench
+cd benchmarks
 go test -run='^$' -bench='Benchmark(Nitro|Fiber|Stdlib)InProcess|BenchmarkFrameworks|BenchmarkConcurrent' -benchmem -benchtime=300ms -count=1 .
 
 # RPS leve (GOMAXPROCS=2, 1.5s, conc 1/2/4) — ~15–20s no total:
@@ -157,10 +157,10 @@ Servers HTTP compartilhados via `sync.Once`. Paralelo: um `http.Client` por fram
 
 ```bash
 # Engine isolado
-cd usecases/validator && go test -bench=BenchmarkValidateStruct -benchmem -count=3
+cd core/usecases/validator && go test -bench=BenchmarkValidateStruct -benchmem -count=3
 
 # HTTP in-process + MemStats
-cd bench
+cd benchmarks
 go test -run=TestValidationMemorySample -v -count=1
 go test -run='^$' -bench='BenchmarkValidation' -benchmem -benchtime=500ms -count=3
 ```
@@ -220,4 +220,4 @@ Delta BodyJSON − Bind ≈ **+345 B / +12 allocs** (antes +410 B / +22) — cus
 - `bench/bench_test.go` — Frameworks / Concurrent / InProcess / Throughput  
 - `bench/comprehensive_test.go` — alloc scenarios, middleware overhead, routing scale
 - `bench/validation_bench_test.go` — Bind vs BodyJSON + engine + MemStats
-- `usecases/validator/validate_test.go` — `BenchmarkValidateStruct`
+- `core/usecases/validator/validate_test.go` — `BenchmarkValidateStruct`

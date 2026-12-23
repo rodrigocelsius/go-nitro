@@ -1,4 +1,4 @@
-// Auth Keycloak example — Nitro v1.
+// Auth Keycloak example — Nitro.
 //
 // Demonstrates:
 //   - nitro.NewKeycloak (JWKS TokenProvider + login/refresh)
@@ -47,7 +47,7 @@ func main() {
 		return c.OK(nitro.Map{"ok": true})
 	})
 
-	nitro.Ok(app.Listen(":8081"))
+	app.Run(":8081")
 }
 
 func env(k, def string) string {

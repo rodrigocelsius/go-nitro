@@ -28,18 +28,11 @@ func CompressMiddleware(cfg ...CompressConfig) Handler {
 	return wrapAdapter(mw)
 }
 
-// RecoverMiddleware returns middleware that recovers from panics.
-func RecoverMiddleware() Handler {
-	mw := nitroadapter.RecoverMiddleware()
-	return wrapAdapter(mw)
-}
-
-// RecoverMiddlewareWithDebug returns panic-recovery middleware whose
-// stack-trace exposure in 500 responses is controlled by an explicit
-// debug flag (see Config.Debug), decoupled from Env.
-func RecoverMiddlewareWithDebug(debug bool) Handler {
-	mw := nitroadapter.RecoverMiddlewareWithDebug(debug)
-	return wrapAdapter(mw)
+// RecoverMiddleware returns middleware that recovers from panics. Pass true to
+// put a sanitized stack trace in the 500 response (see Config.Debug); never in
+// an environment other people can reach.
+func RecoverMiddleware(debug ...bool) Handler {
+	return wrapAdapter(nitroadapter.RecoverMiddlewareWithDebug(len(debug) > 0 && debug[0]))
 }
 
 // TimeoutMiddleware returns per-request timeout middleware.
@@ -102,7 +95,7 @@ func HeaderKeyFunc(header string) RateLimitKeyFunc {
 	return func(c *Ctx) string { return inner(&c.Ctx) }
 }
 
-// === Phase 4: Logger ===
+// === Logger ===
 
 // LoggerConfig configures the access-log middleware.
 type LoggerConfig = nitroadapter.LoggerConfig
@@ -118,19 +111,6 @@ func (a *App) Logger(cfg ...LoggerConfig) *App {
 	pre, post := nitroadapter.Logger(cfg...)
 	a.inner.Use(pre)
 	a.inner.UsePost(post)
-	return a
-}
-
-// UseDomain registers a domain.Handler without the facade wrapHandler layer.
-// Use for middlewares already implemented in the adapter.
-func (a *App) UseDomain(mw domain.Handler) *App {
-	a.inner.Use(mw)
-	return a
-}
-
-// UsePostDomain registers a post-middleware domain.Handler without wrapHandler.
-func (a *App) UsePostDomain(mw domain.Handler) *App {
-	a.inner.UsePost(mw)
 	return a
 }
 
@@ -150,7 +130,7 @@ func LoggerPost(cfg ...LoggerConfig) Handler {
 	return wrapAdapter(post)
 }
 
-// === Phase 4: IPWhiteList ===
+// === IPWhiteList ===
 
 // IPWhiteList returns middleware that rejects IPs not in the list.
 // Supports single IPs and CIDR ranges (e.g. "192.168.1.0/24").
@@ -202,7 +182,7 @@ func DetectFileType(data []byte) string {
 	return nitroadapter.DetectFileType(data)
 }
 
-// === Phase 4: Dashboard ===
+// === Dashboard ===
 
 // Dashboard registers the admin dashboard for metrics and routes.
 // prefix: base prefix (e.g. "/admin/nitro").
@@ -224,7 +204,7 @@ func (a *App) Dashboard(prefix string, mws ...Handler) *App {
 	return a
 }
 
-// === Phase 4: Metrics / Prometheus ===
+// === Metrics / Prometheus ===
 
 // MetricsCollector collects request and middleware metrics.
 type MetricsCollector = nitroadapter.MetricsCollector
@@ -242,11 +222,6 @@ func (a *App) Metrics() *App {
 // MetricsCollector returns the metrics collector (nil if not enabled).
 func (a *App) MetricsCollector() *MetricsCollector {
 	return a.inner.Metrics()
-}
-
-// EnableMetrics enables metrics collection and returns the collector.
-func (a *App) EnableMetrics() *MetricsCollector {
-	return a.inner.EnableMetrics()
 }
 
 // Prometheus registers the Prometheus-format metrics endpoint.

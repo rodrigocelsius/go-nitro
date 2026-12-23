@@ -1,6 +1,6 @@
 # Security review of identity, webhooks, notify and billing (December 2026)
 
-Done before the `v2.5.0` release. Threat model and test cases: [`threat-model-modules.md`](threat-model-modules.md).
+Done before the release that became `v3.0.0`; paths are the ones of version 2 (`identity` is now `modules/identity`). Threat model and test cases: [`threat-model-modules.md`](threat-model-modules.md).
 
 ## Scope
 

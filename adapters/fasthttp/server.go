@@ -66,7 +66,7 @@ type App struct {
 
 // DefaultMaxRequestBodySize matches fasthttp's own built-in default (4 MiB)
 // so behavior is unchanged unless Config.MaxRequestBodySize is set
-// explicitly. See vuln.md (V-15).
+// explicitly.).
 const DefaultMaxRequestBodySize = fasthttp.DefaultMaxRequestBodySize
 
 // Route represents a newly registered route, allowing chained extra
@@ -328,7 +328,7 @@ func runPostSafe(h domain.Handler, c *domain.Ctx) {
 
 // recoverBody builds the response body for a recovered panic. The
 // sanitized-stack-trace debug behavior is gated by a.debug (Config.Debug)
-// right here: this is the only place a panic is observed, so V-33's
+// right here: this is the only place a panic is observed, so the
 // protection (never leak internals unless explicitly opted in) must apply
 // at this point.
 func (a *App) recoverBody(r any, stack []byte) []byte {

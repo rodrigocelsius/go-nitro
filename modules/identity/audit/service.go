@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz"
-	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
@@ -170,7 +170,7 @@ func trimPrefix(p string) string {
 func query(c *nitro.Ctx) (Query, error) {
 	q := Query{
 		ActorID: strings.Clone(c.Query("actor")), Service: strings.Clone(c.Query("service")),
-		ActionPrefix: strings.Clone(c.Query("action")), Limit: c.QueryIntDefault("limit", 100),
+		ActionPrefix: strings.Clone(c.Query("action")), Limit: c.Int("limit", 100),
 	}
 	for name, dst := range map[string]*time.Time{"since": &q.Since, "until": &q.Until} {
 		if v := c.Query(name); v != "" {

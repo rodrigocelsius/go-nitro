@@ -1,6 +1,8 @@
 package nitro
 
 import (
+	"errors"
+	"fmt"
 	"reflect"
 
 	"github.com/rodrigocelsius/go-nitro/core/v3/usecases"
@@ -32,8 +34,8 @@ func pageFrom(c *Ctx, defaultPerPage, maxPerPage, maxPage int) Page {
 		maxPage = DefaultListMaxPage
 	}
 	p := Page{
-		Number:  c.QueryIntDefault("page", 1),
-		PerPage: c.QueryIntDefault("per_page", defaultPerPage),
+		Number:  c.Int("page", 1),
+		PerPage: c.Int("per_page", defaultPerPage),
 	}
 	p.Number = min(max(p.Number, 1), maxPage)
 	if p.PerPage < 1 {
@@ -54,12 +56,14 @@ const (
 
 // ResourceRule validates an entity before a resource Command runs.
 type ResourceRule struct {
-	fn reflect.Value
+	err error
+	fn  reflect.Value
 }
 
 // ResourceCommand is a business action on a Resource (item or collection).
 type ResourceCommand struct {
 	Name  string
+	err   error
 	fn    reflect.Value
 	roles []string
 	when  reflect.Value // func(*T) bool or func(T) bool
@@ -68,6 +72,7 @@ type ResourceCommand struct {
 // ResourceQuery is a named read-only route under /queries/{name}.
 type ResourceQuery struct {
 	Name string
+	err  error
 	fn   reflect.Value
 }
 
@@ -76,7 +81,8 @@ func Rules[T any](fns ...func(*T) error) []ResourceRule {
 	out := make([]ResourceRule, 0, len(fns))
 	for _, fn := range fns {
 		if fn == nil {
-			panic("nitro: Rules requires non-nil functions")
+			out = append(out, ResourceRule{err: errors.New("Rules: nil function")})
+			continue
 		}
 		out = append(out, ResourceRule{fn: reflect.ValueOf(fn)})
 	}
@@ -88,15 +94,9 @@ func Rules[T any](fns ...func(*T) error) []ResourceRule {
 // Item (POST /:id/{name}): func(ctx, id string) (T, error) or func(ctx, id, in Input) (T, error).
 // Collection (POST /{name}): func(ctx, in Input) (T, error) or func(ctx) (T, error).
 func Cmd(name string, fn any) ResourceCommand {
-	if name == "" {
-		panic("nitro: Cmd requires a non-empty name")
-	}
-	if fn == nil {
-		panic("nitro: Cmd requires a non-nil function")
-	}
-	v := reflect.ValueOf(fn)
-	if v.Kind() != reflect.Func {
-		panic("nitro: Cmd requires a function")
+	v, err := businessFunc("Cmd", name, fn)
+	if err != nil {
+		return ResourceCommand{Name: name, err: err}
 	}
 	return ResourceCommand{Name: name, fn: v}
 }
@@ -114,12 +114,10 @@ func (c ResourceCommand) Roles(roles ...string) ResourceCommand {
 
 // When applies Roles only when the predicate is true on the loaded entity.
 func (c ResourceCommand) When(fn any) ResourceCommand {
-	if fn == nil {
-		panic("nitro: When requires a non-nil function")
-	}
 	v := reflect.ValueOf(fn)
-	if v.Kind() != reflect.Func {
-		panic("nitro: When requires a function")
+	if v.Kind() != reflect.Func || v.IsNil() || v.Type().NumIn() != 1 || v.Type().NumOut() != 1 || v.Type().Out(0).Kind() != reflect.Bool {
+		c.err = fmt.Errorf("Cmd(%q).When: want func(*T) bool, got %T", c.Name, fn)
+		return c
 	}
 	c.when = v
 	return c
@@ -129,15 +127,9 @@ func (c ResourceCommand) When(fn any) ResourceCommand {
 //
 //	func(ctx context.Context, page Page) (any, error)
 func Q(name string, fn any) ResourceQuery {
-	if name == "" {
-		panic("nitro: Q requires a non-empty name")
-	}
-	if fn == nil {
-		panic("nitro: Q requires a non-nil function")
-	}
-	v := reflect.ValueOf(fn)
-	if v.Kind() != reflect.Func {
-		panic("nitro: Q requires a function")
+	v, err := businessFunc("Q", name, fn)
+	if err != nil {
+		return ResourceQuery{Name: name, err: err}
 	}
 	return ResourceQuery{Name: name, fn: v}
 }
@@ -145,4 +137,17 @@ func Q(name string, fn any) ResourceQuery {
 // Queries builds a Query slice for ResourceConfig.
 func Queries(qs ...ResourceQuery) []ResourceQuery {
 	return append([]ResourceQuery(nil), qs...)
+}
+
+// businessFunc checks what Cmd and Q were given. Mistakes are reported by
+// Resource as configuration errors (app.Err / Listen), never as a panic.
+func businessFunc(kind, name string, fn any) (reflect.Value, error) {
+	if name == "" {
+		return reflect.Value{}, fmt.Errorf("%s: empty name", kind)
+	}
+	v := reflect.ValueOf(fn)
+	if v.Kind() != reflect.Func || v.IsNil() {
+		return reflect.Value{}, fmt.Errorf("%s(%q): want a function, got %T", kind, name, fn)
+	}
+	return v, nil
 }

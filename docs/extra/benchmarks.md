@@ -13,7 +13,7 @@ Nitro vs Fiber vs `net/http` (stdlib).
 - **Command**:
 
 ```bash
-cd bench
+cd benchmarks
 go test -run='^$' -bench='Benchmark(Nitro|Fiber|Stdlib)InProcess|BenchmarkFrameworks|BenchmarkConcurrent' -benchmem -benchtime=300ms -count=1 .
 
 # Light RPS (GOMAXPROCS=2, 1.5s, conc 1/2/4) — ~15–20s total:
@@ -157,10 +157,10 @@ Shared HTTP servers via `sync.Once`. Parallel: one `http.Client` per framework +
 
 ```bash
 # Isolated engine
-cd usecases/validator && go test -bench=BenchmarkValidateStruct -benchmem -count=3
+cd core/usecases/validator && go test -bench=BenchmarkValidateStruct -benchmem -count=3
 
 # HTTP in-process + MemStats
-cd bench
+cd benchmarks
 go test -run=TestValidationMemorySample -v -count=1
 go test -run='^$' -bench='BenchmarkValidation' -benchmem -benchtime=500ms -count=3
 ```
@@ -171,7 +171,7 @@ File: `bench/validation_bench_test.go`.
 
 | Case | ns/op | B/op | allocs/op |
 |------|-------|------|-----------|
-| Pre type-meta cache (Phase 8 baseline) | ~1470 | 696 | 29 |
+| Pre type-meta cache | ~1470 | 696 | 29 |
 | **Valid (with cache + RAM wins)** | **~470** | **48** | **1** |
 | Invalid (collects all errors) | ~960 | 328 | 10 |
 | Invalid + `StopOnFirstError` | ~360 | 142 | 6 |
@@ -220,4 +220,4 @@ Delta BodyJSON − Bind ≈ **+345 B / +12 allocs** (was +410 B / +22) — real 
 - `bench/bench_test.go` — Frameworks / Concurrent / InProcess / Throughput  
 - `bench/comprehensive_test.go` — alloc scenarios, middleware overhead, routing scale
 - `bench/validation_bench_test.go` — Bind vs BodyJSON + engine + MemStats
-- `usecases/validator/validate_test.go` — `BenchmarkValidateStruct`
+- `core/usecases/validator/validate_test.go` — `BenchmarkValidateStruct`

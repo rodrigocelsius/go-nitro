@@ -17,5 +17,5 @@ func main() {
 	app.Get("/health", handlers.Health)
 	app.Post("/users", handlers.CreateUser)
 
-	nitro.Ok(app.Listen(":" + cfg.Port))
+	app.Run(":" + cfg.Port)
 }

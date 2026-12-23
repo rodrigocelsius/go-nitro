@@ -57,7 +57,7 @@ func TestToSnakeCase_AcronymHandling(t *testing.T) {
 }
 
 // TestToSnakeCase_GoldenVectors mirrors the same table asserted in
-// blinq/scan/cursor_test.go and usecases/transform/transform_test.go. This
+// blinq/scan/cursor_test.go and core/usecases/transform/transform_test.go. This
 // is the "no db/json tag" default naming used across the framework (db
 // columns, JSON keys, BLinq metamodel); keep the copies of the algorithm in
 // sync by running the same cases wherever one lives.

@@ -1,12 +1,27 @@
-.PHONY: test-brokers test test-pkg test-cli test-blinq test-http test-data test-sql-integration openapi-smoke test-sql-tx test-examples
+.PHONY: test test-framework test-core test-cli test-blinq test-http test-data test-examples test-all test-sql-integration test-brokers openapi-smoke mods mods-check
 
-# Nested modules: `go test ./...` from the repo root does not work.
-# Default `test` matches CI (pkg, CLI, blinq, fasthttp).
+# Many modules in one repo: `go test ./...` at the root covers only the
+# framework itself. `test` runs the main ones, `test-all` every module.
 
-test: test-pkg test-cli test-blinq test-http
+test: test-framework test-core test-cli test-blinq test-http
 
-test-pkg:
-	cd pkg && go test ./...
+test-framework:
+	go test ./...
+
+test-core:
+	cd core && go test ./...
+
+test-all:
+	@go run ./internal/tools/modsync -list | NITRO_OTEL=0 NITRO_DB_QUIET=1 xargs -P 4 -I{} sh -c \
+	  'out=$$(cd {} && go vet ./... 2>&1 && go test -count=1 ./... 2>&1) && echo "ok   {}" || { echo "FAIL {}"; echo "$$out"; exit 1; }'
+
+# go.mod requires/replaces of every module, from the version in
+# cmd/nitrogen/framework_version.go. Run after adding a module or an import.
+mods:
+	go run ./internal/tools/modsync -tidy
+
+mods-check:
+	go run ./internal/tools/modsync -check
 
 test-cli:
 	cd cmd/nitrogen && go test ./...
@@ -22,9 +37,6 @@ test-examples:
 	  echo "== $$d"; \
 	  (cd $$d && go mod tidy -diff && go vet ./... && NITRO_OTEL=0 NITRO_DB_QUIET=1 go test -count=1 ./...); \
 	done
-
-test-sql-tx:
-	cd examples/data/transactions && go test ./...
 
 test-blinq:
 	cd blinq && go test ./...
@@ -68,4 +80,4 @@ test-brokers:
 	docker compose -f adapters/kafka/testdata/docker-compose.yml up -d --wait
 	cd adapters/kafka && KAFKA_TEST_BROKERS=localhost:9092 go test -count=1 ./...
 	cd adapters/nats && go test -count=1 ./...
-	cd pkg && NITRO_QUEUE_E2E_NATS=nats://localhost:4222 NITRO_QUEUE_E2E_KAFKA=localhost:9092 go test -count=1 -run TestQueueFromEnv_BrokersE2E .
+	NITRO_QUEUE_E2E_NATS=nats://localhost:4222 NITRO_QUEUE_E2E_KAFKA=localhost:9092 go test -count=1 -run TestQueueFromEnv_BrokersE2E .

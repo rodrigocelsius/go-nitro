@@ -5,8 +5,8 @@ objects addressed by key, read by the app or handed to clients as expiring links
 
 | Driver | Module | When |
 |--------|--------|------|
-| `storage.NewDisk(root, baseURL, secret)` | `storage/v2` (stdlib only) | One server: a directory per bucket on a volume, no extra process |
-| `s3.New(s3.Config{…})` | `storage/s3/v2` (minio-go) | AWS S3, Cloudflare R2, Backblaze B2, MinIO |
+| `storage.NewDisk(root, baseURL, secret)` | `modules/storage/v3` (stdlib only) | One server: a directory per bucket on a volume, no extra process |
+| `s3.New(s3.Config{…})` | `modules/storage/s3/v3` (minio-go) | AWS S3, Cloudflare R2, Backblaze B2, MinIO |
 
 ```go
 st := storage.MustDisk("/data/objects", "https://api.example.com/files", os.Getenv("IDENTITY_SECRET"))

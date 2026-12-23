@@ -15,7 +15,7 @@ type fullyTaggedResp struct {
 }
 
 // noTagResp has no `json` tag at all: FastCtx.JSON must default to
-// snake_case keys (see usecases/jsontag).
+// snake_case keys (see core/usecases/jsontag).
 type noTagResp struct {
 	CustomerName string
 	UnitPriceUSD float64

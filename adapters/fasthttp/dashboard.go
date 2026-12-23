@@ -127,7 +127,7 @@ func RegisterDashboard(app *App, cfg DashboardConfig) {
 	}
 
 	// The dashboard exposes internal route topology and runtime metrics
-	// (CWE-200). In production it must be protected; see vuln.md (V-08).
+	// (CWE-200). In production it must be protected).
 	if app.env == domain.EnvProduction && len(cfg.Middleware) == 0 {
 		app.AddConfigError(fmt.Errorf("nitro: RegisterDashboard in production requires DashboardConfig.Middleware (e.g. IPWhitelistMiddleware or JWT+RequireRole) — refusing to expose %s/dashboard unauthenticated", base))
 		return

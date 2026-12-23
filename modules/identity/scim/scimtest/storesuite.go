@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/scim"
 	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/scim"
 )
 
 // StoreSuite runs the contract of scim.Store; newStore returns an empty

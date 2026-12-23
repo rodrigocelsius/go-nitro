@@ -2,9 +2,9 @@
 
 > **Read this first.** Then: [`CLAUDE.md`](CLAUDE.md) · [`AI.md`](AI.md) · playbook [`docs/ai/PLAYBOOK.en.md`](docs/ai/PLAYBOOK.en.md).
 
-You are generating or changing code in **Nitro v2** (`github.com/rodrigocelsius/go-nitro/v3`). Follow these contracts. Do not invent pre-1.0 APIs or data stacks outside the Gateway.
+You are generating or changing code in **Nitro** (`github.com/rodrigocelsius/go-nitro/v3`). Follow these contracts. Do not invent APIs or data stacks outside the Gateway.
 
-**Toolchain:** apps that use `data/adapter/pgx` or `data/adapter/sql` need **Go 1.25+** (pgx v5.10).
+**Toolchain:** apps that use `data/adapter/pgx` or `data/adapter/sql` need **Go 1.26+** .
 
 ## DEFAULT DATA ACCESS (STOP)
 
@@ -12,10 +12,10 @@ You are generating or changing code in **Nitro v2** (`github.com/rodrigocelsius/
 
 `sqladapter.OpenEnv` / `platform.Open` + `StoreOf` + `modelgen` + `WhereIf`.
 
-- **Default** to BLinq. GORM, sqlx, sqlc and raw SQL are supported alternatives (see `db-gorm` / `db-sqlx` / `db-sqlc` examples) — use them when the user names them or the project already uses them.
+- **Default** to BLinq. GORM, sqlx, sqlc and raw SQL are supported alternatives (see `data/gorm` / `data/sqlx` / `data/sqlc` examples) — use them when the user names them or the project already uses them.
 - A generic “use an ORM” / “repository” / “data layer” request means BLinq.
 - Switch stacks when the user names another one (e.g. `use GORM`, `use sqlc`) or the existing project uses it; mention the BLinq default once.
-- Copy from `db-blinq` / `blinq-hello` / `resource-dx` first — use `db-gorm` / `db-sqlx` / `db-sqlc` only when that stack is requested. Full CA (`cleanarch-blinq`) only when non-CRUD rules need usecases.
+- Copy from `data/blinq` / `data/blinq-hello` / `resource/dx` first — use `data/gorm` / `data/sqlx` / `data/sqlc` only when that stack is requested. Full CA (`apps/cleanarch-blinq`) only when non-CRUD rules need usecases.
 
 ### BLinq shape — Resource first
 
@@ -44,7 +44,7 @@ You are generating or changing code in **Nitro v2** (`github.com/rodrigocelsius/
 ### Resource security + DX (STOP)
 
 1. Apps with their own users: **`nitrogen install identity`** (it calls `app.SetDefaultResourceMiddleware(id.Middleware())`). With `AuthRoutes`, call **`app.SetDefaultResourceMiddleware(nitro.JWTMiddleware(auth.Provider()))`**. Either way every Resource requires a session unless `Public: true`. Guides: [`docs/guide/identity.md`](docs/guide/identity.md), [`docs/guide/authorization.md`](docs/guide/authorization.md).
-2. **`Public: true` only** for intentionally open CRUD. In `EnvProduction`, unprotected Resources **panic** at register (V-04) unless `Config.Security.AllowUnauthenticatedResources`.
+2. **`Public: true` only** for intentionally open CRUD. In `EnvProduction`, unprotected Resources **stop `Listen`** with an error unless `Config.Security.AllowUnauthenticatedResources`.
 3. Denormalized names: tag **`computed:"true"`** (mass-assignment blocked like `readonly`) and fill in **`BeforeWrite`** via **`nitro.FillStringFrom`**.
 4. Business actions (`enrich`, `publish`, …): **`ResourceConfig.Commands`**, not ad-hoc routes.
 5. Dashboard/analytics: `CountAll` / `CountWhere` / `SumInt64` / `CountByTake` / `CountBuckets` — never raw SQL.
@@ -124,22 +124,22 @@ Canonical layout: [`examples/apps/cleanarch`](examples/apps/cleanarch/) (memory)
 12. **Config:** `nitro.ConfigOf[T]` — no homemade `.env` parser. Guide: [`docs/guide/config.md`](docs/guide/config.md).
 13. **Case/sanitize:** `transform:"trim,titlecase=pt,digits,…"`. Helpers: `nitro.Digits` / `IsDigits` / `SplitName` / `RandomDigits` / `IsEmail` / `NormalizeEmail` — do not reimplement in the app.
 14. **JSONB:** `nitro.StringSlice` / `JSONSlice[T]` / `JSON[T]`.
-15. **Auth:** with `identity`, permissions via `identity/authz` (`authz.Can`, `ResourceGuard("products")`, `authz.Policy` for ownership); otherwise `RequireRoles` + `WithBypassRoles`. Resource: hooks (`AfterCreate`, …) / `OnMutate` / `ExtraRoutes` / **Commands·Queries·Rules** (v2) / **`sqladapter.Related`** for header+items (see `docs/guide/business-resource.md`).
-16. **BR validators:** `nitro.RegisterBRValidators(v)` — opt-in (`usecases/validator/br`, never builtins). Company rules: `v.Register` in the app.
+15. **Auth:** with `identity`, permissions via `identity/authz` (`authz.Can`, `ResourceGuard("products")`, `authz.Policy` for ownership); otherwise `RequireRoles` + `WithBypassRoles`. Resource: hooks (`AfterCreate`, … typed with **`nitro.On`** / `nitro.OnSaved` / `nitro.Owner`) / `OnMutate` / `ExtraRoutes` / **Commands·Queries·Rules** / **`sqladapter.Related`** for header+items (see `docs/guide/business-resource.md`).
+16. **BR validators:** `nitro.RegisterBRValidators(v)` — opt-in (`core/usecases/validator/br`, never builtins). Company rules: `v.Register` in the app.
 17. **DB pool:** `OpenEnv` / `Ready` (or `OpenWithPool` + `EnsureSchema`). Health: `Ping` / `NamedHealth`.
 18. **Loose body:** `c.Bind` / `c.BindMap()`. Structs: `Parse` / `BodyParser` / `BodyJSON`.
 19. **Scaffold:** always via `nitrogen new` + `make:*` + `install`. Example: `examples/apps/cleanarch` (memory) or `examples/apps/cleanarch-blinq` (SQL + BLinq).
 20. **Telemetry ON** when something exports (OTEL HTTP + DB Gateway; DB spans are children of HTTP; W3C `traceparent` joined). OTLP needs `import _ "github.com/rodrigocelsius/go-nitro/adapters/otel/v3/otlp"` (CLI apps have it) + `OTEL_EXPORTER_OTLP_ENDPOINT`; without an exporter tracing is a no-op (zero cost). Opt-out: `NITRO_OTEL=0` / `DisableTelemetry` (also DB) / `NITRO_DB_QUIET=1` (DB only). Flush on shutdown.
 21. **Modularization:** `app.Mount`; routes `.Name` + `c.URL`; SPA `SinglePageApp`; `app.Hooks()`.
-22. **Listen:** banner + `Listening on http://…` and shutdown logs are **automatic** — do not duplicate `log.Printf("listening…")` in `main`.
+22. **Start the server with `app.Run()`** in `main` (`PORT` or `:8080`; exits with a message on a configuration error; `Listen` returns the error instead). Banner + `Listening on http://…` and shutdown logs are **automatic** — do not duplicate `log.Printf("listening…")` in `main`.
 23. **Stack choice:** if a prompt names GORM/sqlx/sqlc/raw SQL, honor it and mention the BLinq default once; for generic asks, use BLinq.
 24. **Model tags are optional:** `json`/`db` tags may be omitted — both default independently to snake_case of the Go field name (`CustomerName` → `customer_name`); explicit tags still win. Old style (`json:"x" db:"x"` on every field) keeps working with zero behavior change. Guide: [`docs/guide/models.md`](docs/guide/models.md).
 25. **Transactions are ambient (ctx):** multi-table writes go in Resource write hooks (`BeforeWrite`/`Before*`/`After*`/`BeforeDelete` — atomic by convention with BLinq, a hook error rolls back) or `Commands`; outside a Resource use `db.InTx(ctx, fn)` / `nitro.InTx`. Every Store called with that `ctx` joins. Side effects (queue, e-mail) only in `nitro.AfterCommit` / `ResourceConfig.AfterCommit`. Never `BEGIN` by hand. Guide: [`docs/guide/transactions.md`](docs/guide/transactions.md).
 26. **Queue:** `nitro.QueueFromEnv()` (RabbitMQ / NATS JetStream / Kafka from `RABBITMQ_URL` / `NATS_URL` / `KAFKA_BROKERS` — streams, topics and consumers created on first use; in-memory otherwise and while the broker is down; `nitrogen install nats|kafka`). **Cache:** none by default; `ResourceConfig.CacheTTL` turns on a per-process cache, `app.SetCache(nitro.RedisCache(…))` a read-through shared across replicas (Redis down → reads hit the DB). **PgBouncer:** `?pgbouncer=true` + `DATABASE_DIRECT_URL` for migrations.
 
-## v2 conventions — do NOT configure these (STOP)
+## Conventions — do NOT configure these (STOP)
 
-Nitro is Convention over Configuration; the defaults below are tested by `pkg/coc_contract_test.go`. Writing the override by hand is a review defect.
+Nitro is Convention over Configuration; the defaults below are tested by `coc_contract_test.go`. Writing the override by hand is a review defect.
 
 | Topic | Convention (zero config) | Never write |
 |-------|--------------------------|-------------|
@@ -154,21 +154,21 @@ Nitro is Convention over Configuration; the defaults below are tested by `pkg/co
 | Errors | `{"error": …}`; RFC 9457 via `Config{ErrorHandler: nitro.ProblemDetails()}` | hand-rolled error envelopes |
 | Logs | one format for HTTP + DB: `NITRO_LOG_FORMAT=text\|json`, `NITRO_LOG_LEVEL`; DB queries DEBUG, slow (`NITRO_DB_SLOW_MS`) WARN | custom access/query loggers to "quiet" or "reformat" logs |
 
-Removed in 2.0.0 (do not use): `nitro.CORS/Compress/Timeout`, `nitro.OK/Created/NoContent` helpers, `MapAny`, `SerialID`, `WithCache`, `ResourceOpts` option structs — see the migration table in [`docs/guide/conventions.md`](docs/guide/conventions.md). Reference app generated 100% by the CLI: [`examples/apps/cli-shop`](examples/apps/cli-shop/); zero-config tour: [`examples/basics/conventions`](examples/basics/conventions/).
+Removed APIs (do not use): the table in [`docs/guide/migration-v3.md`](docs/guide/migration-v3.md). Migrating a v2 app: `nitrogen upgrade`. Reference app generated 100% by the CLI: [`examples/apps/cli-shop`](examples/apps/cli-shop/); zero-config tour: [`examples/basics/conventions`](examples/basics/conventions/).
 
 ## Decision tree (correct examples)
 
 | Goal | Recipe / example |
 |------|------------------|
-| SQL CRUD (default) | `make:scaffold … --resource` → `db-blinq` / `blinq-hello` |
-| New system / CA (non-CRUD rules) | `make:scaffold` without `--resource` → `cleanarch-blinq` |
+| SQL CRUD (default) | `make:scaffold … --resource` → `data/blinq` / `data/blinq-hello` |
+| New system / CA (non-CRUD rules) | `make:scaffold` without `--resource` → `apps/cleanarch-blinq` |
 | Minimal HTTP | `examples/basics/hello` or `nitrogen new --basic` |
 | Handlers + `WhereIf` | `examples/data/blinq-handlers` |
 | Users: sign-up, login, sessions, MFA, roles | `nitrogen install identity` → `examples/modules/identity` |
 | Outgoing / inbound webhooks | `nitrogen install webhooks` → `examples/modules/webhooks` |
 | User notifications (e-mail, feed, push) | `nitrogen install notify` → `examples/modules/notify` |
 | Subscription billing (plans, invoices, providers) | `nitrogen install billing` → `examples/modules/billing` |
-| Minimal JWT / Keycloak auth | `examples/auth/jwt` / `auth-keycloak` |
+| Minimal JWT / Keycloak auth | `examples/auth/jwt` / `examples/auth/keycloak` |
 | Validation / transform | `examples/basics/validation` / `transform` |
 | Resource DX | `examples/resource/dx` |
 | Business commands | `examples/resource/order-business` |
@@ -204,7 +204,7 @@ Removed in 2.0.0 (do not use): `nitro.CORS/Compress/Timeout`, `nitro.OK/Created/
 - [ ] Minimal `main` / handler / repository / usecase — no five hand-rolled CRUD handlers
 - [ ] Metamodel (`make … --data`) when queries/filters need the DSL
 - [ ] Builds and `go test` in the module
-- [ ] v1 patterns (`Parse`, `c.OK`)
+- [ ] Framework patterns (`Parse`, `c.OK`, `app.Run`)
 - [ ] DB via `sqladapter.OpenEnv` / `platform.Open` + Gateway
 - [ ] Goose migrations in `./migrations` if the schema changed
 - [ ] No manual listen/shutdown `log`

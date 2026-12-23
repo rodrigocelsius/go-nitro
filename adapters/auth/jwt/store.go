@@ -13,7 +13,7 @@ import (
 // instance behind a load balancer stays valid on every other instance
 // until it expires naturally. This is acceptable only for
 // single-instance/dev setups; it is a blocking limitation for any
-// multi-instance/multi-replica production deployment (see vuln.md V-26).
+// multi-instance/multi-replica production deployment.
 //
 // For production behind a load balancer, plug a shared store instead.
 // A ready-to-use Redis-backed implementation is provided in

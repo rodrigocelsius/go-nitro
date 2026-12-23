@@ -8,7 +8,7 @@ import (
 	"github.com/valyala/fasthttp"
 )
 
-// TestStatic_RejectsSymlinkEscapingRoot covers V-31: a symlink placed
+// TestStatic_RejectsSymlinkEscapingRoot: a symlink placed
 // inside the static root that points outside of it (e.g. to a sensitive
 // file elsewhere on disk) must not be served, even though the request
 // path itself never contains "..".

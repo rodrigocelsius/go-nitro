@@ -1,4 +1,4 @@
-// Offline examples of BLinq Phase 10/11 features.
+// Offline examples of BLinq: insert-many, update-where, windows and CTEs.
 //
 //	cd examples/data/blinq-extras && go run .
 //	DATABASE_URL=postgres://... go run . -migrate

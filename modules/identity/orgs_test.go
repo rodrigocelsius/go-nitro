@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
+	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz"
 	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/identitytest"
-	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	"golang.org/x/crypto/bcrypt"
 )

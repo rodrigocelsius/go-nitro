@@ -190,8 +190,7 @@ func SetupJWT(app *nitro.App, cfg config.Config) *nitro.Auth {
 		// secret to every app scaffolded from this template — anyone
 		// could forge tokens for any deployment that forgot to set
 		// JWT_SECRET. Only tolerate the empty secret in development;
-		// fail the boot everywhere else instead of a fallback (see
-		// vuln.md V-22).
+		// fail the boot everywhere else instead.
 		if cfg.Env != "development" {
 			log.Fatal("auth: JWT_SECRET is required outside development — set it in .env / the environment")
 		}

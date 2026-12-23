@@ -61,7 +61,7 @@ func generateTestCert(t *testing.T) (certFile, keyFile string) {
 
 	// Write key PEM. 0600 (owner-only): even in a test fixture, a
 	// private key readable by any other local user (0644) is bad
-	// practice to model/copy from (see vuln.md V-38).
+	// practice to model/copy from.
 	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
 	if err := os.WriteFile(keyFile, keyPEM, 0600); err != nil {
 		t.Fatal(err)

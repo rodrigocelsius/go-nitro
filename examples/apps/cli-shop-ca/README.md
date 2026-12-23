@@ -1,6 +1,6 @@
 # cli-shop
 
-Nitro v2 app generated **100% by the CLI**, then extended with one business use case:
+Nitro app generated **100% by the CLI**, then extended with one business use case:
 
 ```bash
 nitrogen new cli-shop --module github.com/rodrigocelsius/go-nitro/examples/apps/cli-shop-ca/v3

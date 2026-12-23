@@ -619,7 +619,7 @@ type EventView struct {
 }
 
 func (id *Identity) hActivity(c *nitro.Ctx) error {
-	ev, err := id.Activity(c.Context(), PrincipalFrom(c), c.QueryIntDefault("limit", 50))
+	ev, err := id.Activity(c.Context(), PrincipalFrom(c), c.Int("limit", 50))
 	if err != nil {
 		return err
 	}

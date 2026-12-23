@@ -1,5 +1,7 @@
 # Resource lifecycle hooks
 
+**Language:** [English](resource-hooks.md) · [Português](../pt/guide/resource-hooks.md)
+
 `ResourceConfig` hooks run around generated CRUD handlers.
 
 | Hook | When |
@@ -37,13 +39,24 @@ type Album struct {
 `computed:"true"` is treated like `readonly:"true"` (cleared on create, restored on PATCH merge). Fill in `BeforeWrite`:
 
 ```go
-BeforeWrite: func(ctx context.Context, entity any) error {
-    a := entity.(*model.Album)
+BeforeWrite: nitro.On(func(ctx context.Context, a *model.Album) error {
     return nitro.FillStringFrom(ctx, stores.Artists, a.ArtistID, &a.ArtistName, func(ar *model.Artist) string {
         return ar.Name
     })
-},
+}),
 ```
+
+## Typed hooks
+
+The hooks receive `any`. Three helpers give them the model type, so there is no assertion to write:
+
+| Helper | For |
+|--------|-----|
+| `nitro.On(func(ctx, *T) error)` | `BeforeWrite`, `BeforeCreate`, `AfterCreate`, `BeforeUpdate`, `AfterUpdate` |
+| `nitro.OnSaved(func(ctx, action string, *T))` | `AfterCommit` of creates and updates |
+| `nitro.Owner(func(*nitro.Ctx, *T) bool)` | `OwnerCheck` |
+
+`T` must be the model of the Resource; another type answers `500` (hooks) or denies access (`Owner`).
 
 ## AfterCreate — related rows on create
 
@@ -51,20 +64,19 @@ Use when every `POST /resource` must also insert into another table (audit, fina
 
 ```go
 app.Resource(&model.Order{}, store, &nitro.ResourceConfig{
-    AfterCreate: func(ctx context.Context, entity any) error {
-        o := entity.(*model.Order)
+    AfterCreate: nitro.On(func(ctx context.Context, o *model.Order) error {
         return invoices.Create(ctx, &model.Invoice{
             OrderID: o.ID,
             Amount:  o.Total,
             Status:  "open",
         })
-    },
+    }),
 })
 ```
 
 **Notes:**
 
-- `entity` is the same pointer passed to `repo.Create` (with ID/timestamps already set).
+- The entity is the same pointer passed to `repo.Create` (with ID/timestamps already set).
 - Return an error to fail the HTTP request: with a BLinq repository the order **and** the invoice are rolled back (same transaction, through `ctx`).
 - Use the hook's `ctx` for every Store call — that is what joins the transaction.
 - Side effects that must only happen after the data is saved go in `AfterCommit`.

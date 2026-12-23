@@ -2,7 +2,7 @@
 
 **Idioma:** [Português](recipes.md) · [English](../../guide/recipes.md)
 
-Receitas curtas. Sistemas completos: [AI Playbook](../ai/PLAYBOOK.md).
+Receitas curtas. Sistemas completos: [AI Playbook](../../ai/PLAYBOOK.md).
 
 ## Resource (CRUD)
 
@@ -20,7 +20,7 @@ nitro.Resource(app, "/todos", repo, &nitro.ResourceConfig{NoCache: true})
 
 Path CoC: `app.Resource(&Product{}, store)` → `/products`. Filterable/Sortable: `blinq:"index"` se omitidos.
 
-Ver: [Data layer](data-layer.md) · `examples/data/blinq-hello` · `db-blinq`.
+Ver: [Data layer](data-layer.md) · `examples/data/blinq-hello` · `data/blinq`.
 
 ## Filtros com BLinq
 
@@ -154,7 +154,7 @@ func main() {
         return c.OK(user)
     })
 
-    nitro.Ok(app.Listen(":8080"))
+    app.Run()
 }
 ```
 

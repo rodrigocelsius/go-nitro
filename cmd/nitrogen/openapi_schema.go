@@ -305,7 +305,7 @@ func (b *schemaBuilder) namedOrScalar(t string) *openapi.Schema {
 }
 
 // wireSnake is the default JSON key of an untagged field — the same rule as
-// the runtime (usecases/transform.SnakeCase): CustomerName → customer_name,
+// the runtime (core/usecases/transform.SnakeCase): CustomerName → customer_name,
 // UserID → user_id, Address2Line → address2_line.
 func wireSnake(s string) string {
 	runes := []rune(s)

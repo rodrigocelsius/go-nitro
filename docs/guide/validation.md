@@ -5,18 +5,18 @@
 Nitro validates structs with `validate` tags (HTTP bind via `BodyParser` / `BodyJSON` / `Parse` / Resource).
 `Parse` and `BodyParser` accept JSON **or** form according to `Content-Type`.
 
-The engine lives in `usecases/validator`. **BR document** rules (CPF, CNPJ, phone, CEP, UF) are a **plugin** in `usecases/validator/br` — **opt-in** via `nitro.RegisterBRValidators`. They are not part of `NewValidator()`.
+The engine lives in `core/usecases/validator`. **BR document** rules (CPF, CNPJ, phone, CEP, UF) are a **plugin** in `core/usecases/validator/br` — **opt-in** via `nitro.RegisterBRValidators`. They are not part of `NewValidator()`.
 
 ## Where each extra lives
 
 | Artifact | Where | How it enters |
 |----------|------|------------|
-| `email`, `uuid`, `min`, `e164` | `usecases/validator` builtins | `NewValidator()` |
-| `cpf`, `cnpj`, `phone_br`, `cep`, `uf` | `usecases/validator/br` | `nitro.RegisterBRValidators(v)` |
+| `email`, `uuid`, `min`, `e164` | `core/usecases/validator` builtins | `NewValidator()` |
+| `cpf`, `cnpj`, `phone_br`, `cep`, `uf` | `core/usecases/validator/br` | `nitro.RegisterBRValidators(v)` |
 | Company rules (`sku`, …) | app (`internal/validation`) | `v.Register("sku", …)` |
-| `digits`, `trim`, `titlecase=pt` | `usecases/transform` | `transform:` tag on Parse |
+| `digits`, `trim`, `titlecase=pt` | `core/usecases/transform` | `transform:` tag on Parse |
 | `Digits` / `IsDigits` / `NormalizeEmail` | transform + `pkg` | direct call |
-| `FormatMoney` / `FormatDate` / `SetLocale` | `domain/money`, `temporal`, `locale` | value API + locale |
+| `FormatMoney` / `FormatDate` / `SetLocale` | `core/domain/money`, `temporal`, `locale` | value API + locale |
 
 New **BR document** rules (IE, PIS, CNH, PIX) go in the same `validator/br` plugin. Money/date formatting does **not** mix with `RegisterBRValidators`.
 
@@ -180,9 +180,9 @@ app
   nitro.NewValidator()            ← builtins (email, uuid, min, …)
   nitro.RegisterBRValidators(v)   ← BR plugin (cpf/cnpj/phone_br/cep/uf)
   v.Register("sku", …)            ← company domain (never in the framework)
-usecases/validator/br/            ← plugin implementation
-usecases/validator/               ← builtins + engine
-usecases/transform/               ← transform: tags (titlecase=pt, digits)
+core/usecases/validator/br/            ← plugin implementation
+core/usecases/validator/               ← builtins + engine
+core/usecases/transform/               ← transform: tags (titlecase=pt, digits)
 domain/                           ← ValidationError; money/temporal/locale (format)
 ```
 

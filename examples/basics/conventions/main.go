@@ -72,5 +72,5 @@ func buildApp() *nitro.App {
 }
 
 func main() {
-	nitro.Ok(buildApp().Listen(":8080"))
+	buildApp().Run()
 }

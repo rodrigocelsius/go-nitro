@@ -169,7 +169,7 @@ const (
 	MaxParams = domain.MaxParams
 )
 
-// === Phase 4: Parse[T] ===
+// === Parse[T] ===
 
 // Parse binds and validates the body according to Content-Type (JSON / form / query).
 // Returns the typed value and a ready-to-return HTTP error (400/422).
@@ -186,7 +186,7 @@ func Parse[T any](c *Ctx) (T, error) {
 	return v, nil
 }
 
-// === Phase 4: JSON Helpers ===
+// === JSON Helpers ===
 
 // wrapHandler converts Handler (*FastCtx) → domain.Handler (*domain.Ctx).
 // FastCtx embeds domain.Ctx as the first field; &fc.Ctx and fc share

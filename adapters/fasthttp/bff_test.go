@@ -8,7 +8,7 @@ import (
 	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
-// TestResolveUpstreamPath_EscapesParamValues covers V-20: route params
+// TestResolveUpstreamPath_EscapesParamValues: route params
 // substituted into the upstream path must be URL-escaped so a
 // client-controlled value can't break out of its path segment or inject
 // extra query parameters into the upstream request.

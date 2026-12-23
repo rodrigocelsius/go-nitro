@@ -147,7 +147,7 @@ func LoggerPost(cfg ...LoggerConfig) domain.Handler {
 		elapsed := time.Since(fc.StartTime())
 		ip := fc.ClientIP()
 		if ip == "" {
-			ip = fc.IP()
+			ip = fc.ClientIP()
 		}
 		rid := ctx.RequestID()
 		if rid == "" {

@@ -23,5 +23,5 @@ func main() {
 
 	handler.RegisterProduct(app, nitro.NewMemoryRepo[model.Product]())
 
-	nitro.Ok(app.Listen(fmt.Sprintf(":%d", cfg.Port)))
+	app.Run(fmt.Sprintf(":%d", cfg.Port))
 }

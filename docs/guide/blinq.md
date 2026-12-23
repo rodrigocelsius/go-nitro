@@ -134,7 +134,7 @@ Demo without a database: `go run -tags memory .`
 
 ## Migration from `data/runtime`
 
-The `data/runtime` package (old LINQ) was **removed** in BLinq Phase 2. Quick mapping:
+The `data/runtime` package (old LINQ) was **removed**. Quick mapping:
 
 | Before (`data/runtime`) | Now (BLinq) |
 |------------------------|---------------|

@@ -33,7 +33,7 @@ func (b *Billing) hWebhook(c *nitro.Ctx) error {
 		return c.Error(http.StatusRequestEntityTooLarge, "body too large")
 	}
 	req := WebhookRequest{Header: http.Header{}, Query: url.Values{}, Body: append([]byte(nil), body...)}
-	for k, v := range c.Fasthttp().Request.Header.All() {
+	for k, v := range c.FasthttpCtx().Request.Header.All() {
 		req.Header.Add(string(k), string(v))
 	}
 	c.VisitQueryArgs(func(k, v string) { req.Query.Add(string(append([]byte(nil), k...)), string(append([]byte(nil), v...))) })

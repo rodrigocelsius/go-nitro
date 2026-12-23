@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3/signature"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3/webhookstest"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func post(t *testing.T, url string, body []byte, headers map[string]string) int {

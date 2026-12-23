@@ -40,11 +40,7 @@ func main() {
 
 	app.Resource(&Order{}, nitro.AdaptRepo(orders), &nitro.ResourceConfig{
 		NoCache: true,
-		AfterCreate: func(ctx context.Context, entity any) error {
-			o, ok := entity.(*Order)
-			if !ok || o == nil {
-				return nil
-			}
+		AfterCreate: nitro.On(func(ctx context.Context, o *Order) error {
 			invMu.Lock()
 			defer invMu.Unlock()
 			return invoices.Create(ctx, &Invoice{
@@ -52,7 +48,7 @@ func main() {
 				Amount:  o.Total,
 				Status:  "open",
 			})
-		},
+		}),
 	})
 
 	app.Get("/invoices/count", func(c *nitro.Ctx) error {
@@ -68,5 +64,5 @@ func main() {
 		})
 	})
 
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }

@@ -72,8 +72,8 @@ type ResourceConfig struct {
 	// Public acknowledges intentional unauthenticated CRUD (list/get/create/
 	// update/delete). Prefer app.SetDefaultResourceMiddleware(JWT…) so
 	// Resources inherit auth; use Public only for consciously open APIs.
-	// In EnvProduction, missing auth without Public panics unless
-	// Config.Security.AllowUnauthenticatedResources (V-04).
+	// In EnvProduction, missing auth without Public stops Listen unless
+	// Config.Security.AllowUnauthenticatedResources.
 	Public bool
 
 	// AcceptCamelQuery accepts both snake_case and camelCase query params for
@@ -134,10 +134,10 @@ type ResourceConfig struct {
 	// "not yours" from "does not exist"). app.Resource's CRUD does not
 	// scope by owner/tenant by default; use this to close that IDOR gap:
 	//
-	//	OwnerCheck: func(c *domain.Ctx, entity any) bool {
+	//	OwnerCheck: func(c *nitro.Ctx, entity any) bool {
 	//	    return entity.(*Order).UserID == c.UserID()
 	//	}
-	OwnerCheck func(c *domain.Ctx, entity any) bool
+	OwnerCheck func(c *Ctx, entity any) bool
 
 	// TenantColumn is the JSON/db field used with TenantScope (default
 	// "tenant_id"). Models embedding nitro.TenantModel already use that name.
@@ -153,7 +153,7 @@ type ResourceConfig struct {
 	// OwnerCheck via AND. See docs/guide/resource-security.md.
 	//
 	//	TenantScope: nitro.TenantFromCtx(),
-	TenantScope func(c *domain.Ctx) (tenantID any, ok bool)
+	TenantScope func(c *Ctx) (tenantID any, ok bool)
 	// NoTenantScope opts a model that has a tenant column out of the automatic
 	// tenant scoping (see the convention on TenantScope), e.g. an admin-only or
 	// shared reference table.
@@ -224,7 +224,9 @@ func (c *ResourceConfig) toOpts() resourceOpts {
 	o.AfterDelete = c.AfterDelete
 	o.BeforeDelete = c.BeforeDelete
 	o.AfterCommit = c.AfterCommit
-	o.OwnerCheck = c.OwnerCheck
+	if check := c.OwnerCheck; check != nil {
+		o.OwnerCheck = func(dc *domain.Ctx, entity any) bool { return check(AsCtx(dc), entity) }
+	}
 
 	userOnMutate := c.OnMutate
 	if c.Cache != nil && c.CacheBustPattern != "" {
@@ -246,7 +248,9 @@ func (c *ResourceConfig) toOpts() resourceOpts {
 		o.OnMutate = userOnMutate
 	}
 	o.TenantColumn = c.TenantColumn
-	o.TenantScope = c.TenantScope
+	if scope := c.TenantScope; scope != nil {
+		o.TenantScope = func(dc *domain.Ctx) (any, bool) { return scope(AsCtx(dc)) }
+	}
 
 	return o
 }

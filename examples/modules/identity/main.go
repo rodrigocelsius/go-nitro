@@ -68,9 +68,5 @@ func main() {
 
 	app := nitro.New()
 	Routes(app, id, nitro.NewMemoryRepo[Product]())
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
-	nitro.Ok(app.Listen(":" + port))
+	app.Run()
 }

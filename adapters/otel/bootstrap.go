@@ -55,8 +55,8 @@ var (
 	forceOff atomic.Bool
 )
 
-// ForceDisable desliga telemetria de forma permanente neste processo
-// (Config.DisableTelemetry). Impede Ensure e pgx.Open de reinstalar OTel.
+// ForceDisable turns telemetry off for good in this process
+// (Config.DisableTelemetry). Ensure and pgx.Open cannot install OTel again.
 func ForceDisable() {
 	forceOff.Store(true)
 	domain.SetDefaultTracer(domain.NopTracer())
@@ -65,7 +65,7 @@ func ForceDisable() {
 
 // Disabled reports whether telemetry was turned off by env / tests / ForceDisable.
 // Opt-out: NITRO_OTEL=0|false|off, OTEL_SDK_DISABLED=true, ForceDisable().
-// Em `go test`, fica off salvo NITRO_OTEL_IN_TESTS=1.
+// Under `go test` it stays off unless NITRO_OTEL_IN_TESTS=1.
 func Disabled() bool {
 	if forceOff.Load() {
 		return true

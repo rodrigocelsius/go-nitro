@@ -283,7 +283,7 @@ func TestLogin_InvalidCredentials(t *testing.T) {
 	_, err = uc.Login(context.Background(), "nonexistent@example.com", "password123")
 	if hasher.verifyCalls != callsBefore+1 {
 		t.Fatalf("Login for a nonexistent user must still call PasswordHash.Verify once "+
-			"(V-28, timing-attack mitigation against email enumeration); calls before=%d after=%d",
+			"(timing-attack mitigation against email enumeration); calls before=%d after=%d",
 			callsBefore, hasher.verifyCalls)
 	}
 	if err == nil {

@@ -6,13 +6,13 @@ Nitro is a high-performance Go web framework built on [fasthttp](https://github.
 
 ## Installation
 
-Requires **Go 1.25+**.
+Requires **Go 1.26+**.
 
 ```bash
 go get github.com/rodrigocelsius/go-nitro/v3
 ```
 
-Go module paths look like `github.com/rodrigocelsius/go-nitro/v3` (each module ends in `/v2`). Source and issues live at [github.com/rodrigocelsius/go-nitro](https://github.com/rodrigocelsius/go-nitro) (`git clone https://github.com/rodrigocelsius/go-nitro.git`).
+Go module paths look like `github.com/rodrigocelsius/go-nitro/v3` (each module ends in `/v3`). Source and issues live at [github.com/rodrigocelsius/go-nitro](https://github.com/rodrigocelsius/go-nitro) (`git clone https://github.com/rodrigocelsius/go-nitro.git`).
 
 ## Hello, World
 
@@ -28,7 +28,7 @@ func main() {
     app.Get("/", func(c *nitro.Ctx) error {
         return c.OK(nitro.Map{"message": "Hello, Nitro!"})
     })
-    nitro.Ok(app.Listen(":8080"))
+    app.Run()
 }
 ```
 
@@ -42,7 +42,7 @@ go run main.go
 - `app.Get("/", …)` — register a handler
 - `app.Listen(":8080")` — graceful shutdown (SIGINT/SIGTERM)
 
-**v1 rule:** responses live on the context — `c.OK`, `c.Created`, `c.Text`. See [philosophy](philosophy.md).
+**Rule:** responses live on the context — `c.OK`, `c.Created`, `c.Text`. See [philosophy](philosophy.md).
 
 ## Build Your First App
 

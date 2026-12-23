@@ -4,7 +4,7 @@
 
 **Fast, modular Go web framework** — fasthttp · Clean Architecture · BLinq · batteries included
 
-[![Go](https://img.shields.io/badge/Go-1.25%2B-00ADD8?style=for-the-badge&logo=go)](https://go.dev/)
+[![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=for-the-badge&logo=go)](https://go.dev/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 [![Go Report Card](https://goreportcard.com/badge/github.com/rodrigocelsius/go-nitro?style=for-the-badge)](https://goreportcard.com/report/github.com/rodrigocelsius/go-nitro)
 [![Release](https://img.shields.io/github/v/release/rodrigocelsius/go-nitro?style=for-the-badge&include_prereleases&sort=semver)](https://github.com/rodrigocelsius/go-nitro/releases)
@@ -35,7 +35,7 @@ Architecture — so you sell the product, not the framework.
 
 ## ⚙️ Installation
 
-Nitro requires **Go 1.26+** (every module of the v2.2 line declares `go 1.26.0`).
+Nitro requires **Go 1.26+**.
 Install or upgrade Go from the [official downloads](https://go.dev/dl/).
 
 ```bash
@@ -53,10 +53,10 @@ Install the CLI (scaffold, BLinq codegen, migrations):
 
 ```bash
 go install github.com/rodrigocelsius/go-nitro/cmd/nitrogen/v3@latest
-nitrogen version   # 2.1.x
+nitrogen version
 ```
 
-> **Module paths:** every module follows Go major-version rules and ends in `/v2` (e.g. `github.com/rodrigocelsius/go-nitro/v3`). Tags are per module: `pkg/v2.0.0`, `domain/v2.0.0`, …  
+> **Coming from v2?** `nitrogen upgrade` rewrites imports, `go.mod` and renamed methods: [migration guide](docs/guide/migration-v3.md).  
 > **Source / issues:** [github.com/rodrigocelsius/go-nitro](https://github.com/rodrigocelsius/go-nitro).
 
 ---
@@ -77,7 +77,7 @@ func main() {
 		return c.OK(nitro.Map{"message": "Hello, Nitro!"})
 	})
 
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }
 ```
 
@@ -106,13 +106,13 @@ Plain CA usecases (omit `--resource`), then `nitrogen up`. Users (accounts, sess
 |------|-------------------|
 | HTTP hello | [`examples/basics/hello`](examples/basics/hello/) — `go run .` |
 | CRUD in memory | [`examples/basics/crud`](examples/basics/crud/) or `cleanarch` |
-| Resource + SQL filters | `nitrogen new …` → `install sqlite\|postgresql` → `make:scaffold … --resource` → `up` · live: [`db-blinq`](examples/data/blinq/) |
-| Clean Arch + BLinq | [`cleanarch-blinq`](examples/apps/cleanarch-blinq/) · CLI: `make:scaffold` (no `--resource`) |
+| Resource + SQL filters | `nitrogen new …` → `install sqlite\|postgresql` → `make:scaffold … --resource` → `up` · live: [`data/blinq`](examples/data/blinq/) |
+| Clean Arch + BLinq | [`apps/cleanarch-blinq`](examples/apps/cleanarch-blinq/) · CLI: `make:scaffold` (no `--resource`) |
 | Users, sessions, MFA, roles | `nitrogen install identity` · [`identity`](examples/modules/identity/) · [guide](docs/guide/identity.md) |
 | Outgoing webhooks (signed, retried, per tenant) | `nitrogen install webhooks` · [`webhooks`](examples/modules/webhooks/) · [guide](docs/guide/webhooks.md) |
 | User notifications (e-mail, in-app feed, chat, SMS, push) | `nitrogen install notify` · [`notify`](examples/modules/notify/) · [guide](docs/guide/notify.md) |
 | Subscription billing (plans, usage, invoices, PIX/boleto/card) | `nitrogen install billing` · [`billing`](examples/modules/billing/) · [guide](docs/guide/billing.md) |
-| JWT / Keycloak | `nitrogen install auth-jwt\|auth-keycloak` · [`auth`](examples/auth/jwt/) · [`auth-keycloak`](examples/auth/keycloak/) |
+| JWT / Keycloak | `nitrogen install auth-jwt\|auth-keycloak` · [`auth`](examples/auth/jwt/) · [auth/keycloak](examples/auth/keycloak/) |
 | AMQP worker | `nitrogen new … --worker` · [`worker-amqp`](examples/messaging/worker-amqp/) |
 
 Full matrix: [`examples/README.md`](examples/README.md). CLI reference: [`docs/guide/cli.md`](docs/guide/cli.md).
@@ -122,7 +122,7 @@ Full matrix: [`examples/README.md`](examples/README.md). CLI reference: [`docs/g
 ## Why teams pick Nitro
 
 `nitro.New()` is not an empty mux. Recover, access log, max body, Request ID,
-security headers, OpenTelemetry, Resource cache, and graceful shutdown are **on**.
+security headers, OpenTelemetry and graceful shutdown are **on**.
 You write the domain. Nitro handles the boring (and the dangerous).
 
 ### Full REST CRUD — no handlers
@@ -140,13 +140,13 @@ type Todo struct {
 func main() {
 	app := nitro.New()
 	nitro.Resource(app, "/todos", nitro.NewMemoryRepo[Todo]())
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }
 ```
 
 Postgres? Same idea — Gateway + `StoreOf` + `app.Resource`. Filters and sort
-come from `blinq:"index"`. See [blinq-hello](examples/data/blinq-hello/) and
-[db-blinq](examples/data/blinq/).
+come from `blinq:"index"`. See [data/blinq-hello](examples/data/blinq-hello/) and
+[data/blinq](examples/data/blinq/).
 
 ### Bind that cleans the data for you
 
@@ -249,7 +249,7 @@ admin := app.Group("/admin",
 
 Enterprise SSO: `nitro.NewKeycloak` + `KeycloakAuthRoutes` + the same
 `RequireRole`. See [auth](examples/auth/jwt/) and
-[auth-keycloak](examples/auth/keycloak/).
+[auth/keycloak](examples/auth/keycloak/).
 
 ### Config without a homemade `.env` parser
 
@@ -298,21 +298,21 @@ Express-level DX. fasthttp-level speed. Clean Architecture packages so adapters 
 
 ## 👀 Examples
 
-Copy from `examples/v1/*` — don’t invent legacy APIs.
+Copy from [`examples/`](examples/README.md) — each one builds and is tested in CI.
 
 | Example | What it shows |
 |---------|----------------|
 | [basic](examples/basics/hello/) | Routing, JSON, groups, middleware |
 | [cleanarch](examples/apps/cleanarch/) | Clean Architecture (memory) |
-| [cleanarch-blinq](examples/apps/cleanarch-blinq/) | CA + BLinq `products` (CLI layout) |
+| [apps/cleanarch-blinq](examples/apps/cleanarch-blinq/) | CA + BLinq `products` (CLI layout) |
 | [validation](examples/basics/validation/) | Validators (incl. BR) |
 | [transform](examples/basics/transform/) | `transform:` tags |
 | [auth](examples/auth/jwt/) | JWT |
-| [auth-keycloak](examples/auth/keycloak/) | OIDC / Keycloak |
-| [blinq-hello](examples/data/blinq-hello/) | Migrate + Resource hello |
-| [db-blinq](examples/data/blinq/) | Resource + filters / sort |
-| [db-blinq-handlers](examples/data/blinq-handlers/) | Handlers + `WhereIf` DSL |
-| [resource-dx](examples/resource/dx/) | Hooks, ExtraRoutes, NamedHealth |
+| [auth/keycloak](examples/auth/keycloak/) | OIDC / Keycloak |
+| [data/blinq-hello](examples/data/blinq-hello/) | Migrate + Resource hello |
+| [data/blinq](examples/data/blinq/) | Resource + filters / sort |
+| [data/blinq-handlers](examples/data/blinq-handlers/) | Handlers + `WhereIf` DSL |
+| [resource/dx](examples/resource/dx/) | Hooks, ExtraRoutes, NamedHealth |
 | [DB overview](examples/README.md) | Compare BLinq / GORM / sqlx / sqlc |
 
 ---
@@ -363,7 +363,7 @@ We welcome issues, docs, examples, and PRs.
 1. **Star** the repo if Nitro helps you — it improves discoverability.
 2. Open a [bug](https://github.com/rodrigocelsius/go-nitro/issues/new) or [discussion](https://github.com/rodrigocelsius/go-nitro/discussions).
 3. Read **[CONTRIBUTING.md](CONTRIBUTING.md)** and the [Code of Conduct](CODE_OF_CONDUCT.md) before submitting a PR.
-4. Run **`make test`** (this is a multi-module repo; `go test ./...` at the root will not work).
+4. Run **`make test`** (this is a multi-module repo; `go test ./...` at the root covers only the framework itself).
 5. Security issues: **do not** open a public issue — see [SECURITY.md](SECURITY.md).
 
 ```text
@@ -381,9 +381,9 @@ git clone https://github.com/rodrigocelsius/go-nitro.git
 cd go-nitro
 
 # Package under test (multi-module repo)
-go test ./pkg/...
-go test ./cmd/nitrogen/...
-go test ./codegen/blinq/...
+go test ./...                       # the framework
+(cd core && go test ./...)          # any other module, from its directory
+make test-all                       # every module
 
 # Example (local replaces in go.mod)
 cd examples/basics/hello && go run .
@@ -399,18 +399,20 @@ Guidelines:
 
 ## 🏗 Architecture
 
+Dependencies point inwards: `core` imports only the standard library, adapters implement its ports, and the
+root package wires everything behind one import. Details: [architecture](docs/guide/architecture.md).
+
 ```text
-pkg/                 # Public facade (import this)
-domain/              # Core types (no deps)
-ports/               # Interfaces
-usecases/            # Framework logic
-adapters/            # fasthttp, auth, cache, otel, …
-data/                # Gateway, repository, sql + pgx adapters
+*.go                 # Public API: import "github.com/rodrigocelsius/go-nitro/v3"
+core/                # domain, ports, usecases, queue, scheduler, uuid… (standard library only)
+adapters/            # fasthttp, auth, cache, otel, amqp / nats / kafka, ratelimit
+data/                # Gateway + sql and pgx adapters
 blinq/               # Typed query DSL + providers
-codegen/             # blinq, dto, migration, openapi, …
+modules/             # Optional features: identity, notify, webhooks, billing, storage
+codegen/             # Generators used by the CLI
 cmd/nitrogen/        # CLI
-examples/v1/         # Canonical apps to copy
-docs/                # Guides, API, security, AI playbook
+examples/            # basics, auth, data, resource, messaging, modules, apps
+docs/                # Guides (English + docs/pt), API, security, AI playbook
 ```
 
 ---

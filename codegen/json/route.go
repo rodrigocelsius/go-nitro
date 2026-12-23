@@ -10,7 +10,7 @@ import (
 	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v3"
 )
 
-// route.go implements Phase 5: typed route-parameter extraction, Axum
+// route.go implements typed route-parameter extraction, Axum
 // style. The developer writes
 //
 //	//nitro:route GET /users/:id

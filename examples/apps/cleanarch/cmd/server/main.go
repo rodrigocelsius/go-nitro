@@ -21,5 +21,5 @@ func main() {
 	app := nitro.New()
 	handler.Register(app, repo)
 
-	nitro.Ok(app.Listen(fmt.Sprintf(":%d", cfg.Port)))
+	app.Run(fmt.Sprintf(":%d", cfg.Port))
 }

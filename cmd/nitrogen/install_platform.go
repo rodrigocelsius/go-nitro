@@ -200,7 +200,7 @@ func main() {
 %[2]s
 	handler.Register(app)
 
-	nitro.Ok(app.Listen(fmt.Sprintf(":%%d", cfg.Port)))
+	app.Run(fmt.Sprintf(":%%d", cfg.Port))
 }
 `, mod, valkeyCacheBlock)
 	if err := writeFileFmt(path, []byte(body), 0644); err != nil {

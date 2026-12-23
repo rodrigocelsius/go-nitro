@@ -1,32 +1,27 @@
 #!/usr/bin/env bash
 # Tag every publishable module of this multi-module repo for a release.
 #
-# Go resolves a nested module from tags prefixed by its directory, so v2.0.0 of
-# github.com/rodrigocelsius/go-nitro/v3 is the git tag "pkg/v2.0.0"
-# (the root module is plain "v2.0.0"). All internal requires already point to
-# the same version, so tag everything for the same release.
+# Go resolves a nested module from tags prefixed by its directory, so v3.0.0 of
+# github.com/rodrigocelsius/go-nitro/core/v3 is the git tag "core/v3.0.0" (the
+# framework, at the root, is plain "v3.0.0"). modsync keeps every internal
+# require at the version of cmd/nitrogen/framework_version.go.
 #
-#   scripts/release.sh v2.0.0          # dry run: prints the tags
-#   scripts/release.sh v2.0.0 --push   # creates and pushes them
+#   scripts/release.sh v3.0.0          # dry run: prints the tags
+#   scripts/release.sh v3.0.0 --push   # creates and pushes them
 set -euo pipefail
 
 VERSION="${1:?usage: release.sh vX.Y.Z [--push]}"
 PUSH="${2:-}"
-[[ "$VERSION" =~ ^v2\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "version must be v2.x.y (module paths end in /v2)"; exit 1; }
+[[ "$VERSION" =~ ^v3\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "version must be v3.x.y (module paths end in /v3)"; exit 1; }
 
 cd "$(git rev-parse --show-toplevel)"
 [[ -z "$(git status --porcelain)" ]] || { echo "working tree not clean"; exit 1; }
 
-# Publishable modules: everything except examples, testdata and codegen fixtures.
-mapfile -t DIRS < <(find . -name go.mod \
-  -not -path './examples/*' -not -path '*/testdata/*' \
-  -not -path '*/routetestdata*' -not -path '*/proto_nested/*' \
-  -printf '%h\n' | sed 's|^\./||' | sort)
+# Requires and replaces must be what modsync generates.
+go run ./internal/tools/modsync -check
 
-# Every internal require must already be at $VERSION.
-# Only each module's own go.mod (not recursive: test fixtures pin placeholders).
-bad=$(for d in "${DIRS[@]}"; do grep -hE 'go-nitro/.*v2 v[0-9]' "$d/go.mod"; done 2>/dev/null | grep -vE " $VERSION( |$)" || true)
-[[ -z "$bad" ]] || { echo "internal requires not at $VERSION:"; echo "$bad"; exit 1; }
+# Publishable modules: everything except the examples and the benchmarks.
+mapfile -t DIRS < <(go run ./internal/tools/modsync -list | grep -vE '^(examples/|benchmarks$)')
 
 # The CLI scaffolds projects that require this release.
 fv=$(sed -nE 's/^const frameworkVersion = "(.*)"$/\1/p' cmd/nitrogen/framework_version.go)

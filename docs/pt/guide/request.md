@@ -69,7 +69,7 @@ c.DeleteCookie("session_id")
 1. `nitro.Parse[T](c)` — preferido (tipado + validate → 400/422; JSON **ou** form)
 2. `c.BodyParser(&v)` — bind por Content-Type + validate
 3. `c.BodyJSON(&v)` — só JSON + validate
-4. `c.BindJSON(&v)` — **deprecated** (alias de BodyJSON)
+4. `c.BodyJSON(&v)` — **deprecated** (alias de BodyJSON)
 5. `c.Bind(&v)` — decode sem validate (JSON / form / query conforme CT)
 6. `c.BindForm(&v)` — só form (`form:` / `json:` / nome do campo)
 7. `c.BindMap()` — decode em `map[string]any` (sem validate)

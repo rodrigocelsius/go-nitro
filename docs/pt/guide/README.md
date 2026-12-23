@@ -2,7 +2,7 @@
 
 **Idioma:** [Português](README.md) · [English](../../guide/README.md)
 
-Documentação humana do Nitro v1. Para agentes: [`../ai/PLAYBOOK.md`](../ai/PLAYBOOK.md) · [`../../../AGENTS.md`](../../../AGENTS.md) · [`../../../CLAUDE.md`](../../../CLAUDE.md) · [`../../../AI.md`](../../../AI.md).
+Documentação humana do Nitro. Para agentes: [playbook](../../ai/PLAYBOOK.md) · [`../../../AGENTS.md`](../../../AGENTS.md) · [`../../../CLAUDE.md`](../../../CLAUDE.md) · [`../../../AI.md`](../../../AI.md).
 
 Validação (EN + PT): [English](../../guide/validation.md) · [Português](validation.md).
 
@@ -11,8 +11,11 @@ Validação (EN + PT): [English](../../guide/validation.md) · [Português](vali
 | Guia | Conteúdo |
 |------|----------|
 | [Welcome](welcome.md) | Instalação e hello world |
-| [philosophy](philosophy.md) | Filosofia Nitro v1 e migração do legado |
-| [api changelog](api-changelog.md) | Tabela legado → v1 |
+| [filosofia](philosophy.md) | As regras por trás da API |
+| [arquitetura](architecture.md) | Camadas, módulos e a regra de dependência |
+| [migração para a v3](migration-v3.md) | Vindo da v2, com `nitrogen upgrade` |
+| [convenções](conventions.md) | Todos os padrões e como trocá-los |
+| [produção](production.md) | O que definir e o que já foi verificado |
 
 ## HTTP
 
@@ -24,6 +27,8 @@ Validação (EN + PT): [English](../../guide/validation.md) · [Português](vali
 | [Errors](errors.md) | Erros e status |
 | [Context](context.md) | Cheatsheet do Ctx |
 | [Middleware](middleware.md) | Defaults e opt-in |
+| [Handlers tipados](typed-handlers.md) | `nitro.Handle`, depreciação, Problem Details |
+| [Desempenho](performance.md) | Custos e ajustes |
 | [Recipes](recipes.md) | Paginação, upload, SSE, WS, Resource |
 
 ## Domínio
@@ -40,6 +45,11 @@ Validação (EN + PT): [English](../../guide/validation.md) · [Português](vali
 | [Cobrança](billing.md) | `billing`: planos, assinaturas, uso medido, faturas, dunning, entitlements; manual, Stripe, Asaas e Mercado Pago |
 | [BFF](bff.md) | Backend-for-frontend |
 | [Data layer](data-layer.md) | **Padrão BLinq**: Store, Gateway, Resource |
+| [Regras no Resource](business-resource.md) | Commands, Queries, Rules, dono, itens |
+| [Hooks do Resource](resource-hooks.md) | `BeforeWrite`, `AfterCreate`, hooks tipados |
+| [Segurança do Resource](resource-security.md) | Autenticação, dono, tenant, RLS |
+| [Models](models.md) | Tags opcionais e campos protegidos |
+| [Cache](cache.md) | Por processo ou compartilhado |
 | [Transações](transactions.md) | `InTx` ambiente, hooks atômicos no Resource, `AfterCommit`, retentativas |
 | [BLinq](blinq.md) | DSL tipada (`modelgen`), migrate, codegen — **padrão com Postgres** |
 

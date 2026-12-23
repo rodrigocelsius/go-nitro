@@ -108,6 +108,7 @@ type lazyBroker struct {
 	subs     []lazySub
 	startCtx context.Context
 	warned   bool
+	stopped  bool
 }
 
 type lazySub struct {
@@ -122,6 +123,9 @@ func (l *lazyBroker) get() (Queue, error) {
 	defer l.mu.Unlock()
 	if l.q != nil {
 		return l.q, nil
+	}
+	if l.stopped {
+		return nil, errBrokerDown
 	}
 	if !l.lastTry.IsZero() && time.Since(l.lastTry) < redialEvery {
 		return nil, errBrokerDown
@@ -192,6 +196,7 @@ func (l *lazyBroker) SubscribeRoute(name, key string, h QueueHandler) error {
 func (l *lazyBroker) Start(ctx context.Context) error {
 	l.mu.Lock()
 	l.startCtx = ctx
+	l.stopped = false
 	l.mu.Unlock()
 	if _, err := l.get(); err != nil {
 		go l.redialLoop(ctx)
@@ -207,6 +212,12 @@ func (l *lazyBroker) redialLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			l.mu.Lock()
+			stopped := l.stopped
+			l.mu.Unlock()
+			if stopped {
+				return
+			}
 			if _, err := l.get(); err == nil {
 				return
 			}
@@ -216,6 +227,7 @@ func (l *lazyBroker) redialLoop(ctx context.Context) {
 
 func (l *lazyBroker) Stop() error {
 	l.mu.Lock()
+	l.stopped = true // the redial loop must not connect after Stop
 	q := l.q
 	l.mu.Unlock()
 	if q == nil {

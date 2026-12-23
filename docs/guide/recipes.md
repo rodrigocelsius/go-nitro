@@ -20,7 +20,7 @@ nitro.Resource(app, "/todos", repo, &nitro.ResourceConfig{NoCache: true})
 
 CoC path: `app.Resource(&Product{}, store)` → `/products`. Filterable/Sortable: `blinq:"index"` if omitted.
 
-See: [Data layer](data-layer.md) · `examples/data/blinq-hello` · `db-blinq`.
+See: [Data layer](data-layer.md) · `examples/data/blinq-hello` · `data/blinq`.
 
 ## Filters with BLinq
 
@@ -154,7 +154,7 @@ func main() {
         return c.OK(user)
     })
 
-    nitro.Ok(app.Listen(":8080"))
+    app.Run()
 }
 ```
 

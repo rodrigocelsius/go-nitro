@@ -16,10 +16,10 @@ import (
 	"os/signal"
 	"syscall"
 
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 	billsql "github.com/rodrigocelsius/go-nitro/modules/billing/sqlstore/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/billing/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/billing/v3/manual"
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 	idsql "github.com/rodrigocelsius/go-nitro/modules/identity/sqlstore/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
 	nitro "github.com/rodrigocelsius/go-nitro/v3"
@@ -69,9 +69,5 @@ func main() {
 
 	app := nitro.New()
 	Routes(app, id, b, NewProjects())
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
-	nitro.Ok(app.Listen(":" + port))
+	app.Run()
 }

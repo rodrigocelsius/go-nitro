@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/scim"
-	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 )
 
 // ScimStore implements scim.Store on the same database (tables

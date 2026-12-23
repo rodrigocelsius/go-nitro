@@ -45,7 +45,7 @@ func TestHasher_CustomCost(t *testing.T) {
 	}
 }
 
-// TestNew_ClampsWeakCost covers V-27: a caller passing a cost below the
+// TestNew_ClampsWeakCost: a caller passing a cost below the
 // recommended floor (e.g. 4, bcrypt's own absolute minimum) must not
 // silently weaken every password hash — New clamps back to
 // bcrypt.DefaultCost instead of honoring it.

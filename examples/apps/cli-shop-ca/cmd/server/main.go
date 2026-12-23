@@ -53,5 +53,5 @@ func main() {
 
 	handler.RegisterCategory(app, sqladapter.StoreFor[model.Category](db))
 
-	nitro.Ok(app.Listen(fmt.Sprintf(":%d", cfg.Port)))
+	app.Run(fmt.Sprintf(":%d", cfg.Port))
 }

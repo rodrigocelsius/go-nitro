@@ -314,4 +314,4 @@ func main() {
 
 ## Exemplo completo
 
-Os trechos acima são completos; `pkg/bff_devices_test.go` exercita o fluxo mobile de ponta a ponta (registro → login em vários dispositivos → listagem → remoção).
+Os trechos acima são completos; `bff_devices_test.go` exercita o fluxo mobile de ponta a ponta (registro → login em vários dispositivos → listagem → remoção).

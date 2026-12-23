@@ -11,8 +11,8 @@ import (
 	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
 	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // ErrNotFound indicates no row was found (HTTP 404 via domain.HTTPError).

@@ -20,10 +20,7 @@ func TestE2E_InstallWebhooks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nitroRoot := filepath.Clean(filepath.Join(cwd, "../.."))
-	if _, err := os.Stat(filepath.Join(nitroRoot, "webhooks", "go.mod")); err != nil {
-		t.Skip("cannot locate the go-nitro checkout for --nitro-path")
-	}
+	nitroRoot := checkoutRoot(t, cwd)
 	for _, full := range []bool{true, false} {
 		name := "memory"
 		if full {

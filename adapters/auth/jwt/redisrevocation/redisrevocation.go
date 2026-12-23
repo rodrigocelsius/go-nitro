@@ -1,7 +1,7 @@
 // Package redisrevocation provides a ready-to-use Redis-backed
 // jwt.RevocationStore, so multi-instance deployments don't have to
 // hand-roll one to get out of the single-instance-only default
-// (see adapters/auth/jwt/store.go and vuln.md V-26: the built-in
+// (see adapters/auth/jwt/store.go and: the built-in
 // in-process store keeps revoked JTIs in memory only, so a token
 // revoked on one replica stays valid on every other replica behind the
 // same load balancer until it naturally expires).

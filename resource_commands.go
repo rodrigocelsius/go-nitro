@@ -78,6 +78,13 @@ func makeCommandHandler(
 		// opts out). The response is written only after COMMIT.
 		var results []reflect.Value
 		reqCtx := domain.WithRequest(c.Context(), &c.Ctx) // nitro.RequestFrom in the handler
+		// Roles without When do not depend on the entity: check them first,
+		// for item and collection commands alike.
+		if len(cmd.roles) > 0 && !cmd.when.IsValid() {
+			if err := requireRolesOnCtx(c, cmd.roles); err != nil {
+				return err
+			}
+		}
 		err := domain.RunInTx(reqCtx, resourceTransactor(repo, cfg), func(ctx context.Context) error {
 			var entity any
 			var id string
@@ -89,13 +96,13 @@ func makeCommandHandler(
 				var err error
 				entity, err = repo.FindByID(ctx, id)
 				if err != nil {
-					return mapCommandRepoError(err)
+					return usecases.MapRepoError(err, "resource not found")
 				}
 				if entity == nil {
 					return NotFound("resource not found")
 				}
 				if cfg != nil && cfg.TenantScope != nil {
-					tid, ok := cfg.TenantScope(&c.Ctx)
+					tid, ok := cfg.TenantScope(c)
 					col := cfg.TenantColumn
 					if col == "" {
 						col = "tenant_id"
@@ -104,19 +111,13 @@ func makeCommandHandler(
 						return NotFound("resource not found")
 					}
 				}
-				if cfg != nil && cfg.OwnerCheck != nil && !cfg.OwnerCheck(&c.Ctx, entity) {
+				if cfg != nil && cfg.OwnerCheck != nil && !cfg.OwnerCheck(c, entity) {
 					return NotFound("resource not found")
 				}
 				if err := runResourceRules(entity, cfg.Rules); err != nil {
 					return err
 				}
-				if cmd.when.IsValid() {
-					if callPredicate(cmd.when, entity) && len(cmd.roles) > 0 {
-						if err := requireRolesOnCtx(c, cmd.roles); err != nil {
-							return err
-						}
-					}
-				} else if len(cmd.roles) > 0 {
+				if len(cmd.roles) > 0 && cmd.when.IsValid() && callPredicate(cmd.when, entity) {
 					if err := requireRolesOnCtx(c, cmd.roles); err != nil {
 						return err
 					}
@@ -153,11 +154,49 @@ func makeCommandHandler(
 	}
 }
 
+// validateBusinessFuncs reports a Command, Query or Rule whose function does
+// not have a supported signature, so the mistake stops Listen instead of
+// becoming a broken route.
+func validateBusinessFuncs(prefix string, cfg *ResourceConfig) error {
+	for _, cmd := range cfg.Commands {
+		if cmd.err != nil {
+			return fmt.Errorf("nitro: Resource %q: %w", prefix, cmd.err)
+		}
+		kind, _, err := analyzeHandlerFn(cmd.fn.Type())
+		if err != nil {
+			return fmt.Errorf("nitro: Resource %q: Cmd(%q): %w", prefix, cmd.Name, err)
+		}
+		if kind == commandCollection && cmd.when.IsValid() {
+			return fmt.Errorf("nitro: Resource %q: Cmd(%q): When needs an item command (func(ctx, id string, …)): a collection command has no entity", prefix, cmd.Name)
+		}
+	}
+	for _, q := range cfg.Queries {
+		if q.err != nil {
+			return fmt.Errorf("nitro: Resource %q: %w", prefix, q.err)
+		}
+		ft := q.fn.Type()
+		if ft.NumIn() != 2 || ft.In(0) != ctxType || ft.In(1) != reflect.TypeOf(Page{}) || ft.NumOut() != 2 || ft.Out(1) != errType {
+			return fmt.Errorf("nitro: Resource %q: Q(%q): want func(context.Context, nitro.Page) (T, error), got %s", prefix, q.Name, ft)
+		}
+	}
+	for _, r := range cfg.Rules {
+		if r.err != nil {
+			return fmt.Errorf("nitro: Resource %q: %w", prefix, r.err)
+		}
+	}
+	return nil
+}
+
+var (
+	ctxType = reflect.TypeOf((*context.Context)(nil)).Elem()
+	errType = reflect.TypeOf((*error)(nil)).Elem()
+)
+
 func analyzeHandlerFn(ft reflect.Type) (kind commandKind, inputType reflect.Type, err error) {
-	if ft.NumIn() < 1 || ft.In(0) != reflect.TypeOf((*context.Context)(nil)).Elem() {
+	if ft.NumIn() < 1 || ft.In(0) != ctxType {
 		return 0, nil, fmt.Errorf("first parameter must be context.Context")
 	}
-	if ft.NumOut() < 1 || ft.Out(ft.NumOut()-1) != reflect.TypeOf((*error)(nil)).Elem() {
+	if ft.NumOut() < 1 || ft.Out(ft.NumOut()-1) != errType {
 		return 0, nil, fmt.Errorf("last return must be error")
 	}
 	switch ft.NumIn() {
@@ -292,16 +331,6 @@ func requireRolesOnCtx(c *Ctx, roles []string) error {
 		}
 	}
 	return Forbidden("insufficient permissions")
-}
-
-func mapCommandRepoError(err error) error {
-	if err == nil {
-		return nil
-	}
-	if _, ok := err.(HTTPError); ok {
-		return err
-	}
-	return NotFound("resource not found")
 }
 
 func defaultPerPage(cfg *ResourceConfig) int {

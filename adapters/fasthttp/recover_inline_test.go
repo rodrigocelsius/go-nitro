@@ -133,7 +133,7 @@ func TestRecoverPanic(t *testing.T) {
 	}
 }
 
-// TestRecoverInline_GatesStackTraceByDebugFlag covers V-33: stack trace
+// TestRecoverInline_GatesStackTraceByDebugFlag: stack trace
 // exposure on a recovered panic must be controlled by an explicit
 // Config.Debug flag, not tied to Env (which also gates CORS/HSTS and
 // could be EnvDevelopment on a reachable staging deployment for other,

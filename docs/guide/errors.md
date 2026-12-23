@@ -56,14 +56,11 @@ return nitro.Err(400, "INVALID_EMAIL", "email field is required")
 
 ## Propagation
 
+An error returned by a handler or middleware ends the request and reaches the `ErrorHandler`; the access log already
+records the status. Change the response format in one place:
+
 ```go
-app.Use(func(c *nitro.Ctx) error {
-    err := c.Next()
-    if err != nil {
-        c.Log().Error("request failed", "err", err)
-    }
-    return err
-})
+app := nitro.New(nitro.Config{ErrorHandler: nitro.ProblemDetails()}) // RFC 9457
 ```
 
 ## See also

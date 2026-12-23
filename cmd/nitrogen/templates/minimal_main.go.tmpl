@@ -15,5 +15,5 @@ func main() {
 		return c.OK(nitro.Map{"status": "ok"})
 	})
 
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }

@@ -1,4 +1,4 @@
-// Package gen implements Nitro's Phase 4 JSON code generator.
+// Package gen implements Nitro's JSON code generator.
 //
 // Core idea: instead of using runtime reflection (as encoding/json
 // does) to discover struct fields, tags, and types, Nitro parses
@@ -6,21 +6,17 @@
 // uses internally) and generates a _gen.go file with explicit
 // MarshalJSON/UnmarshalJSON functions for each marked struct.
 //
-// From Phase 7 onward, AST parsing itself (struct/field/type/tag
-// extraction) lives in the shared nitro/gen/ast package, also reused
-// by the Data Access API generator (nitro/data/gen). This file keeps
-// the previous public names (FieldKind, StructDef, ParseFile, etc.)
-// via aliases/wrappers so Phase 4/5 code and tests that already
-// depended on them keep compiling.
+// AST parsing (struct/field/type/tag extraction) lives in codegen/ast,
+// shared with the data generator (codegen/data); this file re-exports it
+// under the names this package uses.
 package gen
 
 import (
 	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v3"
 )
 
-// FieldKind, StructDef and the Kind* constants are direct aliases of
-// the shared-package types — Phase 4/5 code keeps working with no
-// import or usage change.
+// FieldKind, StructDef and the Kind* constants are aliases of the
+// shared-package types.
 type FieldKind = nitroast.FieldKind
 
 const (
@@ -36,8 +32,8 @@ const (
 	KindUnsupported = nitroast.KindUnsupported
 )
 
-// Field is specific to json/gen (keeps JSONName, which is Phase 4
-// applying the "json" tag convention on top of the shared generic Field).
+// Field is specific to json/gen (keeps JSONName, which applies
+// the "json" tag convention on top of the shared generic Field).
 type Field struct {
 	GoName       string
 	JSONName     string
@@ -60,7 +56,7 @@ type StructDef struct {
 // (or an empty name, e.g. `json:",omitempty"`) are included under the
 // default wire name — snake_case(GoName) — so the generated AppendJSON
 // fast path stays consistent with the runtime fallback (see
-// usecases/jsontag) for models that omit tags.
+// core/usecases/jsontag) for models that omit tags.
 func ParseFile(filename string) ([]StructDef, error) {
 	rawDefs, err := nitroast.ParseFile(filename)
 	if err != nil {

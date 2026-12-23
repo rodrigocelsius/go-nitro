@@ -76,9 +76,5 @@ func main() {
 
 	app := nitro.New()
 	Routes(app, id, n)
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
-	nitro.Ok(app.Listen(":" + port))
+	app.Run()
 }

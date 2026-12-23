@@ -19,7 +19,7 @@ func TestIdentityRouteTables(t *testing.T) {
 		for _, f := range strings.Split(file, "+") {
 			b, err := os.ReadFile(filepath.Join(root, f))
 			if err != nil {
-				t.Skipf("identity sources not found: %v", err)
+				t.Fatalf("identity sources not found: %v", err)
 			}
 			for _, m := range re.FindAllStringSubmatch(string(b), -1) {
 				got = append(got, [2]string{map[string]string{"Get": "GET", "Post": "POST", "Put": "PUT", "Patch": "PATCH", "Delete": "DELETE"}[m[1]], m[2]})

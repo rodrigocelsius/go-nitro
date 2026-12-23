@@ -6,9 +6,9 @@ import (
 
 	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz"
-	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/sqlstore/v3"
 	nitrowh "github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"github.com/rodrigocelsius/go-nitro/examples/apps/saas/v3/internal/config"
 )

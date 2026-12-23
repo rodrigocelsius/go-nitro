@@ -21,7 +21,7 @@ func TestNew_App(t *testing.T) {
 	}
 }
 
-// TestFastHTTPServer_MaxRequestBodySize verifies V-15: the underlying
+// TestFastHTTPServer_MaxRequestBodySize: the underlying
 // fasthttp.Server enforces Config.MaxRequestBodySize at the connection
 // level (before any handler/middleware runs), and falls back to
 // fasthttp's own default when unset.
@@ -39,7 +39,7 @@ func TestFastHTTPServer_MaxRequestBodySize(t *testing.T) {
 	}
 }
 
-// TestWarnPlainHTTPInProduction covers V-32: booting with Env=production
+// TestWarnPlainHTTPInProduction: booting with Env=production
 // over plain HTTP should print a stderr warning, since the framework
 // cannot tell a forgotten TLS setup apart from TLS legitimately being
 // terminated by an external proxy.
@@ -66,7 +66,7 @@ func TestWarnPlainHTTPInProduction(t *testing.T) {
 	}
 }
 
-// TestDeleteCookie_SecureInferredFromScheme covers V-30: DeleteCookie
+// TestDeleteCookie_SecureInferredFromScheme: DeleteCookie
 // must not hardcode Secure=false — it should follow the request's own
 // scheme, like the CSRF/OAuth cookie helpers already do.
 func TestDeleteCookie_SecureInferredFromScheme(t *testing.T) {

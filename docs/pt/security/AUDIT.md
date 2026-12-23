@@ -1,5 +1,7 @@
 # Auditoria de segurança avançada — Nitro v1.2
 
+> Os caminhos são os da versão auditada: `pkg/` agora é a raiz, e `domain/` e `usecases/` ficam em `core/`.
+
 **Idioma:** [Português](AUDIT.md) · [English](../../security/AUDIT.md)
 
 | Campo | Valor |

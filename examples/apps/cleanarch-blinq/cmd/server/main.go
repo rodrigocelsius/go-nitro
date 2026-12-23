@@ -47,5 +47,5 @@ func main() {
 	store := sqladapter.StoreOf[model.Product](db, "products")
 	handler.Register(app, store)
 
-	nitro.Ok(app.Listen(fmt.Sprintf(":%d", cfg.Port)))
+	app.Run(fmt.Sprintf(":%d", cfg.Port))
 }

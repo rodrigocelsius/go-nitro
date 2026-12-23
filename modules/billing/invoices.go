@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/modules/billing/v3/domain"
 	nitrodomain "github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	"github.com/rodrigocelsius/go-nitro/modules/billing/v3/domain"
 )
 
 // claimFor is how long a collection holds an invoice.

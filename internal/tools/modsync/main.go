@@ -7,7 +7,7 @@
 //	go run ./internal/tools/modsync          # rewrite go.mod files
 //	go run ./internal/tools/modsync -tidy    # …and run `go mod tidy` in each
 //	go run ./internal/tools/modsync -check   # exit 1 when one is out of date (CI)
-//	go run ./internal/tools/modsync -list    # print the publishable module dirs
+//	go run ./internal/tools/modsync -list    # print every module directory
 package main
 
 import (
@@ -16,6 +16,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -49,7 +50,7 @@ type module struct {
 func main() {
 	check := flag.Bool("check", false, "report go.mod files that are out of date and exit 1")
 	tidy := flag.Bool("tidy", false, "run go mod tidy in every module afterwards")
-	list := flag.Bool("list", false, "print the publishable module directories")
+	list := flag.Bool("list", false, "print every module directory")
 	flag.Parse()
 	if err := run(*check, *tidy, *list); err != nil {
 		fmt.Fprintln(os.Stderr, "modsync:", err)
@@ -64,9 +65,7 @@ func run(check, tidy, list bool) error {
 	}
 	if list {
 		for _, m := range mods {
-			if !strings.HasPrefix(m.dir, "examples/") {
-				fmt.Println(m.dir)
-			}
+			fmt.Println(m.dir)
 		}
 		return nil
 	}
@@ -97,7 +96,7 @@ func run(check, tidy, list bool) error {
 		}
 		for name, want := range files {
 			have, _ := os.ReadFile(name)
-			if string(have) == want {
+			if string(have) == want || (name == gomod && sameModules(string(have), want)) {
 				continue
 			}
 			stale = append(stale, name)
@@ -227,6 +226,41 @@ var (
 	emptyBlock   = regexp.MustCompile(`(?m)^(require|replace) \(\s*\)\n`)
 	blankRun     = regexp.MustCompile(`\n{3,}`)
 )
+
+// sameModules reports whether two go.mod files say the same about the internal
+// modules. `go mod tidy` reformats what rewrite produces and drops the indirect
+// requirements that graph pruning makes unnecessary, neither of which is drift.
+func sameModules(have, want string) bool {
+	hReq, hRepl := internalLines(have)
+	wReq, wRepl := internalLines(want)
+	for path, w := range wReq {
+		if h, ok := hReq[path]; (ok && h != w) || (!ok && !strings.HasSuffix(w, "indirect")) {
+			return false
+		}
+	}
+	for path := range hReq {
+		if _, ok := wReq[path]; !ok {
+			return false
+		}
+	}
+	return maps.Equal(hRepl, wRepl)
+}
+
+func internalLines(src string) (requires, replaces map[string]string) {
+	requires, replaces = map[string]string{}, map[string]string{}
+	for _, line := range internalLine.FindAllString(src, -1) {
+		f := strings.Fields(line)
+		if f[0] == "require" || f[0] == "replace" {
+			f = f[1:]
+		}
+		if f[1] == "=>" {
+			replaces[f[0]] = f[2]
+		} else {
+			requires[f[0]] = strings.Join(f[1:], " ")
+		}
+	}
+	return requires, replaces
+}
 
 // rewrite drops every internal require/replace and writes them back from the
 // imports. Indirect internal requirements are kept as `// indirect`, as

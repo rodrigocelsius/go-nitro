@@ -3,9 +3,9 @@ package convert_test
 import (
 	"testing"
 
+	"github.com/rodrigocelsius/go-nitro/core/v3/convert"
 	"github.com/rodrigocelsius/go-nitro/core/v3/domain/measure"
 	"github.com/rodrigocelsius/go-nitro/core/v3/domain/temporal"
-	"github.com/rodrigocelsius/go-nitro/core/v3/convert"
 	"github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 )
 

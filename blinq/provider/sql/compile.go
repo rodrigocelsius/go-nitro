@@ -384,7 +384,7 @@ func compileBinary(b expr.Binary, d dialect.Dialect, idx int, qualify bool) (str
 		// across dialects — without it, Postgres/MySQL already default
 		// to backslash as the LIKE escape char, but SQLite/MSSQL do
 		// not, so user-supplied "%"/"_" would still be interpreted as
-		// wildcards there ("LIKE injection", see vuln.md V-34).
+		// wildcards there ("LIKE injection").
 		s := col + " LIKE " + d.Placeholder(idx) + ` ESCAPE '\'`
 		return s, []any{b.Value}, idx + 1, nil
 	case expr.OpILike:

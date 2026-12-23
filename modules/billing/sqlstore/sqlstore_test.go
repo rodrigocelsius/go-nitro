@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/billing/sqlstore/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/billing/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/billing/v3/billingtest"
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 )
 
 var ctx = context.Background()

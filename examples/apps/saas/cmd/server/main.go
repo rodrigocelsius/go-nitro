@@ -36,5 +36,5 @@ func main() {
 		s.app.SetCache(nitro.RedisCache(rdb))
 	}
 
-	nitro.Ok(s.app.Listen(fmt.Sprintf(":%d", cfg.Port)))
+	s.app.Run(fmt.Sprintf(":%d", cfg.Port))
 }

@@ -17,7 +17,7 @@
 
 Não interprete “use um ORM”, “camada de dados” ou “repository pattern” como licença para GORM.  
 Não invente cinco handlers CRUD nem CA gordo para CRUD simples — use `make:scaffold … --resource`.  
-Abra `examples/data/gorm` / `db-sqlx` / `db-sqlc` **só após** opt-out explícito.
+Abra `examples/data/gorm` / `data/sqlx` / `data/sqlc` **só após** opt-out explícito.
 
 ### Fixar o contrato em apps consumidores
 
@@ -35,7 +35,7 @@ Cole [`.cursor/prompts/nitro-blinq.md`](../../cmd/nitrogen/templates/ai/nitro-bl
 3. [`PLAYBOOK.md`](PLAYBOOK.md) — receitas para sistema completo
 4. [`../guide/cli.md`](../guide/cli.md) — referência nitrogen
 5. Guia BLinq: [`../guide/blinq.md`](../guide/blinq.md)
-6. Exemplos em `examples/v1/*` — copie, não invente (`cleanarch-blinq` / `db-blinq` primeiro)
+6. Exemplos em `examples/*/*` — copie, não invente (`apps/cleanarch-blinq` / `data/blinq` primeiro)
 
 ## Criar sistema (resumo)
 
@@ -63,7 +63,7 @@ nitrogen doctor && go test ./...
 | Validation custom | `examples/basics/validation` |
 | Commands/Queries/Rules de negócio + `Tx` multi-tabela | `examples/resource/order-business` |
 | Cabeçalho + itens (venda/pedido + itens, atômico, uma chamada) | `sqladapter.Related` → `examples/resource/pos-sales` |
-| GORM/sqlx/sqlc (só com opt-out) | `db-gorm` / `db-sqlx` / `db-sqlc` |
+| GORM/sqlx/sqlc (só com opt-out) | `data/gorm` / `data/sqlx` / `data/sqlc` |
 
 ## Anti-padrões (recusar)
 

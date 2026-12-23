@@ -14,6 +14,15 @@ func AdaptStdTx(tx *sql.Tx) gateway.SQLExecutor {
 
 type stdTxExec struct {
 	tx *sql.Tx
+	// release gives the SQLite write turn back when the transaction ends.
+	release func()
+}
+
+func (e *stdTxExec) end(err error) error {
+	if e.release != nil {
+		e.release()
+	}
+	return err
 }
 
 func (e *stdTxExec) Query(ctx context.Context, query string, args []any) (gateway.Rows, error) {
@@ -42,7 +51,7 @@ func (e *stdTxExec) Exec(ctx context.Context, query string, args []any) (gateway
 }
 
 // Commit commits the transaction (gateway.TxExecutor).
-func (e *stdTxExec) Commit(context.Context) error { return e.tx.Commit() }
+func (e *stdTxExec) Commit(context.Context) error { return e.end(e.tx.Commit()) }
 
 // Rollback rolls back the transaction (gateway.TxExecutor).
-func (e *stdTxExec) Rollback(context.Context) error { return e.tx.Rollback() }
+func (e *stdTxExec) Rollback(context.Context) error { return e.end(e.tx.Rollback()) }

@@ -5,7 +5,7 @@
 Shows:
 
 - `nitro.NewValidator` / **per-app** validator
-- Brazilian documents via `nitro.RegisterBRValidators` (`usecases/validator/br` plugin, not builtins)
+- Brazilian documents via `nitro.RegisterBRValidators` (`core/usecases/validator/br` plugin, not builtins)
 - Alias `same=Password` (≡ `eqfield`)
 - Custom messages (`msg_cpf`, `msg_same`)
 - `nitro.Parse[User](c)` → automatic 400/422

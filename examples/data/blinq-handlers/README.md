@@ -2,7 +2,7 @@
 
 BLinq with **custom routes** (`list` / `get` / `create` / `update` / `remove`) and DSL (`WhereIf`).
 
-Same domain via **Resource** (no handlers): [`../db-blinq`](../blinq/).
+Same domain via **Resource** (no handlers): [`data/blinq`](../blinq/).
 
 ```bash
 export DATABASE_URL='postgres://postgres:postgres@localhost:5432/nitro?sslmode=disable'

@@ -5,8 +5,8 @@
 
 | Driver | Módulo | Quando |
 |--------|--------|--------|
-| `storage.NewDisk(raiz, baseURL, segredo)` | `storage/v2` (só biblioteca padrão) | Um servidor: uma pasta por bucket num volume, sem processo extra |
-| `s3.New(s3.Config{…})` | `storage/s3/v2` (minio-go) | AWS S3, Cloudflare R2, Backblaze B2, MinIO |
+| `storage.NewDisk(raiz, baseURL, segredo)` | `modules/storage/v3` (só biblioteca padrão) | Um servidor: uma pasta por bucket num volume, sem processo extra |
+| `s3.New(s3.Config{…})` | `modules/storage/s3/v3` (minio-go) | AWS S3, Cloudflare R2, Backblaze B2, MinIO |
 
 ```go
 st := storage.MustDisk("/data/objetos", "https://api.exemplo.com/arquivos", os.Getenv("IDENTITY_SECRET"))

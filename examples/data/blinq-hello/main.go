@@ -30,5 +30,5 @@ func main() {
 	app := nitro.New()
 	// Path from TableName() / //nitro:table=hellos → /hellos; store used directly (no AdaptStore).
 	app.Resource(&Hello{}, store, &nitro.ResourceConfig{NoCache: true})
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }

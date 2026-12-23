@@ -49,7 +49,7 @@ func FieldContextFromValues(root, parent any, fieldName, jsonName, path string, 
 }
 
 // WrapLegacyRule adapts the old applyRule(fieldName, value, parent, rule, arg)
-// signature to ValidatorFunc — used in the gradual builtin migration (phase 2).
+// signature to ValidatorFunc.
 func WrapLegacyRule(rule string, apply func(fieldName string, value, parent reflect.Value, arg string) *domain.ValidationError) domain.ValidatorFunc {
 	return func(ctx domain.FieldContext, param string) error {
 		parent := reflect.ValueOf(ctx.Parent)

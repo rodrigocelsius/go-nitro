@@ -20,10 +20,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/modules/billing/v3"
 	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
 	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
 	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	"github.com/rodrigocelsius/go-nitro/modules/billing/v3"
 )
 
 // DefaultPrefix of the billing tables.

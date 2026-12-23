@@ -7,7 +7,7 @@ alwaysApply: true
 
 1. Read `AGENTS.md`, then `CLAUDE.md` / `AI.md`.
 2. New resources: **CLI first** — `nitrogen install` / `make:scaffold … --resource` / `make … --data`.
-3. Copy `db-blinq` / `blinq-hello` / `resource-dx` — not `db-gorm` unless opted out. Full CA only when non-CRUD rules need it.
+3. Copy `data/blinq` / `data/blinq-hello` / `resource/dx` — not `data/gorm` unless opted out. Full CA only when non-CRUD rules need it.
 
 ## DEFAULT DATA ACCESS (STOP)
 

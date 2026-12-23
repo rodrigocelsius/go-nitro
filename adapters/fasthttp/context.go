@@ -25,10 +25,10 @@ import (
 	"time"
 
 	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
-	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 	"github.com/rodrigocelsius/go-nitro/core/v3/usecases"
 	"github.com/rodrigocelsius/go-nitro/core/v3/usecases/jsontag"
 	"github.com/rodrigocelsius/go-nitro/core/v3/usecases/validator"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 	"github.com/valyala/fasthttp"
 )
 
@@ -238,16 +238,11 @@ func (c *FastCtx) Body() []byte {
 	return c.FasthttpCtx().PostBody()
 }
 
-// SendString writes a string as the response body.
+// SendString writes s as the response body, keeping the status and
+// Content-Type already set (c.Text sets text/plain; use this for HTML).
 func (c *FastCtx) SendString(s string) error {
 	c.FasthttpCtx().SetBodyString(s)
 	return nil
-}
-
-// Fasthttp exposes the raw *fasthttp.RequestCtx when Nitro's API
-// does not yet cover the needed operation.
-func (c *FastCtx) Fasthttp() *fasthttp.RequestCtx {
-	return c.FasthttpCtx()
 }
 
 // jsonMarshaler is implemented by types with generated code.
@@ -300,7 +295,7 @@ func (c *FastCtx) JSON(statusCode int, v any) error {
 	}
 
 	// Models that omit `json` tags (default snake_case naming — see
-	// usecases/jsontag) need a rename pass; fully tagged models (the
+	// core/usecases/jsontag) need a rename pass; fully tagged models (the
 	// common case) fall straight into the pooled encoder below, unchanged.
 	if jsontag.NeedsRename(v) {
 		data, err := jsontag.Marshal(v)
@@ -353,50 +348,6 @@ func (c *FastCtx) Query(key string, defaultVal ...string) string {
 	return v
 }
 
-// QueryInt returns a query parameter as int.
-func (c *FastCtx) QueryInt(key string) (int, error) {
-	v, err := c.FasthttpCtx().QueryArgs().GetUint(key)
-	return v, err
-}
-
-// QueryIntDefault returns a query parameter as int with a default.
-// If the parameter is missing or invalid, returns the default.
-func (c *FastCtx) QueryIntDefault(key string, defaultVal int) int {
-	v, err := c.FasthttpCtx().QueryArgs().GetUint(key)
-	if err != nil {
-		return defaultVal
-	}
-	return v
-}
-
-// QueryFloat64 returns a query parameter as float64.
-func (c *FastCtx) QueryFloat64(key string) (float64, error) {
-	v := c.FasthttpCtx().QueryArgs().Peek(key)
-	if len(v) == 0 {
-		return 0, nil
-	}
-	return strconv.ParseFloat(b2s(v), 64)
-}
-
-// QueryFloat64Default returns a query parameter as float64 with a default.
-// If the parameter is missing or invalid, returns the default.
-func (c *FastCtx) QueryFloat64Default(key string, defaultVal float64) float64 {
-	v := c.FasthttpCtx().QueryArgs().Peek(key)
-	if len(v) == 0 {
-		return defaultVal
-	}
-	f, err := strconv.ParseFloat(b2s(v), 64)
-	if err != nil {
-		return defaultVal
-	}
-	return f
-}
-
-// QueryBool returns a query parameter as bool.
-func (c *FastCtx) QueryBool(key string) bool {
-	return parseQueryBool(c.FasthttpCtx().QueryArgs().Peek(key))
-}
-
 // Int returns a query parameter as int with a default.
 // If the parameter is missing or invalid, returns defaultVal.
 func (c *FastCtx) Int(key string, defaultVal int) int {
@@ -409,11 +360,19 @@ func (c *FastCtx) Int(key string, defaultVal int) int {
 
 // Float returns a query parameter as float64 with a default.
 func (c *FastCtx) Float(key string, defaultVal float64) float64 {
-	return c.QueryFloat64Default(key, defaultVal)
+	v := c.FasthttpCtx().QueryArgs().Peek(key)
+	if len(v) == 0 {
+		return defaultVal
+	}
+	f, err := strconv.ParseFloat(b2s(v), 64)
+	if err != nil {
+		return defaultVal
+	}
+	return f
 }
 
 // Bool returns a query parameter as bool.
-// Valores "true", "1", "yes" retornam true.
+// "true", "1" and "yes" are true.
 func (c *FastCtx) Bool(key string) bool {
 	return parseQueryBool(c.FasthttpCtx().QueryArgs().Peek(key))
 }
@@ -588,12 +547,6 @@ func (c *FastCtx) BindMap() (map[string]any, error) {
 	return m, nil
 }
 
-// BindJSON is deprecated: use BodyJSON (same behavior: bind + validate + 400/422).
-// Prefer nitro.Parse[T](c) or c.BodyJSON(&v) in new code. Use c.Bind for decode-only.
-func (c *FastCtx) BindJSON(v any) error {
-	return c.BodyJSON(v)
-}
-
 // BodyParser performs unified bind by Content-Type plus the pipeline
 // decode → default → transform → validate (400/422).
 // Fiber-like BodyParser equivalent; also available via nitro.Parse[T].
@@ -675,7 +628,7 @@ func (c *FastCtx) FormValue(key string) string {
 }
 
 // ErrFileTooLarge is returned by FormFile/FormFiles when an uploaded
-// file exceeds the requested maxSize (see vuln.md V-35).
+// file exceeds the requested maxSize.
 var ErrFileTooLarge = errors.New("nitro: uploaded file exceeds max size")
 
 // readFilePart reads f's content, optionally capped at maxSize bytes.
@@ -962,7 +915,7 @@ func (c *FastCtx) IsWebSocket() bool {
 	return upgrade == "websocket"
 }
 
-// ── Phase 3: Typed Path Params ──────────────────────────────
+// ── Typed Path Params ──────────────────────────────
 
 // Param returns the route parameter. Optional second argument: default value.
 //
@@ -1026,8 +979,6 @@ func (c *FastCtx) ParamFloat(name string, defaultVal float64) float64 {
 	return n
 }
 
-// ── Phase 3: IntE (error-returning query parser) ─────────────
-
 // IntE returns a query parameter as int with error (no silent default).
 // For required parameters where the caller must know missing/invalid.
 func (c *FastCtx) IntE(key string) (int, error) {
@@ -1040,6 +991,19 @@ func (c *FastCtx) IntE(key string) (int, error) {
 		return 0, fmt.Errorf("query parameter %q is not a valid integer: %w", key, err)
 	}
 	return n, nil
+}
+
+// FloatE is IntE for float64.
+func (c *FastCtx) FloatE(key string) (float64, error) {
+	v := c.FasthttpCtx().QueryArgs().Peek(key)
+	if len(v) == 0 {
+		return 0, fmt.Errorf("query parameter %q is required", key)
+	}
+	f, err := strconv.ParseFloat(b2s(v), 64)
+	if err != nil {
+		return 0, fmt.Errorf("query parameter %q is not a valid number: %w", key, err)
+	}
+	return f, nil
 }
 
 // QuerySlice returns all values of a repeated query parameter as []string.
@@ -1070,7 +1034,7 @@ func parseQueryBool(v []byte) bool {
 	return false
 }
 
-// ── Phase 3: Aliases ─────────────────────────────────────────
+// ── Aliases ─────────────────────────────────────────
 
 // Context returns the request context.Context (alias for RequestContext).
 func (c *FastCtx) Context() context.Context {
@@ -1097,12 +1061,7 @@ func (c *FastCtx) Value(key any) any {
 	return c.RequestContext().Value(key)
 }
 
-// IP returns the client IP (alias for ClientIP).
-func (c *FastCtx) IP() string {
-	return c.ClientIP()
-}
-
-// ── Phase 3: Predicates ──────────────────────────────────────
+// ── Predicates ──────────────────────────────────────
 
 // IsJSON returns true if the request Content-Type is application/json.
 func (c *FastCtx) IsJSON() bool {
@@ -1135,7 +1094,7 @@ func (c *FastCtx) IsPatch() bool {
 	return c.Method() == "PATCH"
 }
 
-// ── Phase 3: Paginated Response ──────────────────────────────
+// ── Paginated Response ──────────────────────────────
 
 // Paginated returns 200 with the standard pagination structure.
 func (c *FastCtx) Paginated(items any, total, page, perPage int) error {
@@ -1154,20 +1113,6 @@ func (c *FastCtx) Paginated(items any, total, page, perPage int) error {
 // OK returns 200 with a JSON body.
 func (c *FastCtx) OK(v any) error {
 	return c.JSON(200, v)
-}
-
-// OKOrNil responds 200 with a JSON body if err == nil or err is a not-found error.
-// For other errors, returns the original error.
-//
-//	return c.OKOrNil(nitro.Map{"driver": d}, err)
-func (c *FastCtx) OKOrNil(v any, err error) error {
-	if err != nil {
-		if isNotFoundErr(err) {
-			return c.OK(v)
-		}
-		return err
-	}
-	return c.OK(v)
 }
 
 func isNotFoundErr(err error) bool {

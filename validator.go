@@ -77,6 +77,13 @@ func UnmarshalJSONPatch(data []byte, v any) error {
 // ValidationErrors is the list type returned by Validate.
 type ValidationErrors = domain.ValidationErrors
 
+// ValidationError is one failed rule of a field.
+type ValidationError = domain.ValidationError
+
+// ValidationFailedError is the 422 error carrying ValidationErrors (use
+// errors.As to inspect it).
+type ValidationFailedError = domain.ValidationFailedError
+
 // NewValidationFailed wraps ValidationErrors as HTTP 422.
 func NewValidationFailed(errs ValidationErrors) error {
 	return domain.NewValidationFailed(errs)
@@ -112,7 +119,7 @@ func DefaultTitleCasePT() TitleCaseOptions {
 }
 
 // RegisterBRValidators registers cpf, cnpj, phone_br, cep, uf on the validator.
-// Opt-in — implemented in usecases/validator/br; not part of NewValidator().
+// Opt-in — implemented in core/usecases/validator/br; not part of NewValidator().
 // App rules (SKU, …): v.Register in the app. PT transforms: transform:"titlecase=pt".
 //
 //	v := nitro.NewValidator()

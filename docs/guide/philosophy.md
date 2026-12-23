@@ -1,77 +1,29 @@
-# Nitro v1 philosophy (1.0)
+# Philosophy
 
 **Language:** [English](philosophy.md) · [Português](../pt/guide/philosophy.md)
 
 > Less code, fewer allocations, faster. Everything starts and ends on `c`.
 
-## Principle
-
-| Principle | legacy (pre-1.0) | v1 (current) |
-|-----------|------------------|------------|
-| Parameters | `c.QueryInt("page", 1)` | `c.Int("page", 1)` |
-| Bind + validate | `c.BindJSON(&v)` | `nitro.Parse[T](c)` / `c.BodyParser(&v)` / `c.BodyJSON(&v)` |
-| JSON response | `return nitro.OK(body)` | `return c.OK(body)` |
-| Text | `c.SendString("ok")` | `return c.Text("ok")` |
-| No content | `return nitro.NoContent()` | `return c.NoContent()` |
-| Sort | manual | `field, desc := c.Sort("created_at")` |
-
-**v1 rule:** success responses are context methods (`c.OK`, `c.Created`). Domain errors may use `nitro.NotFound(...)` or `c.NotFound(...)`.
-
-Canonical import:
+1. **One import.** `nitro "github.com/rodrigocelsius/go-nitro/v3"` is all an HTTP app needs.
+2. **Success is a method of the context, failure is a returned error.** `return c.OK(user)`; `return nitro.NotFound("user not found")`.
+3. **Convention over configuration.** Paths, columns, tenant scoping and logs have one default each, listed in
+   [conventions](conventions.md). You write only what differs.
+4. **Safe by default.** Security headers, body limit, recover and request id are on; a Resource without
+   authentication does not start in production.
+5. **Mistakes surface at startup.** Configuration errors never panic: `app.Run()` prints them and exits, `Listen` returns them.
+6. **One name per thing.** Version 3 removed the synonyms ([migration](migration-v3.md)).
+7. **BLinq by default, never by force.** GORM, sqlx, sqlc and raw SQL work through the same Gateway.
 
 ```go
-nitro "github.com/rodrigocelsius/go-nitro/v3"
-```
-
-## Quick comparison
-
-### Hello World
-
-```go
-// v1
-app.Get("/", func(c *nitro.Ctx) error {
-    return c.OK(nitro.Map{"message": "Hello, World!"})
-})
-```
-
-### CRUD (excerpt)
-
-```go
-app.Get("/users/:id", func(c *nitro.Ctx) error {
-    user, err := userRepo.FindByID(c, c.Param("id"))
-    if err != nil {
-        return c.NotFound("user not found")
-    }
-    return c.OK(user)
-})
-
 app.Post("/users", func(c *nitro.Ctx) error {
-    user, err := nitro.Parse[User](c)
+    in, err := nitro.Parse[User](c) // defaults → transform → validate
     if err != nil {
-        return err // 400 or 422
+        return err // 400 or 422, with the field errors
     }
-    return c.Created(user)
+    return c.Created(in)
 })
 ```
-
-## Legacy → v1 table
-
-| Action | legacy | v1 |
-|------|--------|----|
-| Query int | `c.QueryIntDefault("page", 1)` | `c.Int("page", 1)` |
-| Query float | `c.QueryFloat64Default(...)` | `c.Float(...)` |
-| Query bool | `c.QueryBool("active")` | `c.Bool("active")` |
-| Bind+validate | `c.BindJSON(&v)` | `Parse` / `BodyParser` / `BodyJSON` |
-| 200 / 201 / 204 | `nitro.OK` / `Created` / `NoContent` | `c.OK` / `c.Created` / `c.NoContent` |
-| Text | `c.SendString` | `c.Text` |
-| CORS / Compress | `*Middleware` | `nitro.CORS` / `nitro.Compress` |
-
-## Data (Postgres)
-
-**BLinq is the default:** `pgxadapter.Open` → `StoreOf` → DSL in `modelgen` (`nitrogen make <model>.go --data`). GORM, sqlx, and sqlc only if the requirement asks for them, always via the Gateway.
 
 ## See also
 
-- [Request](request.md) · [Responses](responses.md) · [Errors](errors.md)
-- [BLinq](blinq.md) · [Data layer](data-layer.md)
-- [AI Playbook](../ai/PLAYBOOK.md) · [Short changelog](api-changelog.md)
+- [Request](request.md) · [Responses](responses.md) · [Errors](errors.md) · [Architecture](architecture.md)

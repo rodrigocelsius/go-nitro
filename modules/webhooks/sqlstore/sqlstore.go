@@ -20,9 +20,9 @@ import (
 
 	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
 	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
 	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
-	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
 )
 

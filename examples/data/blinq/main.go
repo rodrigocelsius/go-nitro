@@ -44,5 +44,5 @@ func main() {
 			{Param: "q", Field: "name", Op: "icontains"},
 		},
 	})
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }

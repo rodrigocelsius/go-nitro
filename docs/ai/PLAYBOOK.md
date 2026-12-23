@@ -1,4 +1,4 @@
-# Nitro v1 — Playbook para IAs
+# Nitro — Playbook para IAs
 
 **Idioma:** [Português](PLAYBOOK.md) · [English](PLAYBOOK.en.md)
 
@@ -6,7 +6,7 @@ Documento operacional: ler e **implementar** um sistema completo nos padrões do
 Entrada curta: [`AGENTS.md`](../../AGENTS.md) · [`CLAUDE.md`](../../CLAUDE.md) · [`AI.md`](../../AI.md) · CLI [`docs/guide/cli.md`](../guide/cli.md).
 
 **Público:** agentes de código (Cursor, Claude, Codex, etc.).  
-**Linguagem do código:** Go 1.25+ para apps SQL (`data/adapter/sql` / pgx).  
+**Linguagem do código:** Go 1.26+ para apps SQL (`data/adapter/sql` / pgx).  
 **Import canônico:** `nitro "github.com/rodrigocelsius/go-nitro/v3"`.  
 ## DEFAULT DATA ACCESS (STOP)
 
@@ -14,7 +14,7 @@ Entrada curta: [`AGENTS.md`](../../AGENTS.md) · [`CLAUDE.md`](../../CLAUDE.md) 
 `sqladapter.OpenEnv` / `platform.Open` + `StoreOf` + `modelgen` + `WhereIf`.  
 Recusar GORM / sqlx / sqlc / SQL cru salvo opt-out explícito (`use GORM`, `skip BLinq`, …).  
 “Use um ORM” / “repository” / “camada de dados” sem nome de stack ainda significa **BLinq**.  
-Exemplos: `cleanarch-blinq`, `db-blinq` — abrir `db-gorm` / `db-sqlx` / `db-sqlc` **só após** opt-out. Guia: [`docs/guide/blinq.md`](../guide/blinq.md).
+Exemplos: `apps/cleanarch-blinq`, `data/blinq` — abrir `data/gorm` / `data/sqlx` / `data/sqlc` **só após** opt-out. Guia: [`docs/guide/blinq.md`](../guide/blinq.md).
 
 ---
 
@@ -49,7 +49,7 @@ Ao receber um pedido de sistema (API, CRUD, auth, etc.):
 3. **Só se regras de domínio além do CRUD:** omita `--resource` (handlers CA + repository BLinq) — camadas finas.
 4. Opcional: `--with-seed` / `--with-factory`.
 5. `nitrogen up` ou `go run ./cmd/server`.
-6. Copiar: `blinq-hello` → `db-blinq` → `resource-dx`; CA: `cleanarch-blinq` só se necessário.
+6. Copiar: `data/blinq-hello` → `data/blinq` → `resource/dx`; CA: `apps/cleanarch-blinq` só se necessário.
 
 Filtros: `blinq:"index"` no model → Filterable + Sortable no Resource; List CA usa `WhereIf` + `?sort=`.
 Query params aceitam **snake e camel** por default (`AcceptCamelQuery`; ex. `?artistId=` ≡ `?artist_id=`).
@@ -83,7 +83,7 @@ app.Resource("/api/catalog/albums", &model.Album{}, stores.Albums, &nitro.Resour
 
 Regras:
 
-- **Não** use `Public: true` só para silenciar warning — em produção Resource sem auth **panic** (V-04), salvo `AllowUnauthenticatedResources`.
+- **Não** use `Public: true` só para silenciar warning — em produção Resource sem auth **panic**, salvo `AllowUnauthenticatedResources`.
 - Campos denormalizados: `computed:"true"` + `BeforeWrite` / `FillStringFrom`.
 - Ações de negócio (`enrich`, `publish`): **`Commands`**, não `app.Post` solto.
 - Dashboard: `store.CountAll` / `CountWhere` / `SumInt64` / `CountByTake` / `CountBuckets` + `query.MonthBuckets`.
@@ -120,7 +120,7 @@ app.Resource(&model.Order{}, store) // tenant_id column ⇒ auto-scoped
 
 - **Só após opt-out explícito** (`use GORM`, `skip BLinq`, …). ORM sem nome ainda é BLinq (R2).
 - Ainda assim: `pgxadapter.Open` → `db.SQL()` (GORM/sqlx) ou `db.DBTX()` (sqlc).
-- Exemplos: `examples/data/gorm`, `db-sqlx`, `db-sqlc` — abrir **só** após opt-out.
+- Exemplos: `examples/data/gorm`, `data/sqlx`, `data/sqlc` — abrir **só** após opt-out.
 
 ### R6 — Clean Architecture
 
@@ -135,21 +135,20 @@ app.Resource(&model.Order{}, store) // tenant_id column ⇒ auto-scoped
 ## 2. Layout mental do monorepo
 
 ```
-pkg/                 → facade (use sempre)
-data/adapter/pgx/    → Open / OpenEnv, StoreOf, AdaptStore (opcional), MigrateUp, SQL, DBTX
-data/gateway/        → telemetria SQL (automática via Open)
-blinq/               → DSL, migrate runner
-codegen/             → blinq metamodel, migration SQL
+*.go (raiz)          → API pública (importe sempre esta)
+core/                → domain, ports, usecases: internos do framework, dispensáveis no caminho feliz
+data/adapter/{sql,pgx}/ → Open / OpenEnv, StoreFor, RepositoryFor, MigrateUp
+blinq/               → DSL, runner de migrações
+modules/             → identity, notify, webhooks, billing, storage (nitrogen install <nome>)
 cmd/nitrogen/        → CLI make:* / install / new / migrate
-examples/v1/         → verdades canônicas (copie daqui)
-domain/, usecases/   → internos do framework (app não precisa no happy path)
+examples/            → verdades canônicas (copie daqui)
 ```
 
-Apps de usuário **não** devem depender de `usecases/` diretamente; usam `pkg`.
+Apps de usuário **não** devem depender de `core/usecases` diretamente; usam `nitro`.
 
 ---
 
-## 3. HTTP v1 — contrato do Context
+## 3. HTTP — contrato do Context
 
 ### Princípio
 
@@ -430,13 +429,13 @@ admin.Resource("/items", &Item{}, repo) // JWT+admin em todas as rotas do Resour
 
 Opt-in comuns: `CORS`, `RateLimit`, `Compress`, `JWTMiddleware`, grupos `app.Group(prefix, mws...)`.
 
-Listen: `nitro.Ok(app.Listen(":8080"))` ou `log.Fatal(app.Listen(...))` — graceful shutdown por default.
+Listen: `app.Run()` ou `log.Fatal(app.Listen(...))` — graceful shutdown por default.
 
 ---
 
-### v2 conventions — NÃO configure (STOP)
+### Conventions — NÃO configure (STOP)
 
-Nitro é Convenção sobre Configuração; os padrões abaixo são testados em `pkg/coc_contract_test.go`. Escrever o override à mão é defeito de review.
+Nitro é Convenção sobre Configuração; os padrões abaixo são testados em `coc_contract_test.go`. Escrever o override à mão é defeito de review.
 
 | Topic | Convention (zero config) | Nunca escreva |
 |-------|--------------------------|-------------|
@@ -521,7 +520,7 @@ func main() {
     // Rota custom (opcional):
     // app.Get("/notes/search", func(c *nitro.Ctx) error { ... WhereIf ... })
 
-    nitro.Ok(app.Listen(":8080"))
+    app.Run()
 }
 ```
 
@@ -574,7 +573,7 @@ go run .
 | SoftColumn sem Soft() | SoftColumn na Entity já liga soft; `Hard()` para opt-out |
 | Duplicar campos id/timestamps | `nitro.Model` / `HardModel` |
 | Schema só em `Exec` sem versionar (apps reais) | `migrate:make` + `MigrateUp` |
-| CPF/CNPJ no `registerBuiltins` / `NewValidator()` | plugin `usecases/validator/br` + `RegisterBRValidators` |
+| CPF/CNPJ no `registerBuiltins` / `NewValidator()` | plugin `core/usecases/validator/br` + `RegisterBRValidators` |
 | `toTitleCase` / `digitsOnly` / `isDigits` / `splitName` / `randomDigits` no app | `transform:"titlecase=pt,digits"` e `nitro.Digits` / `IsDigits` / `SplitName` / `RandomDigits` / `IsEmail` |
 | Parser `.env` caseiro | `nitro.ConfigOf` / `LoadDotEnv` |
 | CSV + `Fasthttp().SetBody` manual | `c.CSV` / `c.CSVFrom` / `JSONCell` / `c.Attachment` |

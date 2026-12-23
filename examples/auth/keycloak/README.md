@@ -1,4 +1,4 @@
-# Auth Keycloak (Nitro v1)
+# Auth Keycloak (Nitro)
 
 Minimal example: Keycloak login/refresh + JWTMiddleware + RequireRole.
 

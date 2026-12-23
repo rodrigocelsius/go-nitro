@@ -555,9 +555,9 @@ func patchMainWithRepo(names resourceNames) {
 	fmt.Printf("nitrogen: wired cmd/server/main.go with repository.New%s\n", names.Type)
 }
 
-// insertBeforeListen inserts code right before the app.Listen call in main.
+// insertBeforeListen inserts code right before main starts the server.
 func insertBeforeListen(src, code string) (string, bool) {
-	for _, anchor := range []string{"\tnitro.Ok(app.Listen", "\tapp.Listen", "\tif err := app.Listen"} {
+	for _, anchor := range []string{"\tapp.Run(", "\tnitro.Ok(app.Listen", "\tapp.Listen", "\tif err := app.Listen"} {
 		if strings.Contains(src, anchor) {
 			return strings.Replace(src, anchor, code+"\n"+anchor, 1), true
 		}

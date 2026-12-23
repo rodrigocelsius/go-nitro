@@ -192,7 +192,7 @@ _ = cache.Invalidate("drivers:*")
 
 ```go
 app.Use(nitro.StandaloneCSRFMiddleware())
-app.Get("/csrf-token", nitro.StandaloneCSRFTokenHandler())
+app.Get("/csrf-token", nitro.StandaloneCSRFToken())
 ```
 
 ## See also

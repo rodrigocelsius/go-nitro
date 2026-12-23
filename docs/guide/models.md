@@ -1,6 +1,6 @@
 # Model field tags (`json` / `db`)
 
-**Language:** [English](models.md) · Português: see inline notes in [PLAYBOOK (PT)](../ai/PLAYBOOK.md).
+**Language:** [English](models.md) · [Português](../pt/guide/models.md)
 
 Nitro model fields no longer require explicit `json`/`db` tags. Declare only
 what you need to customize; anything you omit falls back to a single,
@@ -44,9 +44,9 @@ a single acronym, not one underscore per letter:
 
 The same algorithm is used everywhere in the framework that needs to derive
 a default name from a Go identifier: DB columns (`data/adapter/pgx`,
-`blinq/scan`), JSON keys (`usecases/jsontag`), and the BLinq metamodel
+`blinq/scan`), JSON keys (`core/usecases/jsontag`), and the BLinq metamodel
 generator (`nitrogen make <model>.go --data`). See
-`usecases/transform.SnakeCase` (exported as `nitro.SnakeCase`) for the
+`core/usecases/transform.SnakeCase` (exported as `nitro.SnakeCase`) for the
 runtime implementation.
 
 ## Example
@@ -124,11 +124,10 @@ To assign a `readonly` / `computed` field's real value, use `BeforeWrite`
 BeforeCreate|BeforeUpdate. For FK lookups, use `nitro.FillStringFrom`:
 
 ```go
-opts.BeforeWrite = func(ctx context.Context, entity any) error {
-    a := entity.(*Album)
+BeforeWrite: nitro.On(func(ctx context.Context, a *Album) error {
     return nitro.FillStringFrom(ctx, artists, a.ArtistID, &a.ArtistName,
         func(ar *Artist) string { return ar.Name })
-}
+}),
 ```
 
 Prefer this over trusting the request body for any field that represents a

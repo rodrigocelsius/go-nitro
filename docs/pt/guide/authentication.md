@@ -161,9 +161,9 @@ _ = cache.Invalidate("drivers:*")
 
 ```go
 app.Use(nitro.StandaloneCSRFMiddleware())
-app.Get("/csrf-token", nitro.StandaloneCSRFTokenHandler())
+app.Get("/csrf-token", nitro.StandaloneCSRFToken())
 ```
 
 ## Ver também
 
-- [Recipes](recipes.md) · [Middleware](middleware.md) · [AI Playbook](../ai/PLAYBOOK.md)
+- [Recipes](recipes.md) · [Middleware](middleware.md) · [AI Playbook](../../ai/PLAYBOOK.md)

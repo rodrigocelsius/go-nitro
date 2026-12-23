@@ -134,7 +134,7 @@ func randomDevPassword() string {
 		// supported OS, but silently falling back to a fixed,
 		// predictable string ("changeme-"+hex("fallback")) would have
 		// scaffolded every affected project with the *same* "random"
-		// dev password (see vuln.md V-37). Fail loudly instead of
+		// dev password. Fail loudly instead of
 		// generating a credential that isn't actually random.
 		log.Fatalf("nitrogen: crypto/rand.Read failed, cannot generate a secure dev password: %v", err)
 	}
@@ -195,7 +195,7 @@ func driverEnvVars(driver, pass string) map[string]string {
 		// in the generated .env means every app scaffolded from this
 		// template shares the same trivially-guessable credential
 		// (targeted by mass scanners). Use the same per-project random
-		// password as the SQL drivers instead (see vuln.md V-36).
+		// password as the SQL drivers instead.
 		return map[string]string{
 			"RABBITMQ_URL":      fmt.Sprintf("amqp://nitro:%s@127.0.0.1:5672/", pass),
 			"RABBITMQ_USER":     "nitro",
@@ -215,7 +215,7 @@ func driverEnvVars(driver, pass string) map[string]string {
 		}
 	case "minio":
 		// "minioadmin"/"minioadmin" is MinIO's own documented default —
-		// same reasoning as rabbitmq above (see vuln.md V-23).
+		// same reasoning as rabbitmq above.
 		return map[string]string{
 			"MINIO_ENDPOINT":   "127.0.0.1:9000",
 			"MINIO_ACCESS_KEY": "nitro",
@@ -393,7 +393,7 @@ func driverConfigTypes(driver string) string {
 		// per-project random password lives in the generated .env
 		// (RABBITMQ_URL). A fixed "guest:guest" fallback baked into every
 		// scaffolded app's source would be as bad as the well-known
-		// RabbitMQ default itself (see vuln.md V-36).
+		// RabbitMQ default itself.
 		return `type RabbitConfig struct {
 	URL      string ` + "`env:\"RABBITMQ_URL\"`" + `
 	Exchange string ` + "`env:\"RABBITMQ_EXCHANGE\" default:\"nitro.events\"`" + `
@@ -412,8 +412,7 @@ func driverConfigTypes(driver string) string {
 	case "minio":
 		// AccessKey/SecretKey have no default for the same reason as
 		// RabbitMQ above — "minioadmin"/"minioadmin" is MinIO's own
-		// documented default and a common scanner target (see vuln.md
-		// V-23); the real per-project credential lives in .env.
+		// documented default and a common scanner target; the real per-project credential lives in .env.
 		return `type MinIOConfig struct {
 	Endpoint  string ` + "`env:\"MINIO_ENDPOINT\" default:\"127.0.0.1:9000\"`" + `
 	AccessKey string ` + "`env:\"MINIO_ACCESS_KEY\"`" + `
@@ -545,7 +544,7 @@ func dockerComposeService(driver, pass string) (name, block, volume string) {
 `, "valkey_data"
 	case "rabbitmq":
 		// Matches RABBITMQ_USER/RABBITMQ_PASSWORD written to .env — avoids
-		// shipping the well-known "guest"/"guest" default (vuln.md V-36).
+		// shipping the well-known "guest"/"guest" default.
 		return "rabbitmq", fmt.Sprintf(`  rabbitmq:
     image: rabbitmq:3.13-management-alpine
     environment:
@@ -588,7 +587,7 @@ func dockerComposeService(driver, pass string) (name, block, volume string) {
 	case "minio":
 		// Matches MINIO_ACCESS_KEY/MINIO_SECRET_KEY written to .env —
 		// avoids shipping the well-known "minioadmin"/"minioadmin"
-		// default (vuln.md V-23).
+		// default.
 		return "minio", fmt.Sprintf(`  minio:
     image: minio/minio:latest
     command: server /data --console-address ":9001"

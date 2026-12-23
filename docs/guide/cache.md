@@ -1,6 +1,6 @@
 # Resource cache
 
-**Language:** [English](cache.md)
+**Language:** [English](cache.md) · [Português](../pt/guide/cache.md)
 
 `app.Resource` reads the repository directly unless a cache is configured: set `ResourceConfig.CacheTTL` for a per-process cache, or give the App a shared cache (`SetCache`) and every Resource reads through it.
 
@@ -15,7 +15,7 @@
 
 - **The per-process cache is opt-in** (it was on by default, 5 min, until 2.2): each replica keeps its own copy, so a write on replica A does not purge replica B, and writes made outside the Resource are not seen at all. Turn it on with `CacheTTL` where that staleness is acceptable (one replica, sticky traffic, reference data).
 - **Several replicas:** use the shared cache (`SetCache` with Redis/Valkey) — writes bust it for everyone.
-- **Tenants:** list keys include the tenant filter and item reads re-check the tenant, so one tenant never sees another's cached rows (covered by `pkg/cache_tenant_isolation_test.go`).
+- **Tenants:** list keys include the tenant filter and item reads re-check the tenant, so one tenant never sees another's cached rows (covered by `cache_tenant_isolation_test.go`).
 - Values returned from the cache are shared: treat entities as read-only.
 - Write paths (PATCH/PUT/DELETE loads, Commands, anything inside `nitro.InTx`) always read from the database, never from a cache, and caches are busted again after `COMMIT` (no pre-transaction rows left behind).
 - No Redis installed? `CacheTTL` gives a per-process cache with nothing else to run. `nitro.MemoryCache(n)` can also be passed to `SetCache` (single replica). `Set` with `ttl <= 0` uses the 5-minute default in both memory and Redis caches.

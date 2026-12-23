@@ -5,7 +5,7 @@
 Demonstra:
 
 - `nitro.NewValidator` / validator **por App**
-- Documentos BR via `nitro.RegisterBRValidators` (plugin `usecases/validator/br`, não builtins)
+- Documentos BR via `nitro.RegisterBRValidators` (plugin `core/usecases/validator/br`, não builtins)
 - Alias `same=Password` (≡ `eqfield`)
 - Mensagens custom (`msg_cpf`, `msg_same`)
 - `nitro.Parse[User](c)` → 400/422 automáticos

@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 // Events is the catalog: Publish refuses anything else.

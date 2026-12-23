@@ -1,11 +1,9 @@
 // Package ast (nitro/gen/ast) implements the shared AST parser used by
 // all Nitro code generators (json/gen, data/gen, and future ones).
-// Extracted in Phase 7 from the original Phase 4 parser
-// (json/gen/parser.go) so struct/tag/type extraction is not duplicated
-// across generators with different purposes.
+// Struct/tag/type extraction lives here so it is not duplicated across
+// generators with different purposes.
 //
-// Unlike the original parser (which only looked at the `json` tag),
-// this extracts ALL tags for each field (Tags map[string]string),
+// It extracts ALL tags for each field (Tags map[string]string),
 // leaving each consumer to pick which tag to use (json, db, etc.) and
 // to decide its own field include/exclude rules.
 package ast

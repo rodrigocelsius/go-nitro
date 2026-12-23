@@ -1,6 +1,6 @@
 // Package br provides Brazilian document validators (CPF, CNPJ, phone, CEP, UF).
 //
-// Opt-in plugin of usecases/validator — never registered by NewValidator/registerBuiltins.
+// Opt-in plugin of core/usecases/validator — never registered by NewValidator/registerBuiltins.
 // Prefer the facade: nitro.RegisterBRValidators(v). App-specific rules (SKU, …) stay in the app.
 //
 //	br.Register(app.Validator())

@@ -25,9 +25,6 @@ type DB struct {
 	std     *sql.DB
 	gw      *gateway.Gateway
 	dialect dialect.Dialect
-	// txQueue serializes transactions on a SQLite file (nil otherwise),
-	// see InTx.
-	txQueue chan struct{}
 }
 
 // EnvDSN returns DATABASE_URL, then DB_DSN, then POSTGRES_DSN.
@@ -98,15 +95,16 @@ func Open(ctx context.Context, driver, dsn string, opts ...gateway.Option) (*DB,
 	if !oteladapter.Disabled() && os.Getenv("NITRO_DB_QUIET") != "1" {
 		_ = oteladapter.Ensure(os.Getenv("OTEL_SERVICE_NAME"))
 	}
-	gw := gateway.New(AdaptStdDB(std), withEnvQuiet(opts)...)
+	exec := &stdExec{db: std}
+	if d == DriverSQLite && !isSQLiteMemory(dsn) {
+		exec.writes = newWriteQueue()
+	}
+	gw := gateway.New(exec, withEnvQuiet(opts)...)
 	db := &DB{
 		Driver:  d,
 		std:     std,
 		gw:      gw,
 		dialect: dialectOf(d),
-	}
-	if d == DriverSQLite && !isSQLiteMemory(dsn) {
-		db.txQueue = make(chan struct{}, 1)
 	}
 	return db, nil
 }

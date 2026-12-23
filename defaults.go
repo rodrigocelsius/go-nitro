@@ -119,7 +119,7 @@ var APIStack Stack = func(a *App) {
 // Env == EnvProduction fails fast (Listen returns an error) unless
 // Config.Security.AllowWildcardCORSInProd is explicitly set to true —
 // silently allowing CORS "*" in production was previously only a stderr
-// warning that did not stop the boot. See vuln.md (V-14).
+// warning that did not stop the boot.
 var PublicStack Stack = func(a *App) {
 	a.Defaults()
 	if a.cfg.Env == EnvProduction {

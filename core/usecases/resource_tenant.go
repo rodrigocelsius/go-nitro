@@ -211,7 +211,7 @@ func parseUUIDInto(fv reflect.Value, s string) (reflect.Value, error) {
 		}
 		return ptr.Elem(), nil
 	}
-	// pkg/uuid.UUID has Parse as package func — try Scan
+	// core/uuid.UUID has Parse as package func — try Scan
 	if sc, ok := ptr.Interface().(interface{ Scan(any) error }); ok {
 		if err := sc.Scan(s); err != nil {
 			return reflect.Value{}, err

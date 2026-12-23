@@ -10,7 +10,7 @@ import (
 
 // --- 15.1 Test Helper (facade) ---
 
-func TestFacade_Test_GET(t *testing.T) {
+func TestFacade_Client_GET(t *testing.T) {
 	app := New()
 	app.Get("/hello", func(c *Ctx) error {
 		return c.SendString("world")
@@ -28,7 +28,7 @@ func TestFacade_Test_GET(t *testing.T) {
 	}
 }
 
-func TestFacade_Test_POST(t *testing.T) {
+func TestFacade_Client_POST(t *testing.T) {
 	app := New()
 	app.Post("/data", func(c *Ctx) error {
 		return c.SendString("received: " + string(c.Body()))
@@ -44,7 +44,7 @@ func TestFacade_Test_POST(t *testing.T) {
 	}
 }
 
-func TestFacade_Test_Param(t *testing.T) {
+func TestFacade_Client_Param(t *testing.T) {
 	app := New()
 	app.Get("/users/:id", func(c *Ctx) error {
 		return c.SendString(c.Param("id"))

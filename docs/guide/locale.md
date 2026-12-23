@@ -8,7 +8,7 @@ nitro.SetTimezone("America/Sao_Paulo")
 nitro.Locale() // NITRO_LOCALE → LANG → en-US
 ```
 
-Used by `FormatDate` / `FormatMoney` / `FormatMeasure` / `Parse*` and by `pkg/convert` (`WithLocale`).
+Used by `FormatDate` / `FormatMoney` / `FormatMeasure` / `Parse*` and by `core/convert` (`WithLocale`).
 
 Env:
 

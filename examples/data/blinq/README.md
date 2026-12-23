@@ -17,4 +17,4 @@ curl -X POST http://localhost:8080/products -d '{"name":"Keyboard","price":199.9
 
 Demo without Postgres: `go run -tags memory .`
 
-Handlers + DSL: [`../db-blinq-handlers`](../blinq-handlers/). Minimal hello: [`../blinq-hello`](../blinq-hello/).
+Handlers + DSL: [`data/blinq-handlers`](../blinq-handlers/). Minimal hello: [`data/blinq-hello`](../blinq-hello/).

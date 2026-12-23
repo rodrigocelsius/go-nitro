@@ -7,8 +7,7 @@ type Config struct {
 	Env         string `env:"NITRO_ENV" default:"production"`
 	ServiceName string `env:"SERVICE_NAME" default:"order-business"`
 	// JWTSecret has no default on purpose — a hardcoded fallback would
-	// ship the same secret to every deployment of this example (see
-	// vuln.md V-21). main.go falls back to a clearly-labeled
+	// ship the same secret to every deployment of this example. main.go falls back to a clearly-labeled
 	// development-only value only when this is empty.
 	JWTSecret string `env:"JWT_SECRET"`
 	DB        DBConfig

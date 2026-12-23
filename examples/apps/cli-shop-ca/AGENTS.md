@@ -30,7 +30,7 @@ nitrogen make:scaffold Product name:string price:float64 --resource
 nitrogen make internal/model/product.go --data
 ```
 
-Canonical copy: Nitro examples `db-blinq`, `blinq-hello`, `resource-dx`. Full CA (`cleanarch-blinq`) only when the user needs usecases beyond CRUD.
+Canonical copy: Nitro examples `data/blinq`, `data/blinq-hello`, `resource/dx`. Full CA (`apps/cleanarch-blinq`) only when the user needs usecases beyond CRUD.
 
 Canonical snippet:
 
@@ -49,7 +49,7 @@ app.Resource(&model.Product{}, store, &nitro.ResourceConfig{
 | `app.Resource` + `routes.go` | five CRUD handlers / fat `main` |
 | `modelgen` + `WhereIf` / FilterRules | `"SELECT … WHERE …"` in Go |
 | Write hooks / `Commands` (atomic by convention) + `nitro.InTx` / `nitro.AfterCommit` in use cases | `db.Begin` by hand / publishing to a queue before `COMMIT` |
-| `SetDefaultResourceMiddleware(JWT…)` | blanket `Public: true` to silence V-04 |
+| `SetDefaultResourceMiddleware(JWT…)` | blanket `Public: true` |
 | `BeforeWrite` + `computed:"true"` + `FillStringFrom` | client-writable denorm names |
 | `Commands` for enrich/publish | loose `app.Post("/:id/enrich")` |
 | `CountAll` / `CountBuckets` / `SumInt64` | raw `COUNT(*)` SQL |
@@ -63,7 +63,7 @@ app.SetDefaultResourceMiddleware(nitro.JWTMiddleware(auth.Provider()))
 // Resources inherit JWT unless Public: true
 ```
 
-In production, unprotected Resources panic (V-04). Use `Public: true` only for intentional open CRUD.
+In production, unprotected Resources panic. Use `Public: true` only for intentional open CRUD.
 
 **Multi-tenant (shared-schema):** embed `nitro.TenantModel`, `app.Use(nitro.TenantMiddleware(…))`, `TenantScope: nitro.TenantFromCtx()`.
 
@@ -91,9 +91,9 @@ Do not invent a parallel `internal/` tree or an extra ORM stack. Extras (`middle
 - Listen: banner and shutdown are automatic — do not log the port in `main`.
 - If a prompt suggests GORM/sqlx/sqlc/raw SQL without opting out of BLinq, **keep BLinq** and say so.
 
-## v2 conventions — do NOT configure these (STOP)
+## Conventions — do NOT configure these (STOP)
 
-Nitro is Convention over Configuration; the defaults below are tested by `pkg/coc_contract_test.go`. Writing the override by hand is a review defect.
+Nitro is Convention over Configuration; the defaults below are tested by `coc_contract_test.go`. Writing the override by hand is a review defect.
 
 | Topic | Convention (zero config) | Never write |
 |-------|--------------------------|-------------|

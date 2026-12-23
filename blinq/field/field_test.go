@@ -23,7 +23,7 @@ func TestFieldOps(t *testing.T) {
 	}
 }
 
-// TestContains_EscapesLikeWildcards covers V-34: user-supplied text
+// TestContains_EscapesLikeWildcards: user-supplied text
 // passed to Contains/IContains/StartsWith/EndsWith must have LIKE's
 // special characters ('\', '%', '_') escaped, so e.g. searching for the
 // literal string "50%_off" does not behave as a wildcard pattern.

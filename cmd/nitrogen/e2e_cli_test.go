@@ -18,14 +18,7 @@ func TestE2E_NewBasic(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	nitroRoot := filepath.Clean(filepath.Join(cwd, "../.."))
-	if _, err := os.Stat(filepath.Join(nitroRoot, "pkg")); err != nil {
-		// running from cmd/nitrogen → parent is repo root
-		nitroRoot = filepath.Clean(filepath.Join(cwd, ".."))
-	}
-	if _, err := os.Stat(filepath.Join(nitroRoot, "pkg")); err != nil {
-		t.Skip("cannot locate nitro pkg for --nitro-path")
-	}
+	nitroRoot := checkoutRoot(t, cwd)
 
 	cmdNew([]string{"demoapp", "--basic", "--module", "example.com/demoapp", "--nitro-path", nitroRoot})
 
@@ -56,4 +49,15 @@ func TestE2E_AiInitRefresh(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "AGENTS.md")); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// checkoutRoot is the go-nitro checkout the tests run in. It fails instead of
+// skipping: a moved folder must not turn the end-to-end tests off.
+func checkoutRoot(t *testing.T, cwd string) string {
+	t.Helper()
+	root := filepath.Clean(filepath.Join(cwd, "../.."))
+	if !isNitroRoot(root) {
+		t.Fatalf("%s is not a go-nitro checkout", root)
+	}
+	return root
 }

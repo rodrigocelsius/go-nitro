@@ -1,4 +1,4 @@
-// Package datagen implements Nitro Phase 7: generation of the data
+// Package datagen implements the generation of the data
 // metamodel used by the Data Access API (LINQ-style).
 //
 // BENCHMARK-VALIDATED DECISION (see data_proto/): a codegen metamodel
@@ -60,8 +60,7 @@ var wellKnownFields = []wellKnownField{
 
 // ParseModels parses a Go file and returns a Model for each struct
 // found. Fields with unsupported types (nested structs, slices) are
-// silently ignored — they are not supported as columns in this first
-// Phase 7 version.
+// silently ignored — they are not supported as columns.
 //
 // Default fields (ID string/UUID v7, CreatedAt, UpdatedAt, DeletedAt)
 // are injected automatically if missing from the struct. Annotations:

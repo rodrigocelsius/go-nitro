@@ -148,7 +148,7 @@ func compileBinary(b expr.Binary) (map[string]any, error) {
 // query syntax (% → *, _ → ?). A backslash immediately before '%', '_'
 // or '\' escapes it back to a literal character (matching
 // field.Contains/StartsWith/EndsWith's backslash-escaping and the SQL
-// providers' "ESCAPE '\'" — see vuln.md V-34); since '\' is itself the
+// providers' "ESCAPE '\'"); since '\' is itself the
 // escape character in Elasticsearch's wildcard syntax, a literal
 // backslash is re-escaped as "\\" in the output.
 func likeToWildcard(pat string) string {

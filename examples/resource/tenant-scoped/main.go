@@ -42,5 +42,5 @@ func main() {
 		Public:  true, // demo only — prefer JWT + SetDefaultResourceMiddleware
 	})
 
-	_ = app.Listen(":8080")
+	app.Run()
 }

@@ -56,24 +56,15 @@ func UnprocessableEntity(msg ...string) error {
 	return &domain.UnprocessableEntityError{Message: firstMsg("unprocessable entity", msg...)}
 }
 
+// ServiceUnavailable returns an HTTP 503 error; msg overrides the default message.
+func ServiceUnavailable(msg ...string) error {
+	return &domain.ServiceUnavailableError{Message: firstMsg("service unavailable", msg...)}
+}
+
 // InternalError wraps err as an HTTP 500 (the client sees a generic message;
 // err is kept for logs and errors.Is/As).
 func InternalError(err error) error {
 	return &domain.InternalServerError{Err: err}
-}
-
-// OKOrNil responds HTTP 200 with body if err == nil or err is a not-found error.
-// For other errors, it returns the original error.
-//
-//	return nitro.OKOrNil(nitro.Map{"driver": d}, err)
-func OKOrNil(body any, err error) error {
-	if err != nil {
-		if isNotFoundErr(err) {
-			return &domain.SuccessResponse{Status: 200, Data: body}
-		}
-		return err
-	}
-	return &domain.SuccessResponse{Status: 200, Data: body}
 }
 
 func isNotFoundErr(err error) bool {
@@ -105,7 +96,7 @@ func Ok(err error) {
 // ErrInvalidJSON is the invalid JSON parse error.
 type ErrInvalidJSON = domain.ErrInvalidJSON
 
-// === Phase 4: Err (Coded Errors) ===
+// === Err (Coded Errors) ===
 
 // CodedError is an HTTP error with a machine-readable code.
 type CodedError = domain.CodedError

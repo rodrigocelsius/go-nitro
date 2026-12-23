@@ -61,5 +61,5 @@ func main() {
 		})
 	})
 
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }

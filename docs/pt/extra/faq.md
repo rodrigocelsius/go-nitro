@@ -45,7 +45,7 @@ Prefira **`sqladapter.OpenEnv`** / **`platform.Open`** (depois de `nitrogen inst
 go get github.com/rodrigocelsius/go-nitro/v3
 ```
 
-Os módulos Go ficam em `github.com/rodrigocelsius/go-nitro/<módulo>/v2` (ex.: `pkg/v2`, `adapters/fasthttp/v2`). Código: [github.com/rodrigocelsius/go-nitro](https://github.com/rodrigocelsius/go-nitro).
+O framework é `github.com/rodrigocelsius/go-nitro/v3`; os demais módulos ficam em `github.com/rodrigocelsius/go-nitro/<diretório>/v3` (ex.: `core/v3`, `modules/identity/v3`).
 
 ### Posso usar o Nitro com `go mod`?
 
@@ -222,15 +222,7 @@ app := nitro.New(nitro.Config{
 })
 ```
 
-2. Ative security headers:
-```go
-app.Use(nitro.SecurityMiddleware())
-```
-
-3. Use o compiled router para performance extrema:
-```go
-//go:generate go run gen_router.go
-```
+2. Rode atrás de um proxy com TLS e cache; os headers de segurança já vêm ligados.
 
 ## Deploy
 
@@ -259,7 +251,7 @@ app := nitro.New(nitro.Config{
 
 ### Como uso Docker?
 
-Para apps SQL use imagem de build **Go 1.25+**:
+Para apps SQL use imagem de build **Go 1.26+**:
 
 ```dockerfile
 FROM golang:1.25-alpine AS builder
@@ -283,5 +275,5 @@ CMD ["./server"]
 | `nitrogen g resource` / `make:migration` | `make:scaffold` / `migrate:make` |
 | `nitro.OK` / `nitro.Created` para sucesso | `c.OK` / `c.Created` |
 | Abrir pools pgx / `database/sql` no app | `sqladapter.OpenEnv` / `platform.Open` |
-| Pasta `examples/data/blinq` como padrão | `db-blinq` / `blinq-hello` |
+| Pasta `examples/data/blinq` como padrão | `data/blinq` / `data/blinq-hello` |
 | Parser caseiro de `.env` | `nitro.ConfigOf` |

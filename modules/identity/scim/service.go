@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
 	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
 )
 
 // Service provisions organizations' members from SCIM directories.

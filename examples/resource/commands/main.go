@@ -161,5 +161,5 @@ func main() {
 		secret = "dev-only-secret-change-me-0123456789abcdef"
 	}
 	auth := nitro.NewAuth(nitro.AuthConfig{JWTSecret: secret}).WithMemoryStore()
-	nitro.Ok(newApp(db, auth).Listen(":8080"))
+	newApp(db, auth).Run()
 }

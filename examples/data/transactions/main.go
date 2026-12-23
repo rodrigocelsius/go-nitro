@@ -205,5 +205,5 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Println(`try: curl -XPOST localhost:8080/sales -d '{"customer":"Ada","items":[{"sku":"A1","qty":2,"price":10}]}'`)
-	nitro.Ok(newApp(db, logEvents{}).Listen(":8080"))
+	newApp(db, logEvents{}).Run()
 }

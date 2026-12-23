@@ -10,13 +10,3 @@ func Deref[T any](p *T, fallback T) T {
 	}
 	return *p
 }
-
-// Contains reports whether v is in list.
-func Contains[T comparable](list []T, v T) bool {
-	for i := range list {
-		if list[i] == v {
-			return true
-		}
-	}
-	return false
-}

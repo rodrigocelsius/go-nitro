@@ -24,8 +24,8 @@ import (
 	"testing"
 	"time"
 
-	billingsql "github.com/rodrigocelsius/go-nitro/modules/billing/sqlstore/v3"
 	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	billingsql "github.com/rodrigocelsius/go-nitro/modules/billing/sqlstore/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/notify/v3/notifytest"
 	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
@@ -216,25 +216,27 @@ func (e *env) mails(addr string) []notifytest.ParsedMail {
 	return out
 }
 
-var tokenRE = regexp.MustCompile(`[?&]token=([A-Za-z0-9_\-.~%]+)`)
+var tokenRE = regexp.MustCompile(`/([a-z-]+)\?token=([A-Za-z0-9_\-.~%]+)`)
 
-// token waits for an e-mail to addr whose text has a link with a token and
-// returns the newest token.
-func (e *env) token(addr string) string {
+// token waits for an e-mail to addr whose text has a link to page (the last
+// path segment) with a token and returns the newest token. The page matters: a
+// background worker may still hold the newest e-mail, and an older one, to
+// another page, has a token too.
+func (e *env) token(addr, page string) string {
 	e.t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		e.flush()
 		ms := e.mails(addr)
 		for i := len(ms) - 1; i >= 0; i-- {
-			if m := tokenRE.FindStringSubmatch(ms[i].Text); m != nil {
-				tok, _ := url.QueryUnescape(m[1])
+			if m := tokenRE.FindStringSubmatch(ms[i].Text); m != nil && m[1] == page {
+				tok, _ := url.QueryUnescape(m[2])
 				return tok
 			}
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	e.t.Fatalf("no e-mail with a token to %s", addr)
+	e.t.Fatalf("no e-mail with a %s token to %s", page, addr)
 	return ""
 }
 
@@ -344,7 +346,7 @@ func (e *env) user(email string) *client {
 	c := e.anon()
 	c.email = email
 	c.send("POST", "/auth/register", map[string]any{"email": email, "password": pw, "name": strings.Split(email, "@")[0]}).must(e.t, "register "+email)
-	c.send("POST", "/auth/verify-email", map[string]any{"token": e.token(email)}).must(e.t, "verify "+email)
+	c.send("POST", "/auth/verify-email", map[string]any{"token": e.token(email, "verify-email")}).must(e.t, "verify "+email)
 	c.login()
 	e.users[email] = c
 	return c
@@ -393,7 +395,7 @@ func (e *env) invite(owner *client, email, role string) *client {
 	m := e.user(email)
 	owner.sudo()
 	owner.send("POST", "/auth/orgs/"+owner.org+"/invitations", map[string]any{"email": email, "role": role}).must(e.t, "invite")
-	m.send("POST", "/auth/invitations/accept", map[string]any{"token": e.token(email)}).must(e.t, "accept invitation")
+	m.send("POST", "/auth/invitations/accept", map[string]any{"token": e.token(email, "accept")}).must(e.t, "accept invitation")
 	m.switchTo(owner.org)
 	return m
 }

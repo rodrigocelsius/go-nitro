@@ -16,8 +16,7 @@ import (
 // (256 bits) matches the HS256 key size recommended by RFC 2104/NIST —
 // generate with `openssl rand -hex 32`. The previous minimum of 16 was
 // enough to pass validation with a short, memorable human-chosen phrase
-// that has far less real entropy than its length suggests (see vuln.md
-// V-25).
+// that has far less real entropy than its length suggests.
 const MinSecretLen = 32
 
 type Provider struct {

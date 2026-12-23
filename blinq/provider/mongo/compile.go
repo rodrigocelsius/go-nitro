@@ -182,9 +182,8 @@ func likeToRegex(pat string) string {
 	// % → .*, _ → ., escape the rest. A backslash immediately before
 	// '%', '_' or '\' escapes it back to a literal character instead of
 	// a wildcard (matching field.Contains/StartsWith/EndsWith's
-	// backslash-escaping and the SQL providers' "ESCAPE '\'" — see
-	// vuln.md V-34), so "50\%" matches the literal text "50%" instead of
-	// "50" followed by anything.
+	// backslash-escaping and the SQL providers' "ESCAPE '\'"), so "50\%" matches the literal
+	// text "50%" instead of "50" followed by anything.
 	var b []byte
 	b = append(b, '^')
 	for i := 0; i < len(pat); i++ {

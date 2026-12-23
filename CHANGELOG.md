@@ -6,6 +6,58 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-23
+
+Import paths change and duplicate names are gone; routes, JSON, tables and variables stay. `nitrogen upgrade` does the
+mechanical part. Guide: [`docs/guide/migration-v3.md`](docs/guide/migration-v3.md).
+
+### Security
+
+- Resource: `Roles(…)` was ignored on Commands without `:id` (`nitro.Cmd("purge", func(ctx) …).Roles("admin")`), so
+  anyone who reached the route could run them. Present in every 2.x release. Roles are now checked for every Command, before it runs.
+- Resource: `app.Resource` changed the `*ResourceConfig` it received. Two Resources sharing one config also shared the
+  cache prefix, and with `SetCache` the second could answer rows of the first. The config is now copied.
+
+### Changed (breaking)
+
+- The public API is the root package, `go-nitro/v3` (was `go-nitro/pkg/v2`).
+- `domain`, `ports`, `usecases`, `queue`, `scheduler`, `resilience`, `pkg/uuid` and `pkg/convert` are packages of one
+  module, `go-nitro/core/v3`, with no dependencies.
+- `identity`, `notify`, `webhooks`, `billing` and `storage` live under `go-nitro/modules/`.
+- `ResourceConfig.OwnerCheck`, `ResourceConfig.TenantScope` and `TenantFromCtx` use `*nitro.Ctx`.
+- `Cmd`, `Q`, `Rules` and `When` report a wrong function as a configuration error (`app.Err()`, `Listen`) instead of
+  panicking, or of mounting a broken route.
+- A repository failure while a Command loads its entity answers 500; it answered 404.
+- `RecoverMiddleware` and `CheckLeaks` take an optional argument, replacing their second variants.
+
+### Added
+
+- `app.Run(addr…)`: `Listen` for `main`, on `PORT` or `:8080`, printing the error and exiting.
+- `nitro.On`, `nitro.OnSaved` and `nitro.Owner`: typed Resource hooks, without type assertions.
+- `nitro.ServiceUnavailable`, `nitro.ValidationError`, `nitro.ValidationFailedError`; `c.FloatE`.
+- CLI: `nitrogen upgrade [--dir] [--dry-run]` moves an app from v2 to v3.
+- `internal/tools/modsync` generates the `require`/`replace` lines of every module; CI checks them.
+- Portuguese versions of nine guides; guides of the architecture and of this migration.
+
+### Removed
+
+- Duplicate `Ctx` methods: `BindJSON`, `QueryIntDefault`, `QueryFloat64Default`, `QueryBool`, `QueryInt`,
+  `QueryFloat64`, `IP`, `Fasthttp`, `OKOrNil`.
+- `nitro.RecoverMiddlewareWithDebug`, `CheckLeaksWithTimeout`, `GoroutineCount`, `Contains`, `OKOrNil`,
+  `DomainHandler`; `App.*Domain` and `App.EnableMetrics`.
+- Modules without users: `data/repository`, `adapters/log`, `codegen/router`, `internal/stress`.
+- Examples `db-linq` (legacy copy of `db-blinq`) and `sql-tx` (covered by `data/transactions`).
+
+### Fixed
+
+- SQLite: single write statements join the same queue as transactions. Under load they could wait past `busy_timeout`
+  and fail with "database is locked" (seen in the webhook dispatcher).
+- Queue: `Stop` on a queue whose broker never answered left the reconnection loop running, which could connect later.
+- Docs: examples with `c.Next()`, `nitro.SecurityMiddleware`, `StandaloneCSRFTokenHandler` and other names that do not
+  exist.
+
+The entries below were on `main` after 2.4.6 and ship with this version.
+
 ### Added
 
 - billing: `SetCustomerStatus(ctx, owner, status, actor)` and `PUT /admin/billing/customers/:owner/status` (sudo)
@@ -699,7 +751,7 @@ Identity, billing, notify and webhooks release. Moving from `nitro.AuthRoutes`: 
 
 
 ### Added
-- **Shared-schema multi-tenant Resource:** `Claims.TenantID` / `c.TenantID()`, `nitro.TenantMiddleware`, `ResourceConfig.TenantScope` + `TenantFromCtx` / `FillTenantID` (List filter, Get/Update/Delete check, Create stamp). Example: [`examples/v1/resource-tenant-scoped`](examples/v1/resource-tenant-scoped/). Docs: [`docs/guide/resource-security.md`](docs/guide/resource-security.md).
+- **Shared-schema multi-tenant Resource:** `Claims.TenantID` / `c.TenantID()`, `nitro.TenantMiddleware`, `ResourceConfig.TenantScope` + `TenantFromCtx` / `FillTenantID` (List filter, Get/Update/Delete check, Create stamp). Example: `examples/v1/resource-tenant-scoped`. Docs: [`docs/guide/resource-security.md`](docs/guide/resource-security.md).
 - **Optional `json`/`db` model tags:** fields without an explicit tag default to snake_case of the Go field name (independently for the JSON key and the DB column); explicit tags keep taking priority, zero behavior change for fully-tagged models. Runtime rename engine: `usecases/jsontag` (used by `c.OK`/`c.Created`, `nitro.Parse[T]`/`c.BodyJSON`, PATCH); persistence fallback in `data/adapter/pgx`; `codegen/json` fast path (`AppendJSON`) updated to match. Docs: [`docs/guide/models.md`](docs/guide/models.md).
 - **Resource DX:** `nitro.FillStringFrom` for denormalized fields in `BeforeWrite`; BLinq/pgx store aggregation helpers (`CountAll`, `CountBuckets`, …).
 
@@ -750,7 +802,7 @@ nitrogen make:scaffold Product name:string price:float64 active:bool --resource
 nitrogen up
 ```
 
-Docs and AI playbooks now point at **`sqladapter.OpenEnv` / `platform.Open`**, CLI lifecycle (`up` / `down` / `doctor --db` / `seed` / `openapi` / `install auth-*`), and Go **1.25+** for SQL adapters. See [`ERGONOMICS_ROADMAP.md`](ERGONOMICS_ROADMAP.md) and [`examples/README.md`](examples/README.md).
+Docs and AI playbooks now point at **`sqladapter.OpenEnv` / `platform.Open`**, CLI lifecycle (`up` / `down` / `doctor --db` / `seed` / `openapi` / `install auth-*`), and Go **1.25+** for SQL adapters. See `ERGONOMICS_ROADMAP.md` and [`examples/README.md`](examples/README.md).
 
 - **Multitenant helpers:** `nitro.TenantModel` (Model + `tenant_id`), `nitro.Attrs` (`JSON[map[string]any]`), `nitro.FieldDef` + `ValidateAttrs` for per-tenant custom fields.
 
@@ -772,10 +824,10 @@ Docs and AI playbooks now point at **`sqladapter.OpenEnv` / `platform.Open`**, C
 - **`nitrogen up` / `down`**: compose up → wait DB → MigrateUp → run `cmd/server`; `down` tears compose down (`--volumes` optional). Flags: `--no-dev`, `--seed`, `--migrate-only`.
 - **`nitrogen doctor --db`**: ping via app-module `sqladapter.OpenEnv` with actionable tips.
 - **CI** `nitrogen-sqlite-smoke`: `new` → `install sqlite` → `scaffold --resource` → `up --migrate-only` → `go test` (OpenTestMigrate).
-- Example [`sql-tx`](examples/v1/sql-tx/): parent+child in `db.Tx` via `OpenTest` (no Docker).
+- Example `sql-tx`: parent+child in `db.Tx` via `OpenTest` (no Docker).
 - Scaffold / `make:test`: real `*_store_test.go` using `OpenTestMigrate` (path-aware of `go test` cwd).
 - **`install auth-jwt` / `auth-keycloak`**: sample `RequireRole` admin route.
-- Example [`cleanarch-blinq`](examples/v1/cleanarch-blinq/) uses `platform.Open` + `sqladapter.StoreOf` (same path as CLI apps).
+- Example `cleanarch-blinq` uses `platform.Open` + `sqladapter.StoreOf` (same path as CLI apps).
 - README / welcome / FAQ: example matrix, Go 1.25+ for SQL, deprecated-alias table.
 
 ### Changed
@@ -802,7 +854,7 @@ Docs and AI playbooks now point at **`sqladapter.OpenEnv` / `platform.Open`**, C
 - **CLI** `nitrogen new --worker` (cmd/worker + consumer stub + health `:8081`)
 - **CLI** `nitrogen new --fleet --services …` (go.work, compose, Makefile, gateway HTTP + workers)
 - **CLI** `nitrogen install rabbitmq|minio`
-- Guide [`docs/guide/messaging.md`](docs/guide/messaging.md) + example [`examples/v1/worker-amqp`](examples/v1/worker-amqp/)
+- Guide [`docs/guide/messaging.md`](docs/guide/messaging.md) + example `examples/v1/worker-amqp`
 
 ## [1.2.1] - 2026-08-10
 
@@ -838,7 +890,7 @@ Docs and AI playbooks now point at **`sqladapter.OpenEnv` / `platform.Open`**, C
 - Listen banner with `Listening on http://…` plus automatic shutdown logs
 - Project/CRUD name normalization (Go singular/plural)
 - Agent docs: `AGENTS.md` (CLI first), `CLAUDE.md`, `AI.md`, `docs/guide/cli.md`
-- Example [`examples/v1/cleanarch`](examples/v1/cleanarch/)
+- Example `examples/v1/cleanarch`
 
 ### Removed
 - `nitrogen g` / `generate resource`
@@ -871,20 +923,20 @@ Docs and AI playbooks now point at **`sqladapter.OpenEnv` / `platform.Open`**, C
 - **DX-1** `nitrogen new --stack postgres,redis,keycloak` (ConfigOf + OpenWithPool/EnsureSchema + Redis + Keycloak)
 - **DX-2** `nitrogen make:dto` — `{Type}Public` + `ToPublic` via `nitro:"public"` / `//nitro:public`
 - **DB** `db.EnsureSchema`, `nitro.FilterActive` / `ActiveStatus` / `SoftDeleteSQL`
-- **P1/P2** NamedHealth, Resource hooks/OnMutate/ExtraRoutes/Aliases, RequireRoles+bypass, BindMap, PATCH merge, RegisterBRValidators, OpenWithPool/SearchPath, config overwrite/Duration/URL — exemplo [`examples/v1/resource-dx`](examples/v1/resource-dx/)
+- **P1/P2** NamedHealth, Resource hooks/OnMutate/ExtraRoutes/Aliases, RequireRoles+bypass, BindMap, PATCH merge, RegisterBRValidators, OpenWithPool/SearchPath, config overwrite/Duration/URL — exemplo `examples/v1/resource-dx`
 - **`c.CSV` / `c.Attachment` (IO-1)**: export CSV + download helper; `File` usa `filename="…"` quoted
 - **Resource middleware + Group.Resource (RS-1/RS-2)**: `ResourceConfig.Middleware` / `ReadMiddleware` / `WriteMiddleware`; `group.Resource(path, model, …)` inherits group middleware
 - **ConfigOf CFG-1/2/4**: nested structs (+ `env:"PREFIX_"`), `[]string` CSV, aliases `env:"A,B"`; guide [`docs/guide/config.md`](docs/guide/config.md)
 - **JSONB first-class** (`nitro.JSONSlice[T]`, `nitro.StringSlice`, `nitro.JSON[T]`): Valuer/Scanner + JSON HTTP; migration codegen → `JSONB` + default `'[]'::jsonb`; tags `db:",jsonb"` / `blinq:"gin"`; AST reconhece `nitro.JSONSlice[…]`
-- **`transform:` tags** (`usecases/transform`): `titlecase`/`titlecase=pt`, `digits`, `trim`, `upper`/`lower`, `camelcase`/`pascalcase`, `snake`/`kebab`, `squeezespace` — pipeline **default → transform → validate** em `Parse`/`BodyJSON`/Resource; helpers `nitro.ApplyTransforms`, `TitleCase`, `Digits`, …; exemplo [`examples/v1/transform`](examples/v1/transform/)
+- **`transform:` tags** (`usecases/transform`): `titlecase`/`titlecase=pt`, `digits`, `trim`, `upper`/`lower`, `camelcase`/`pascalcase`, `snake`/`kebab`, `squeezespace` — pipeline **default → transform → validate** em `Parse`/`BodyJSON`/Resource; helpers `nitro.ApplyTransforms`, `TitleCase`, `Digits`, …; exemplo `examples/v1/transform`
 - **Redis cache L2** (`adapters/cache`): `NewRedisCache` / `nitro.RedisCache` (JSON + Invalidate/Clear por prefixo)
 - **OIDC JWKS** (`adapters/auth/oidc`): `TokenProvider` RS256 via JWKS; flatten `realm_access` / `resource_access` → `Claims.Roles`
-- **Keycloak** (`adapters/auth/keycloak`): password grant, Admin API, `nitro.NewKeycloak` + exemplo [`examples/v1/auth-keycloak`](examples/v1/auth-keycloak/)
+- **Keycloak** (`adapters/auth/keycloak`): password grant, Admin API, `nitro.NewKeycloak` + exemplo `examples/v1/auth-keycloak`
 - **blinq/scan**: `sql.Scanner` support in `MapToStruct` (JSONB / custom types)
 - Tag `default` / `validate:"default=…"` on bind (`Parse`/`BodyJSON`): defaults only when the JSON key is absent
 - Unified Gateway bootstrap: `pgx.Open` / `DSN` / `DB.SQL()` / `DBTX()` / `StoreOf` (`NITRO_DB_QUIET=1` automatic)
 - Gateway para GORM/sqlx/sqlc: `gw.Instrument`, `OpenSQL`, `AdaptDBTX` (+ exemplos `db-gorm`/`db-sqlx`/`db-sqlc`)
-- Exemplo [`examples/v1/blinq-extras`](examples/v1/blinq-extras/) (MERGE / Mongo / Elastic / GraphQL / migrate); `pgx.AdaptMigrate`; `GooseFSSource`; testes pool/migrate/scan/cache/field/expr
+- Exemplo `examples/v1/blinq-extras` (MERGE / Mongo / Elastic / GraphQL / migrate); `pgx.AdaptMigrate`; `GooseFSSource`; testes pool/migrate/scan/cache/field/expr
 - **BLinq Fase 11**: MSSQL `MERGE` upsert; `provider/elastic` + `elastic/client`; `provider/graphql`; `provider/mongo/driver` (submodule); `blinq/migrate` (FSSource/Runner)
 - **BLinq Fase 10**: OuterRef/RawPred/JSON ops, query DX (`Any`/`All`/`After`/`Into`/`CollectTyped`), QuoteIdent + MSSQL dialect, `SuggestIndexes`, `sql.WithCache`, mongo `$lookup`, Resource `FilterRules`/`ListFilter.Op`, `provider/sql/postgres`, `BaseRepository`→`Store`
 - **BLinq** (`blinq/`): DSL AST + providers (memory, SQL Postgres/SQLite/MySQL sobre Gateway)
@@ -893,12 +945,12 @@ Docs and AI playbooks now point at **`sqladapter.OpenEnv` / `platform.Open`**, C
   - Include anti-N+1 (`CollectMaps`), Exists/InQuery, `ForEach`, `provider/mongo` + `provider/api` (subset)
   - Nitro Resource: `pgx.AdaptStore` + `QueryableLister` (filtros List → BLinq)
   - Typed codegen: `codegen/blinq` (`nitrogen make … --data`)
-  - Guide [`docs/guide/blinq.md`](docs/guide/blinq.md) + exemplo [`examples/v1/db-blinq`](examples/v1/db-blinq/)
+  - Guide [`docs/guide/blinq.md`](docs/guide/blinq.md) + exemplo `examples/v1/db-blinq`
 - **Validator registry** (`usecases/validator`): `NewValidator`, `Register` / `RegisterAlias` por App, `FieldContext`, `StrictUnknown` (default true)
 - Custom validation messages: tags `message` / `msg_<rule>` + placeholders `{field}`, `{param}`, `{value}`, `{rule}`
 - Alias `same` / `eq_field` → `eqfield`
 - Validator `Options` (`StopOnFirstError`, `StrictUnknown`) + type-meta cache (`sync.Map`) — `BenchmarkValidateStruct` ~2× faster
-- Example [`examples/v1/validation`](examples/v1/validation/) (CPF/CNPJ na app) + guide [`docs/guide/validation.md`](docs/guide/validation.md)
+- Example `examples/v1/validation` (CPF/CNPJ na app) + guide [`docs/guide/validation.md`](docs/guide/validation.md)
 - Fasthttp optimization (6 phases): 15-28% performance improvement
 - Pre-compiled middleware pipeline (9-12x faster than recursive next())
 - Security headers middleware (auto-applied: CSP, HSTS, X-Frame-Options, etc.)

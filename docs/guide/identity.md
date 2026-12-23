@@ -479,7 +479,7 @@ place for a transactional outbox: it runs where the event happens, inside the ch
 
 ## Migrating from `AuthRoutes`
 
-`nitro.AuthRoutes` (register, login, refresh, logout over a `UserLookup`/`UserCreator`) keeps working; `identity`
+`app.AuthRoutes` (register, login, refresh, logout over a `UserLookup`/`UserCreator`) keeps working; `identity`
 replaces it when the app needs verification, recovery, sessions, MFA or roles that change without a new login.
 
 | Before | After |

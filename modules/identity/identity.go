@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
-	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz"
 	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz"
 	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 

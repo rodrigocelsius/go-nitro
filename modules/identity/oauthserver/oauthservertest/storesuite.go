@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/oauthserver"
 	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/oauthserver"
 )
 
 // StoreSuite runs the contract of oauthserver.Store; newStore returns an

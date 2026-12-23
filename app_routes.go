@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 
 	nitroadapter "github.com/rodrigocelsius/go-nitro/adapters/fasthttp/v3"
@@ -29,22 +30,10 @@ func (a *App) UsePost(mw Handler) *App {
 	return a
 }
 
-// DomainHandler is the adapter-level handler signature (no FastCtx wrap).
-type DomainHandler = domain.Handler
-
 // Get registers a handler for GET requests.
 func (a *App) Get(path string, handler Handler, mws ...Handler) *Route {
 	inner := a.inner.Get(path, wrapHandler(handler), wrapHandlers(mws)...)
 	return &Route{inner: inner}
-}
-
-// GetDomain registers a domain.Handler without wrapHandler (no extra indirection).
-//
-//	app.GetDomain("/", func(c *domain.Ctx) error {
-//	    return nitro.AsCtx(c).Write(200, body)
-//	})
-func (a *App) GetDomain(path string, handler DomainHandler, mws ...DomainHandler) *Route {
-	return &Route{inner: a.inner.Get(path, handler, mws...)}
 }
 
 // Post registers a handler for POST requests.
@@ -53,20 +42,10 @@ func (a *App) Post(path string, handler Handler, mws ...Handler) *Route {
 	return &Route{inner: inner}
 }
 
-// PostDomain is GetDomain for POST.
-func (a *App) PostDomain(path string, handler DomainHandler, mws ...DomainHandler) *Route {
-	return &Route{inner: a.inner.Post(path, handler, mws...)}
-}
-
 // Put registers a handler for PUT requests.
 func (a *App) Put(path string, handler Handler, mws ...Handler) *Route {
 	inner := a.inner.Put(path, wrapHandler(handler), wrapHandlers(mws)...)
 	return &Route{inner: inner}
-}
-
-// PutDomain is GetDomain for PUT.
-func (a *App) PutDomain(path string, handler DomainHandler, mws ...DomainHandler) *Route {
-	return &Route{inner: a.inner.Put(path, handler, mws...)}
 }
 
 // Delete registers a handler for DELETE requests.
@@ -75,20 +54,10 @@ func (a *App) Delete(path string, handler Handler, mws ...Handler) *Route {
 	return &Route{inner: inner}
 }
 
-// DeleteDomain is GetDomain for DELETE.
-func (a *App) DeleteDomain(path string, handler DomainHandler, mws ...DomainHandler) *Route {
-	return &Route{inner: a.inner.Delete(path, handler, mws...)}
-}
-
 // Patch registers a handler for PATCH requests.
 func (a *App) Patch(path string, handler Handler, mws ...Handler) *Route {
 	inner := a.inner.Patch(path, wrapHandler(handler), wrapHandlers(mws)...)
 	return &Route{inner: inner}
-}
-
-// PatchDomain is GetDomain for PATCH.
-func (a *App) PatchDomain(path string, handler DomainHandler, mws ...DomainHandler) *Route {
-	return &Route{inner: a.inner.Patch(path, handler, mws...)}
 }
 
 // Head registers a handler for HEAD requests.
@@ -508,6 +477,32 @@ func (a *App) Listen(addr string, cfg ...GracefulShutdownConfig) error {
 		return a.inner.Listen(addr)
 	}
 	return a.listenGraceful(addr, cfg...)
+}
+
+// Run is Listen for main(): it serves on addr, by default on the PORT of the
+// environment or .env (8080 when unset), and exits the process with a log line
+// when the app is misconfigured or the server fails.
+//
+//	func main() {
+//	    app := nitro.New()
+//	    app.Get("/", hello)
+//	    app.Run()
+//	}
+func (a *App) Run(addr ...string) {
+	on := ""
+	if len(addr) > 0 {
+		on = addr[0]
+	}
+	if on == "" {
+		env, err := ConfigOf[struct {
+			Port int `env:"PORT" default:"8080"`
+		}]()
+		if err != nil {
+			Ok(err)
+		}
+		on = ":" + strconv.Itoa(env.Port)
+	}
+	Ok(a.Listen(on))
 }
 
 // ListenTLS starts the HTTPS server with the given certificate and key.

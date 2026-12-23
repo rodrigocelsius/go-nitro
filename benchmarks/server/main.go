@@ -50,7 +50,7 @@ func main() {
 		app := nf.New(cfg)
 		if *fw == "nitro-defaults" {
 			// what nitro.New() enables (without OTel): Recover, Logger, MaxBody, RequestID, SecurityHeaders
-			app.Use(nf.RecoverMiddlewareWithDebug(false))
+			app.Use(nf.RecoverMiddleware())
 			pre, post := nf.Logger(nf.LoggerConfig{SkipRoutes: nf.DefaultSkipRoutes})
 			app.Use(pre)
 			app.UsePost(post)

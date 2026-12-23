@@ -134,7 +134,7 @@ func (m *mockJSONResponder) JSON(status int, v any) error {
 
 func TestMapRepoError_PropagatesHTTPError(t *testing.T) {
 	nf := domain.NewNotFound("todo not found")
-	got := mapRepoError(nf, "fallback")
+	got := MapRepoError(nf, "fallback")
 	if got != nf {
 		t.Fatalf("expected same HTTPError, got %v", got)
 	}
@@ -146,7 +146,7 @@ func TestMapRepoError_PropagatesHTTPError(t *testing.T) {
 }
 
 func TestMapRepoError_NotFoundMessage(t *testing.T) {
-	got := mapRepoError(domain.ErrNotFound, "users: not found")
+	got := MapRepoError(domain.ErrNotFound, "users: not found")
 	he, ok := got.(domain.HTTPError)
 	if !ok || he.StatusCode() != 404 {
 		t.Fatalf("expected 404, got %T %v", got, got)
@@ -155,7 +155,7 @@ func TestMapRepoError_NotFoundMessage(t *testing.T) {
 
 func TestMapRepoError_SubstringNotFoundIsInternal(t *testing.T) {
 	// Substring matching removed — apps must use ErrNotFound / sql.ErrNoRows / NotFound().
-	got := mapRepoError(fmt.Errorf("record not found"), "users: not found")
+	got := MapRepoError(fmt.Errorf("record not found"), "users: not found")
 	he, ok := got.(domain.HTTPError)
 	if !ok || he.StatusCode() != 500 {
 		t.Fatalf("expected 500 for plain string, got %T %v", got, got)
@@ -163,7 +163,7 @@ func TestMapRepoError_SubstringNotFoundIsInternal(t *testing.T) {
 }
 
 func TestMapRepoError_Internal(t *testing.T) {
-	got := mapRepoError(fmt.Errorf("db down"), "")
+	got := MapRepoError(fmt.Errorf("db down"), "")
 	he, ok := got.(domain.HTTPError)
 	if !ok || he.StatusCode() != 500 {
 		t.Fatalf("expected 500, got %T %v", got, got)

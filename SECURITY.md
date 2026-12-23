@@ -10,7 +10,7 @@
 - Access logger
 - 1 MiB max body
 - Development CORS (`*`) when `EnvDevelopment`
-- Resource in-memory cache (5m) when using `Resource`
+- Startup refused when a Resource has no authentication in production (unless `Public: true`)
 - Graceful shutdown on `Listen`
 
 **Opt-in for APIs under abuse:** `app.UseStack(nitro.APIStack)` (RateLimit + Compress).
@@ -19,7 +19,8 @@
 
 **Production CORS:** set `Config.Security.CORS.AllowedOrigins` (avoid `PublicStack` `*` in production when possible).
 
-Technical audit (method, findings, mitigations): [`docs/security/AUDIT.md`](docs/security/AUDIT.md).
+Technical audit (method, findings, mitigations): [`docs/security/AUDIT.md`](docs/security/AUDIT.md). Review of version 3:
+[`docs/security/2026-12-v3-review.md`](docs/security/2026-12-v3-review.md).
 
 ## Modules: identity, webhooks, notify, billing
 
@@ -32,7 +33,6 @@ Technical audit (method, findings, mitigations): [`docs/security/AUDIT.md`](docs
   `NOTIFY_SECRET`, `WEBHOOKS_SECRET` and the provider secrets out of the repository (≥ 32 bytes, stable).
 
 ## Reporting a Vulnerability
-
 
 If you discover a security vulnerability in Nitro, please report it responsibly.
 
@@ -71,7 +71,7 @@ The following are out of scope:
 
 | Version | Supported |
 |---------|-----------|
-| Latest  | Yes       |
-| < Latest | No       |
+| 3.x (latest) | Yes |
+| 2.x | Security fixes only: upgrade, or see the workarounds in the review of version 3 |
 
 We recommend always running the latest version.

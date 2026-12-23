@@ -72,7 +72,7 @@ type likeToken struct {
 
 // parseLikePattern tokenizes a LIKE pattern, honoring backslash escaping
 // of '%'/'_'/'\' (matching field.Contains/StartsWith/EndsWith and the SQL
-// providers' "ESCAPE '\'" clause — see vuln.md V-34). Only "%" acts as a
+// providers' "ESCAPE '\'" clause). Only "%" acts as a
 // wildcard here (consistent with the pre-existing "% wildcard only"
 // behavior of this in-memory matcher); "_" and any other character are
 // always literal.

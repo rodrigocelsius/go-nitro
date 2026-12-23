@@ -47,7 +47,7 @@ func newTestAuthUseCase() *usecases.AuthUseCase {
 }
 
 // fakePKCEProvider implements OAuthProvider + pkceOAuthProvider so
-// OAuthRedirectHandler/OAuthCallbackHandler exercise the PKCE branch (V-13).
+// OAuthRedirectHandler/OAuthCallbackHandler exercise the PKCE branch.
 type fakePKCEProvider struct {
 	gotVerifier string
 }

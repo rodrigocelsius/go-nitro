@@ -11,8 +11,8 @@ import (
 	"unicode"
 
 	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
-	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 	"github.com/rodrigocelsius/go-nitro/core/v3/usecases/validator"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 )
 
 // ResourceRoute represents a route generated from a resource.
@@ -115,7 +115,7 @@ type ResourceOpts struct {
 	// unauthorized caller cannot distinguish "not mine" from "does not
 	// exist" (avoids resource-ID enumeration). This closes the IDOR gap
 	// where app.Resource's default CRUD does not scope by owner/tenant.
-	// See docs/guide/business-resource.md#ownership and vuln.md (V-05).
+	// See docs/guide/business-resource.md#ownership.
 	OwnerCheck func(c *domain.Ctx, entity any) bool
 
 	// TenantColumn is the JSON/db field used for TenantScope filters and
@@ -377,7 +377,7 @@ func makeListHandler(meta ResourceMetadata, repo domain.ResourceRepository, opts
 				lq.Keyset, lq.After, lq.Page, lq.PerPage = true, after, 1, perPage+1
 				result, err := ql.ListQuery(c.Context(), lq)
 				if err != nil {
-					return mapRepoError(err, meta.TableName+": list failed")
+					return MapRepoError(err, meta.TableName+": list failed")
 				}
 				if result == nil || result.Page != 0 {
 					return &domain.CodedError{Status: 400, Code: "CURSOR_UNSUPPORTED", Message: "this resource does not support cursor paging"}
@@ -386,7 +386,7 @@ func makeListHandler(meta ResourceMetadata, repo domain.ResourceRepository, opts
 			}
 			result, err := ql.ListQuery(c.Context(), lq)
 			if err != nil {
-				return mapRepoError(err, meta.TableName+": list failed")
+				return MapRepoError(err, meta.TableName+": list failed")
 			}
 			if opts.CursorPaging && result != nil && result.Page < result.TotalPages && len(result.Items) > 0 {
 				// The result may be shared with a cache: annotate a copy.
@@ -406,7 +406,7 @@ func makeListHandler(meta ResourceMetadata, repo domain.ResourceRepository, opts
 
 		result, err := repo.List(c.Context(), fetchPage, fetchPer)
 		if err != nil {
-			return mapRepoError(err, meta.TableName+": list failed")
+			return MapRepoError(err, meta.TableName+": list failed")
 		}
 
 		if needPost && result != nil {
@@ -480,7 +480,7 @@ func makeGetHandler(meta ResourceMetadata, repo domain.ResourceRepository, opts 
 
 		entity, err := repo.FindByID(c.Context(), id)
 		if err != nil {
-			return mapRepoError(err, meta.TableName+": not found")
+			return MapRepoError(err, meta.TableName+": not found")
 		}
 		if entity == nil {
 			return domain.NewNotFound(meta.TableName + ": not found")
@@ -528,7 +528,7 @@ func makeCreateHandler(meta ResourceMetadata, repo domain.ResourceRepository, op
 			}
 
 			if err := repo.Create(ctx, entity); err != nil {
-				return mapRepoError(err, meta.TableName+": create failed")
+				return MapRepoError(err, meta.TableName+": create failed")
 			}
 
 			if opts.AfterCreate != nil {
@@ -565,7 +565,7 @@ func makeUpdateHandler(meta ResourceMetadata, repo domain.ResourceRepository, op
 				var err error
 				existing, err = repo.FindByID(ctx, id)
 				if err != nil {
-					return mapRepoError(err, meta.TableName+": not found")
+					return MapRepoError(err, meta.TableName+": not found")
 				}
 				if existing == nil {
 					return domain.NewNotFound(meta.TableName + ": not found")
@@ -620,7 +620,7 @@ func makeUpdateHandler(meta ResourceMetadata, repo domain.ResourceRepository, op
 			}
 
 			if err := persistUpdate(ctx, repo, existing, entity, merge); err != nil {
-				return mapRepoError(err, meta.TableName+": not found")
+				return MapRepoError(err, meta.TableName+": not found")
 			}
 
 			if opts.AfterUpdate != nil {
@@ -649,7 +649,7 @@ func makeDeleteHandler(meta ResourceMetadata, repo domain.ResourceRepository, op
 			if needsEntityLoadForAccess(opts) {
 				existing, err := repo.FindByID(ctx, id)
 				if err != nil {
-					return mapRepoError(err, meta.TableName+": not found")
+					return MapRepoError(err, meta.TableName+": not found")
 				}
 				if existing == nil || !accessAllowed(c, existing, opts) {
 					return domain.NewNotFound(meta.TableName + ": not found")
@@ -663,7 +663,7 @@ func makeDeleteHandler(meta ResourceMetadata, repo domain.ResourceRepository, op
 			}
 
 			if err := repo.Delete(ctx, id); err != nil {
-				return mapRepoError(err, meta.TableName+": not found")
+				return MapRepoError(err, meta.TableName+": not found")
 			}
 
 			if opts.AfterDelete != nil {
@@ -928,7 +928,10 @@ func finishResourceWrite(ctx context.Context, opts ResourceOpts, action string, 
 	return nil
 }
 
-func mapRepoError(err error, fallbackNotFound string) error {
+// MapRepoError turns a repository error into the HTTP error to answer: HTTP
+// errors pass, transient transaction failures are 409, not-found errors are 404
+// with fallbackNotFound, and anything else (database down) is a 500.
+func MapRepoError(err error, fallbackNotFound string) error {
 	if err == nil {
 		return nil
 	}

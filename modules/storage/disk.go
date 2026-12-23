@@ -135,7 +135,7 @@ func (d *Disk) Put(ctx context.Context, bucket, key string, r io.Reader, _ int64
 	if opt.ContentType != "" || opt.CacheControl != "" {
 		if err := os.MkdirAll(filepath.Dir(mp), 0o750); err == nil {
 			b, _ := json.Marshal(opt)
-			_ = os.WriteFile(mp, b, 0o640)
+			_ = os.WriteFile(mp, b, 0o640) // #nosec G306 -- group-readable like the objects, for backup agents
 		}
 	} else {
 		_ = os.Remove(mp)
@@ -148,7 +148,7 @@ func (d *Disk) Get(_ context.Context, bucket, key string) (io.ReadCloser, int64,
 	if err != nil {
 		return nil, 0, err
 	}
-	f, err := os.Open(p)
+	f, err := os.Open(p) // #nosec G304 -- p comes from d.path, which rejects anything outside the root
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, 0, ErrNotFound
 	}

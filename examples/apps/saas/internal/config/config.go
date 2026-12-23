@@ -4,8 +4,8 @@ import (
 	"github.com/rodrigocelsius/go-nitro/modules/billing/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/notify/v3"
-	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 type Config struct {

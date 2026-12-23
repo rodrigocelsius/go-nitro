@@ -7,7 +7,7 @@ import (
 	"github.com/valyala/fasthttp"
 )
 
-// TestTrustedHostMiddleware_RejectsUnknownHost covers V-17: without host
+// TestTrustedHostMiddleware_RejectsUnknownHost: without host
 // validation, a request sent with an arbitrary Host header could poison
 // links built from c.Hostname()/c.BaseURL() (e.g. password reset URLs).
 func TestTrustedHostMiddleware_RejectsUnknownHost(t *testing.T) {

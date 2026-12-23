@@ -29,12 +29,9 @@ func TestTextHelpersFacade(t *testing.T) {
 	}
 }
 
-func TestPtrContains(t *testing.T) {
+func TestPtrDeref(t *testing.T) {
 	p := nitro.Ptr(7)
 	if nitro.Deref(p, 0) != 7 || nitro.Deref((*int)(nil), 3) != 3 {
 		t.Fatal("Ptr/Deref")
-	}
-	if !nitro.Contains([]string{"admin", "driver"}, "admin") {
-		t.Fatal("Contains")
 	}
 }

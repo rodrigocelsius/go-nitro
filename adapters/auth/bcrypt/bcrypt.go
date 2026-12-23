@@ -15,7 +15,7 @@ type Hasher struct {
 // resistance to offline brute-force/GPU cracking if the password
 // database ever leaks — 10 (OWASP's floor, and bcrypt.DefaultCost) is
 // the minimum this package will silently downgrade to on an invalid
-// value. See vuln.md (V-27).
+// value.).
 const MinCost = bcrypt.DefaultCost
 
 // New creates a new bcrypt password hasher.

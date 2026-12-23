@@ -1,31 +1,20 @@
 package nitro
 
 import (
-	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 	"github.com/rodrigocelsius/go-nitro/core/v3/usecases"
 	"reflect"
 )
 
 // TenantFromCtx returns a ResourceConfig.TenantScope that reads c.TenantID()
 // (set by JWTMiddleware claim and/or TenantMiddleware). ok is false when empty.
-func TenantFromCtx() func(c *domain.Ctx) (tenantID any, ok bool) {
-	return func(c *domain.Ctx) (any, bool) {
-		id := tenantIDFromCtx(c)
+func TenantFromCtx() func(c *Ctx) (tenantID any, ok bool) {
+	return func(c *Ctx) (any, bool) {
+		id := c.TenantID()
 		if id == "" {
 			return nil, false
 		}
 		return id, true
 	}
-}
-
-func tenantIDFromCtx(c *domain.Ctx) string {
-	if c == nil {
-		return ""
-	}
-	if fc, ok := c.AdapterData.(interface{ TenantID() string }); ok {
-		return fc.TenantID()
-	}
-	return ""
 }
 
 // FillTenantID sets entity's tenant field (TenantID / json tenant_id) to id.

@@ -4,7 +4,7 @@ import "testing"
 
 // TestToSnakeCase_GoldenVectors mirrors the same table asserted in
 // codegen/data/naming_test.go, blinq/scan/cursor_test.go and
-// usecases/transform/transform_test.go. This is the "no json/db tag"
+// core/usecases/transform/transform_test.go. This is the "no json/db tag"
 // default naming used across the framework; keep the copies of the
 // algorithm in sync by running the same cases wherever one lives.
 func TestToSnakeCase_GoldenVectors(t *testing.T) {

@@ -6,9 +6,9 @@ import (
 	"sync"
 	"testing"
 
-	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3/webhookstest"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 const (

@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3/webhookstest"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 // grants is the stand-in for identity's roles in these tests.

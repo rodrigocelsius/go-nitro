@@ -7,7 +7,7 @@ Documentação humana. A versão em inglês canônica fica em [`docs/guide/`](..
 ## Guias
 
 - [Índice dos guias](guide/README.md)
-- [Welcome](guide/welcome.md) · [Filosofia](guide/philosophy.md) · [Changelog da API](guide/api-changelog.md)
+- [Welcome](guide/welcome.md) · [Filosofia](guide/philosophy.md) · [Migração para a v3](guide/migration-v3.md)
 - [CLI (nitrogen)](guide/cli.md) · [BLinq](guide/blinq.md) · [Camada de dados](guide/data-layer.md)
 - [Validação](guide/validation.md)
 
@@ -20,4 +20,4 @@ Documentação humana. A versão em inglês canônica fica em [`docs/guide/`](..
 
 ## Agentes
 
-- [Docs para IAs](ai/README.md) · [Playbook](ai/PLAYBOOK.md)
+- [Docs para IAs](../ai/README.md) · [Playbook](../ai/PLAYBOOK.md)

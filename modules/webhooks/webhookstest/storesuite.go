@@ -65,7 +65,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) webhooks.Store) {
 			t.Fatalf("Endpoints = %+v, %v", list, err)
 		}
 		until := now.Add(time.Hour)
-		got.URL, got.EventTypes, got.PrevSecret, got.PrevUntil, got.UpdatedAt = "https://example.org/x", nil, "v1.old", &until, now.Add(time.Minute)
+		got.URL, got.EventTypes, got.PrevSecret, got.PrevUntil, got.UpdatedAt = "https://example.org/x", nil, "v1.old", &until, now.Add(time.Minute) // #nosec G101 -- test data
 		if err := s.UpdateEndpoint(ctx, got); err != nil {
 			t.Fatal(err)
 		}

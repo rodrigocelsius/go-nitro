@@ -17,23 +17,19 @@ import (
 	"os"
 
 	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
-	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/sqlstore/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func main() {
 	ctx := context.Background()
 	app := nitro.New()
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
 	if len(os.Args) > 1 && os.Args[1] == "receiver" {
 		Receiver(app, os.Getenv("RECEIVER_SECRET"), func(_ context.Context, ev map[string]any) {
 			log.Printf("received %v: %v", ev["type"], ev["data"])
 		})
-		nitro.Ok(app.Listen(":" + port))
+		app.Run()
 		return
 	}
 
@@ -63,5 +59,5 @@ func main() {
 		}
 	}()
 	Routes(app, wh, ParseTenants(os.Getenv("TENANT_TOKENS")))
-	nitro.Ok(app.Listen(":" + port))
+	app.Run()
 }

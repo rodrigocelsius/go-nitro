@@ -63,5 +63,5 @@ func main() {
 	store := sqladapter.StoreOf[model.Order](db, "orders")
 	handler.Register(app, db, store, nitro.JWTMiddleware(auth.Provider()))
 
-	nitro.Ok(app.Listen(fmt.Sprintf(":%d", cfg.Port)))
+	app.Run(fmt.Sprintf(":%d", cfg.Port))
 }

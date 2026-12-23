@@ -1,5 +1,7 @@
 # Advanced security audit — Nitro v1.2
 
+> Paths in this audit are the ones of the version it covers: `pkg/` is now the root and `domain/`, `usecases/` are in `core/`.
+
 **Language:** [English](AUDIT.md) · [Português](../pt/security/AUDIT.md)
 
 | Field | Value |

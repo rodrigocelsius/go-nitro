@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"testing"
 	"time"
-
-	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 type memTodo struct {
@@ -131,7 +129,7 @@ type ownedItem struct {
 
 // TestResource_OwnerCheckPreventsIDOR verifies that ResourceConfig.OwnerCheck
 // blocks Get/Update/Delete on an :id that exists but does not belong to the
-// caller — the classic IDOR gap for app.Resource's default CRUD (vuln.md V-05).
+// caller — the classic IDOR gap for app.Resource's default CRUD.
 func TestResource_OwnerCheckPreventsIDOR(t *testing.T) {
 	app := New(Config{DisableDefaults: true})
 	app.Resource("/orders", &ownedItem{}, MemoryRepo[ownedItem](), &ResourceConfig{
@@ -140,7 +138,7 @@ func TestResource_OwnerCheckPreventsIDOR(t *testing.T) {
 			entity.(*ownedItem).UserID = "owner-1"
 			return nil
 		},
-		OwnerCheck: func(c *domain.Ctx, entity any) bool {
+		OwnerCheck: func(c *Ctx, entity any) bool {
 			return entity.(*ownedItem).UserID == c.HeaderParam("X-User-ID")
 		},
 	})

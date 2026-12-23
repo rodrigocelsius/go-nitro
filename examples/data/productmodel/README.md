@@ -1,6 +1,6 @@
 # productmodel
 
-Shared `Product` struct and BLinq metamodel (`modelgen`) used by `db-blinq`, `db-linq`, and `db-blinq-handlers`.
+Shared `Product` struct and BLinq metamodel (`modelgen`) used by `data/blinq`, `db-linq`, and `data/blinq-handlers`.
 
 ```bash
 go generate ./...

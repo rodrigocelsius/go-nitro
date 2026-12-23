@@ -270,7 +270,7 @@ func (b *Billing) hSubscribe(c *nitro.Ctx, owner string, info func(*nitro.Ctx) (
 	if in.Coupon != "" {
 		opts = append(opts, WithCoupon(in.Coupon))
 	}
-	preview := c.QueryBool("preview")
+	preview := c.Bool("preview")
 	if preview {
 		opts = append(opts, Preview())
 	}
@@ -375,7 +375,7 @@ func (b *Billing) hInvoices(c *nitro.Ctx, owner string) error {
 	if before != "" && !idRE.MatchString(before) {
 		return domain.Invalid("bad cursor")
 	}
-	list, err := b.Invoices(c.Context(), owner, status, before, c.QueryIntDefault("limit", 20))
+	list, err := b.Invoices(c.Context(), owner, status, before, c.Int("limit", 20))
 	if err != nil {
 		return err
 	}

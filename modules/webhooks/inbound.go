@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3/signature"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 // Remembering records inbound webhook ids for replay protection. Store

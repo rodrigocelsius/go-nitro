@@ -1,11 +1,12 @@
 # Conventions (Convention over Configuration)
 
-**Language:** [English](conventions.md)
+**Language:** [English](conventions.md) · [Português](../pt/guide/conventions.md)
 
-Nitro works with zero configuration. Every default below is covered by the executable contract in `pkg/coc_contract_test.go`; changing one is a breaking change.
+Nitro works with zero configuration. Every default below is covered by the executable contract in `coc_contract_test.go`; changing one is a breaking change.
 
 | Area | Convention | Override |
 |------|-----------|----------|
+| Port | `app.Run()` listens on `PORT`, else `:8080` | `app.Run(":9000")` |
 | Environment | `Config.Env`, else `NITRO_ENV` (`development`\|`dev`\|`local`), else production; CLI apps use `nitro.ParseEnv(cfg.Env)` | `Config.Env` |
 | Resource path | plural, snake_case of the model / `TableName()` (`Person` → `/people`) | `ResourceConfig.Path`, `nitro.RegisterPlural` |
 | Wire names | `json` / `db` default to snake_case of the Go field | explicit tags |
@@ -16,7 +17,7 @@ Nitro works with zero configuration. Every default below is covered by the execu
 | Security headers | on by default | `Config.DisableDefaults` |
 | Request ID | UUIDv7 (time-ordered) in `X-Request-ID` | send your own header |
 | Errors | `{"error": "..."}`; opt in to RFC 9457 with `nitro.ProblemDetails()` | `Config.ErrorHandler` |
-| Config mistakes | never panic mid-chain: collected and returned by `app.Err()` / `Listen` | — |
+| Config mistakes | never panic mid-chain: collected and returned by `app.Err()` / `Listen`; `app.Run()` prints them and exits | — |
 | Typed handlers / `BindQuery` | path and query params bind to input fields by JSON (snake_case) name; body by JSON | struct tags |
 | Logs | one format for HTTP access + DB lines: `NITRO_LOG_FORMAT=text` (default, `[LEVEL] - date - …`) or `json` (slog shape: `time`/`level`/`msg`); `NITRO_LOG_LEVEL` (default `info`); access level follows status (4xx WARN, 5xx ERROR); DB queries are DEBUG, slow ones (`NITRO_DB_SLOW_MS`, default 200) WARN | `LoggerConfig.Format`, `gateway.WithLogger` / `WithSlowQuery` |
 | Wrong method | a path registered for other methods answers **405** with an `Allow` header (unknown paths stay 404) | — |
@@ -36,10 +37,11 @@ app.Get("/v1/x", h, nitro.APIKeyAuth(key))   // X-API-Key or Bearer
 app.Use(nitro.Skip(func(c *nitro.Ctx) bool { return c.Path() == "/health" }, auth))
 ```
 
-## Migration from the removed names
+## Removed names
 
 | Removed | Use instead |
 |---------|-------------|
 | `nitro.CORS/Compress/Timeout(...)` | `app.CORS()`, `app.Compress()`, `app.Timeout(d)` (or `CORSMiddleware` etc. for per-route use) |
 | `nitro.OK/Created/NoContent` helpers | `c.OK`, `c.Created`, `c.NoContent` |
+| Names removed in version 3 | [migration guide](migration-v3.md) |
 | `MapAny`, `SerialID`, `WithCache`, `ResourceOpts` option structs | `*ResourceConfig` (cache defaults applied automatically) |

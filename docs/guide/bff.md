@@ -315,4 +315,4 @@ func main() {
 
 ## Full Example
 
-The snippets above are complete; `pkg/bff_devices_test.go` exercises the mobile flow end to end (register → login on several devices → list → remove).
+The snippets above are complete; `bff_devices_test.go` exercises the mobile flow end to end (register → login on several devices → list → remove).

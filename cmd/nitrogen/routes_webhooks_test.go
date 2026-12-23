@@ -14,7 +14,7 @@ import (
 func TestWebhooksRouteTable(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "modules", "webhooks", "http.go"))
 	if err != nil {
-		t.Skipf("webhooks sources not found: %v", err)
+		t.Fatalf("webhooks sources not found: %v", err)
 	}
 	re := regexp.MustCompile(`(?m)^\s*g\.(Get|Post|Put|Patch|Delete)\("([^"]+)"`)
 	var got [][2]string
@@ -83,7 +83,7 @@ func Mount(app *nitro.App, hooks *webhooks.Webhooks) {
 func TestNotifyRouteTable(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "modules", "notify", "http.go"))
 	if err != nil {
-		t.Skipf("notify sources not found: %v", err)
+		t.Fatalf("notify sources not found: %v", err)
 	}
 	re := regexp.MustCompile(`(?m)^\s*(?:g|pub)\.(Get|Post|Put|Patch|Delete)\("([^"]+)"`)
 	var got [][2]string

@@ -44,7 +44,8 @@ func RedirectHTTPS() Handler {
 // If-None-Match matches (chainable, post-middleware). Call it BEFORE
 // app.Compress() so the tag is computed on the uncompressed body.
 func (a *App) ETag() *App {
-	return a.UsePostDomain(nitroadapter.ETagMiddleware())
+	a.inner.UsePost(nitroadapter.ETagMiddleware())
+	return a
 }
 
 // ResponseTime adds a Server-Timing header ("app;dur=…") to every response.

@@ -6,7 +6,7 @@ Nitro provides a complete data layer with **BLinq** (query builder + providers),
 
 > **Default:** `sqladapter.OpenEnv` (or `platform.Open` in CLI apps) → `StoreOf[T](db, "table")`, `nitrogen make <model>.go --data` (`modelgen`), typed queries (`WhereIf`, `Eq`, `OrderBy`). Set `NITRO_DB_DRIVER`. GORM, sqlx, sqlc, and raw SQL only when the requirement asks — still through the Gateway. Do not open the pool directly.
 >
-> **Go:** `data/adapter/pgx` and `data/adapter/sql` require **Go 1.25+**. Live multi-engine smoke: `make test-sql-integration`.
+> **Go:** `data/adapter/pgx` and `data/adapter/sql` require **Go 1.26+**. Live multi-engine smoke: `make test-sql-integration`.
 
 ## Architecture
 
@@ -393,85 +393,16 @@ db, err := pgx.Open(ctx, pgx.DSN("postgres://…fallback…"))
 
 Row conversion (`map[string]any` → struct) uses `blinq/scan` (`AsString` / `AsBool` / `AsInt64` / `AsFloat64` / `AsTime` e `MapToStruct` with `db` tags).
 
-## Repository
+## Typed repository
 
-Generic CRUD repository over the Gateway + BLinq query builder.
-
-### Interface
-
-```go
-type Repository[T any] interface {
-    FindByID(ctx context.Context, id any) (*T, error)
-    Find(ctx context.Context, q query.Query) ([]T, error)
-    FindOne(ctx context.Context, q query.Query) (*T, error)
-    Count(ctx context.Context, q query.Query) (int, error)
-    List(ctx context.Context, q query.Query) (*query.PageResult[T], error)
-    Create(ctx context.Context, entity *T) error
-    Update(ctx context.Context, entity *T) error
-    Delete(ctx context.Context, id any) error
-}
-```
-
-### Usage
+`sqladapter.RepositoryFor[T](db)` returns a `nitro.TypedRepository[T]` with the table by convention, for Commands and
+use cases; `sqladapter.StoreFor[T](db)` is the same CRUD plus the BLinq DSL:
 
 ```go
-import "github.com/rodrigocelsius/go-nitro/data/repository/v3"
+repo := sqladapter.RepositoryFor[User](db)
+user, err := repo.FindByID(ctx, id)
 
-type User struct {
-    ID    int    `json:"id" db:"id"`
-    Name  string `json:"name" db:"name"`
-    Email string `json:"email" db:"email"`
-    Age   int    `json:"age" db:"age"`
-}
-
-// Create repository
-repo := repository.NewBaseRepository[User](gw, "users", "id")
-
-// Find by ID
-user, err := repo.FindByID(ctx, 42)
-
-// Find with query
-q := query.FromName("users").Where(UserModel.Age.Gte(18))
-users, err := repo.Find(ctx, q)
-
-// Find one
-q = query.FromName("users").Where(UserModel.Email.Eq("joao@test.com"))
-user, err := repo.FindOne(ctx, q)
-
-// Count
-total, err := repo.Count(ctx, q)
-
-// List with pagination
-q = q.Page(1).PerPage(20).WithCount()
-result, err := repo.List(ctx, q)
-// result.Items      []User
-// result.Total      int
-// result.Page       int
-// result.PerPage    int
-// result.TotalPages int
-
-// Create
-user = &User{Name: "Joao", Email: "joao@test.com", Age: 30}
-err = repo.Create(ctx, user)
-
-// Update
-user.Name = "Joao Updated"
-err = repo.Update(ctx, user)
-
-// Delete
-err = repo.Delete(ctx, user.ID)
-```
-
-### Paginated Result
-
-```go
-type PageResult[T any] struct {
-    Items      []T
-    Total      int64
-    Page       int
-    PerPage    int
-    TotalPages int
-}
+users, err := store.Find(ctx, store.Query().Where(modelgen.Users.Age.Gte(18)))
 ```
 
 ## PostgreSQL Adapter
@@ -706,7 +637,7 @@ func main() {
             {Param: "min_price", Field: "price", Op: "gte"},
         },
     })
-    nitro.Ok(app.Listen(":8080"))
+    app.Run()
 }
 ```
 
@@ -723,5 +654,4 @@ The low-level pattern (`pgx.New` + `gateway.New` + `BaseRepository`) still exist
 - [`examples/data/gorm/`](../../examples/data/gorm/) — GORM + Gateway (`OpenSQL`)  
 - [`examples/data/sqlx/`](../../examples/data/sqlx/) — sqlx + Gateway (`OpenSQL`)  
 - [`examples/data/sqlc/`](../../examples/data/sqlc/) — sqlc + Gateway (`AdaptDBTX`)  
-- [`examples/v1/README-db.md`](../../examples/README.md) — overview  
 - [`examples/apps/cleanarch/`](../../examples/apps/cleanarch/) — Clean architecture with data layer

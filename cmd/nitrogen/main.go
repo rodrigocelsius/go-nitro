@@ -95,6 +95,8 @@ func main() {
 		cmdSeed(args)
 	case "openapi":
 		cmdOpenAPI(args)
+	case "upgrade":
+		runUpgrade(os.Args[2:])
 	case "doctor":
 		cmdDoctor(args)
 	case "ai:init", "ai":
@@ -169,6 +171,7 @@ Runtime:
   migrate:make     Generate SQL migration from model
   seed             List/run seeders
   openapi          Write openapi.json from static route scan ([--bearer] [-o path])
+  upgrade          Move an app from go-nitro v2 to v3: imports, go.mod, renamed methods ([--dir .] [--dry-run])
   doctor           Environment, layout and go build/vet ([--db] ping SQL, [--no-build])
   ai:init          Write AGENTS.md, CLAUDE.md, AI.md, .cursor/rules/nitro.mdc, .cursor/prompts/nitro-blinq.md
   audit / security / profile / stress / benchmark

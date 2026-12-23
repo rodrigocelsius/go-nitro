@@ -77,7 +77,7 @@ app := nitro.New(nitro.Config{
 
 ```go
 // Default: graceful
-nitro.Ok(app.Listen(":8080"))
+app.Run()
 
 // Custom timeout / OnShutdown
 nitro.Ok(app.Listen(":8080", nitro.GracefulShutdownConfig{

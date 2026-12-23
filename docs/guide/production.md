@@ -1,13 +1,13 @@
 # Production checklist
 
-**Language:** [English](production.md)
+**Language:** [English](production.md) · [Português](../pt/guide/production.md)
 
 What the framework does for you, what you must set, and what is **not yet verified**.
 
 ## Built in
 - Security headers, `X-Request-ID` (UUID v7), recover, access log, 1 MiB body cap, graceful shutdown.
 - Probes: `/health`, `/ready`, `/live` (register checkers with `app.HealthCheck(nitro.NamedHealth("db", fn))`).
-- Config mistakes never panic mid-chain: `app.Err()` / `Listen` return them.
+- Config mistakes never panic: `app.Run()` prints them and exits; `app.Err()` / `Listen` return them.
 - `c.ClientIP()` is proxy-aware by default (private/loopback peers trusted).
 
 ## You must set
@@ -29,4 +29,4 @@ What the framework does for you, what you must set, and what is **not yet verifi
 - External security review: recommended before exposing publicly.
 
 ## Release
-Tag every nested module `<dir>/v2.0.0` (see `RELEASING.md`, `scripts/release.sh`); without tags `go get` cannot resolve the `/v2` modules.
+Of the framework itself: [`RELEASING.md`](../../RELEASING.md).

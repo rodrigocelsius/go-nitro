@@ -27,13 +27,20 @@ type Handler func(c *nitro.Ctx) error
 - Return an `error` to stop the chain and send an error response
 
 ```go
-app.Use(func(c *nitro.Ctx) error {
-    fmt.Println("Before handler")
-    err := c.Next()
-    fmt.Println("After handler")
-    return err
+app.Use(func(c *nitro.Ctx) error { // before the handler
+    if c.Header("X-Api-Key") == "" {
+        return nitro.Unauthorized("missing key")
+    }
+    return nil
+})
+
+app.UsePost(func(c *nitro.Ctx) error { // after the handler
+    c.SetHeader("X-App", "shop")
+    return nil
 })
 ```
+
+There is no `c.Next()`: returning `nil` goes on.
 
 ## Global Middleware
 
@@ -81,7 +88,7 @@ app.UseStack(nitro.APIStack)    // + RateLimit + Compress
 app.UseStack(nitro.PublicStack) // + CORS * (incl. production)
 ```
 
-See also: [Recipes](recipes.md) · [api changelog](api-changelog.md).
+See also: [Recipes](recipes.md).
 
 ## Access Log
 
@@ -126,7 +133,7 @@ app := nitro.New(nitro.Config{
 
 ```go
 app.Use(func(c *nitro.Ctx) error {
-    return c.Next()
+    return nil // go on to the handler
 })
 
 app.UsePost(func(c *nitro.Ctx) error {

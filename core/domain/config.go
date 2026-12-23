@@ -53,13 +53,13 @@ type SecurityConfig struct {
 	// Env == EnvProduction while CORS AllowedOrigins is "*" (e.g. via
 	// nitro.PublicStack). Without it, the app fails fast at boot instead
 	// of silently accepting cross-origin requests from any site in
-	// production — see vuln.md (V-14).
+	// production.
 	AllowWildcardCORSInProd bool
 
 	// AllowUnauthenticatedResources must be explicitly set to true to boot
 	// in EnvProduction with app.Resource routes that have neither auth
 	// Middleware nor ResourceConfig.Public=true. Without it, registration
-	// panics (V-04) instead of only logging a warning. Prefer
+	// panics instead of only logging a warning. Prefer
 	// app.SetDefaultResourceMiddleware(JWT…) or Public:true per Resource.
 	AllowUnauthenticatedResources bool
 }
@@ -134,7 +134,7 @@ type Config struct {
 	// Env also gates CORS/HSTS/other hardening, and a staging or
 	// internally-reachable deployment may legitimately need
 	// Env == EnvDevelopment for those without also wanting to leak stack
-	// traces to any client that can reach it (vuln.md V-33). Defaults to
+	// traces to any client that can reach it. Defaults to
 	// false regardless of Env.
 	Debug bool
 

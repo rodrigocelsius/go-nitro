@@ -82,7 +82,7 @@ func ownerParam(c *nitro.Ctx) (string, error) {
 
 func (b *Billing) aCustomers(c *nitro.Ctx) error {
 	after := strings.Clone(c.Query("after"))
-	list, err := b.Customers(c.Context(), strings.Clone(c.Query("status")), after, c.QueryIntDefault("limit", 50))
+	list, err := b.Customers(c.Context(), strings.Clone(c.Query("status")), after, c.Int("limit", 50))
 	if err != nil {
 		return err
 	}
@@ -204,7 +204,7 @@ func (b *Billing) aInvoices(c *nitro.Ctx) error {
 	if before != "" && !idRE.MatchString(before) {
 		return domain.Invalid("bad cursor")
 	}
-	list, err := b.Invoices(c.Context(), owner, strings.Clone(c.Query("status")), before, c.QueryIntDefault("limit", 20))
+	list, err := b.Invoices(c.Context(), owner, strings.Clone(c.Query("status")), before, c.Int("limit", 20))
 	if err != nil {
 		return err
 	}

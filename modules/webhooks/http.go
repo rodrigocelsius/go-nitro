@@ -259,7 +259,7 @@ func (w *Webhooks) hMessages(c *nitro.Ctx, tenant string) error {
 		f.Since = t
 	}
 	if s := c.Query("limit"); s != "" {
-		n, err := c.QueryInt("limit")
+		n, err := c.IntE("limit")
 		if err != nil || n < 1 || n > maxPage {
 			return invalidInput("limit: 1 to 100")
 		}

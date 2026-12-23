@@ -16,7 +16,7 @@ import (
 // panic path even though testing.Testing() is true under `go test`.
 var forceProdResourceAuthPanicForTest bool
 
-// warnIfResourceHasNoAuthMiddleware enforces V-04: app.Resource does not apply
+// warnIfResourceHasNoAuthMiddleware guards the boot: app.Resource does not apply
 // auth by default. In EnvProduction, an unprotected Resource (no Middleware /
 // ReadMiddleware / WriteMiddleware and Public != true) records a configuration error (Listen refuses to start) unless
 // Config.Security.AllowUnauthenticatedResources is set. In other envs it only
@@ -32,7 +32,7 @@ func warnIfResourceHasNoAuthMiddleware(a *App, prefix string, resCfg *ResourceCo
 	if resCfg != nil && (len(resCfg.Middleware) > 0 || len(resCfg.ReadMiddleware) > 0 || len(resCfg.WriteMiddleware) > 0) {
 		return
 	}
-	msg := fmt.Sprintf("nitro: Resource %q has no Middleware/ReadMiddleware/WriteMiddleware — every CRUD route is public; set ResourceConfig.Public=true if intentional, or app.SetDefaultResourceMiddleware(JWT…); see vuln.md V-04", prefix)
+	msg := fmt.Sprintf("nitro: Resource %q has no Middleware/ReadMiddleware/WriteMiddleware — every CRUD route is public; set ResourceConfig.Public=true if intentional, or app.SetDefaultResourceMiddleware(JWT…); see docs/guide/resource-security.md", prefix)
 	if a.cfg.Env != EnvProduction {
 		fmt.Fprintf(os.Stderr, "nitro: warning: %s\n", msg)
 		return
@@ -42,7 +42,7 @@ func warnIfResourceHasNoAuthMiddleware(a *App, prefix string, resCfg *ResourceCo
 		return
 	}
 	// Under `go test`, keep a warning so unit suites using New() (EnvProduction zero
-	// value) stay focused; production binaries refuse to start (V-04).
+	// value) stay focused; production binaries refuse to start.
 	if testing.Testing() && !forceProdResourceAuthPanicForTest {
 		fmt.Fprintf(os.Stderr, "nitro: warning: %s (test process)\n", msg)
 		return
@@ -134,6 +134,16 @@ func (a *App) Resource(first any, args ...any) *App {
 	if len(repos) == 0 {
 		if repo := a.repoForModel(model, prefix); repo != nil {
 			repos = append(repos, repo)
+		}
+	}
+	if resCfg != nil {
+		// The conventions below fill the config in; the caller may share one
+		// *ResourceConfig between Resources, so they work on a copy (cache
+		// prefix, filters and middleware of one must not reach the next).
+		cp := *resCfg
+		resCfg = &cp
+		if err := validateBusinessFuncs(prefix, resCfg); err != nil {
+			return a.fail(err)
 		}
 	}
 	resCfg = a.applyResourceCacheDefaults(prefix, resCfg)

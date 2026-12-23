@@ -24,5 +24,5 @@ func main() {
 	handler.Register(app)
 	app.Info(cfg.ServiceName, "1.4.0")
 
-	nitro.Ok(app.Listen(fmt.Sprintf(":%%d", cfg.Port)))
+	app.Run(fmt.Sprintf(":%%d", cfg.Port))
 }

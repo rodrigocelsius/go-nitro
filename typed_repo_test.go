@@ -54,7 +54,7 @@ func (r *phase5Repo) Delete(_ context.Context, id any) error {
 	return nil
 }
 
-func TestPhase5_TypedRepoAndCache(t *testing.T) {
+func TestFacade_TypedRepoAndCache(t *testing.T) {
 	repo := newPhase5Repo()
 	app := nitro.New()
 	app.Resource("/items", &phase5Item{}, nitro.CacheRepo(nitro.AdaptRepo(repo), time.Minute))
@@ -65,7 +65,7 @@ func TestPhase5_TypedRepoAndCache(t *testing.T) {
 	tc.AssertBodyContains(t, resp, "alpha")
 }
 
-func TestPhase5_ParseAndIDs(t *testing.T) {
+func TestFacade_ParseAndIDs(t *testing.T) {
 	app := nitro.New()
 	app.Post("/echo", func(c *nitro.Ctx) error {
 		req, err := nitro.Parse[phase5Item](c)
@@ -84,7 +84,7 @@ func TestPhase5_ParseAndIDs(t *testing.T) {
 	}
 }
 
-func TestPhase5_FastCtxIsContext(t *testing.T) {
+func TestFacade_FastCtxIsContext(t *testing.T) {
 	app := nitro.New()
 	app.Get("/ctx", func(c *nitro.Ctx) error {
 		var ctx context.Context = c

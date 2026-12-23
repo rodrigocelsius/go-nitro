@@ -460,14 +460,14 @@ func checkGoForSQL(goVersionOut string, goMod string) {
 	}
 	maj, min, ok := parseGoVersion(goVersionOut)
 	if !ok {
-		fmt.Println("  · Go version: could not parse (SQL adapters need Go 1.25+)")
+		fmt.Println("  · Go version: could not parse (SQL adapters need Go 1.26+)")
 		return
 	}
 	if maj > 1 || (maj == 1 && min >= 25) {
 		fmt.Printf("  ✓ Go %d.%d (SQL adapters require 1.25+)\n", maj, min)
 		return
 	}
-	fmt.Printf("  ✗ Go %d.%d — data/adapter/sql and pgx need Go 1.25+\n", maj, min)
+	fmt.Printf("  ✗ Go %d.%d — data/adapter/sql and pgx need Go 1.26+\n", maj, min)
 }
 
 func warnStaleTableNameGen() {

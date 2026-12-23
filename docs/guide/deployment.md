@@ -29,7 +29,7 @@ Handle `SIGINT` / `SIGTERM` — **enabled by default** on `Listen`:
 
 ```go
 app := nitro.New()
-nitro.Ok(app.Listen(":8080"))
+app.Run()
 ```
 
 Disable: `nitro.New(nitro.Config{DisableGracefulShutdown: true})`.

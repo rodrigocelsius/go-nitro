@@ -60,7 +60,7 @@ func TestPublicStack(t *testing.T) {
 	tc.AssertStatus(t, tc.Get(t, "/ok"), 200)
 }
 
-// TestPublicStack_FailsInProductionWithoutOptIn verifies V-14: booting
+// TestPublicStack_FailsInProductionWithoutOptIn: booting
 // with PublicStack (wildcard CORS) in production must fail fast (the app
 // refuses to start) unless the operator explicitly acknowledges it.
 func TestPublicStack_FailsInProductionWithoutOptIn(t *testing.T) {
@@ -98,7 +98,7 @@ func TestResource_FailsWhenNoAuthMiddlewareInProduction(t *testing.T) {
 	app := New(Config{Env: EnvProduction, DisableDefaults: true})
 	Resource(app, "/items", NewMemoryRepo[memItem]())
 	if app.Err() == nil {
-		t.Fatal("expected config error for unprotected Resource in production (V-04)")
+		t.Fatal("expected config error for unprotected Resource in production")
 	}
 }
 
@@ -188,7 +188,7 @@ func containsAll(s string, subs ...string) bool {
 	return true
 }
 
-// TestLoginSession_FreshIDAndProtectedGroup covers vuln.md V-10: the
+// TestLoginSession_FreshIDAndProtectedGroup covers: the
 // documented session pattern must issue a brand-new session ID at login
 // (never reusing a pre-login cookie) and SessionMiddleware must gate only
 // the protected group, not /login itself.

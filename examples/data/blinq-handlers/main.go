@@ -44,7 +44,7 @@ func main() {
 	app.Patch("/products/:id", store.update)
 	app.Delete("/products/:id", store.remove)
 
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }
 
 func (s *productStore) list(c *nitro.Ctx) error {

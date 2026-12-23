@@ -128,7 +128,7 @@ func TestFastCtx_Fasthttp(t *testing.T) {
 	fctx := &fasthttp.RequestCtx{}
 	fc.Reset(fctx)
 
-	if fc.Fasthttp() != fctx {
+	if fc.FasthttpCtx() != fctx {
 		t.Error("Fasthttp() should return the underlying RequestCtx")
 	}
 }
@@ -268,7 +268,7 @@ func TestFastCtx_QueryIntDefault_Present(t *testing.T) {
 	fctx.Request.SetRequestURI("/test?page=5")
 	fc.Reset(fctx)
 
-	got := fc.QueryIntDefault("page", 1)
+	got := fc.Int("page", 1)
 	if got != 5 {
 		t.Errorf("QueryIntDefault(page, 1) = %d, want 5", got)
 	}
@@ -280,7 +280,7 @@ func TestFastCtx_QueryIntDefault_Missing(t *testing.T) {
 	fctx.Request.SetRequestURI("/test")
 	fc.Reset(fctx)
 
-	got := fc.QueryIntDefault("page", 20)
+	got := fc.Int("page", 20)
 	if got != 20 {
 		t.Errorf("QueryIntDefault(page, 20) = %d, want 20 (default)", got)
 	}
@@ -292,7 +292,7 @@ func TestFastCtx_QueryIntDefault_Invalid(t *testing.T) {
 	fctx.Request.SetRequestURI("/test?page=abc")
 	fc.Reset(fctx)
 
-	got := fc.QueryIntDefault("page", 10)
+	got := fc.Int("page", 10)
 	if got != 10 {
 		t.Errorf("QueryIntDefault(page, 10) = %d, want 10 (default for invalid)", got)
 	}
@@ -306,7 +306,7 @@ func TestFastCtx_QueryFloat64_Present(t *testing.T) {
 	fctx.Request.SetRequestURI("/test?price=19.99")
 	fc.Reset(fctx)
 
-	got, err := fc.QueryFloat64("price")
+	got, err := fc.FloatE("price")
 	if err != nil {
 		t.Fatalf("QueryFloat64 error: %v", err)
 	}
@@ -321,12 +321,8 @@ func TestFastCtx_QueryFloat64_Missing(t *testing.T) {
 	fctx.Request.SetRequestURI("/test")
 	fc.Reset(fctx)
 
-	got, err := fc.QueryFloat64("price")
-	if err != nil {
-		t.Fatalf("QueryFloat64 error: %v", err)
-	}
-	if got != 0.0 {
-		t.Errorf("QueryFloat64(price) = %f, want 0.0 for missing", got)
+	if _, err := fc.FloatE("price"); err == nil {
+		t.Fatal("FloatE of a missing parameter must fail")
 	}
 }
 
@@ -336,7 +332,7 @@ func TestFastCtx_QueryFloat64_Invalid(t *testing.T) {
 	fctx.Request.SetRequestURI("/test?price=abc")
 	fc.Reset(fctx)
 
-	_, err := fc.QueryFloat64("price")
+	_, err := fc.FloatE("price")
 	if err == nil {
 		t.Error("QueryFloat64 should return error for invalid float")
 	}
@@ -350,7 +346,7 @@ func TestFastCtx_QueryFloat64Default_Present(t *testing.T) {
 	fctx.Request.SetRequestURI("/test?price=9.50")
 	fc.Reset(fctx)
 
-	got := fc.QueryFloat64Default("price", 1.0)
+	got := fc.Float("price", 1.0)
 	if got != 9.50 {
 		t.Errorf("QueryFloat64Default(price, 1.0) = %f, want 9.50", got)
 	}
@@ -362,7 +358,7 @@ func TestFastCtx_QueryFloat64Default_Missing(t *testing.T) {
 	fctx.Request.SetRequestURI("/test")
 	fc.Reset(fctx)
 
-	got := fc.QueryFloat64Default("price", 1.0)
+	got := fc.Float("price", 1.0)
 	if got != 1.0 {
 		t.Errorf("QueryFloat64Default(price, 1.0) = %f, want 1.0 (default)", got)
 	}
@@ -374,7 +370,7 @@ func TestFastCtx_QueryFloat64Default_Invalid(t *testing.T) {
 	fctx.Request.SetRequestURI("/test?price=notanumber")
 	fc.Reset(fctx)
 
-	got := fc.QueryFloat64Default("price", 2.5)
+	got := fc.Float("price", 2.5)
 	if got != 2.5 {
 		t.Errorf("QueryFloat64Default(price, 2.5) = %f, want 2.5 (default for invalid)", got)
 	}
@@ -413,7 +409,7 @@ func TestFastCtx_QueryBool_True(t *testing.T) {
 	fctx.Request.SetRequestURI("/test?verbose=true")
 	fc.Reset(fctx)
 
-	if !fc.QueryBool("verbose") {
+	if !fc.Bool("verbose") {
 		t.Error("QueryBool(verbose) = false, want true")
 	}
 }
@@ -424,7 +420,7 @@ func TestFastCtx_QueryBool_Missing(t *testing.T) {
 	fctx.Request.SetRequestURI("/test")
 	fc.Reset(fctx)
 
-	if fc.QueryBool("verbose") {
+	if fc.Bool("verbose") {
 		t.Error("QueryBool(verbose) = true, want false for missing")
 	}
 }

@@ -116,5 +116,5 @@ func main() {
 		log.Fatal(err)
 	}
 	defer q.Stop()
-	nitro.Ok(newApp(db, q).Listen(":8080"))
+	newApp(db, q).Run()
 }

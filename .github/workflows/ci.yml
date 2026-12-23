@@ -13,19 +13,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Discover every Go module in the repo (nested modules: `go test ./...` at
-  # the root does not cover them).
+  # Every Go module of the repo (`go test ./...` at the root covers only the
+  # framework). The go.mod files must be what modsync generates.
   modules:
     runs-on: ubuntu-latest
     outputs:
       list: ${{ steps.find.outputs.list }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go run ./internal/tools/modsync -check
       - id: find
         run: |
-          # Exclude the umbrella root go.mod (no packages; go test ./... exits 1).
-          list=$(find . -name go.mod -not -path './examples/*' -not -path '*/testdata/*' -not -path '*/routetestdata*' -not -path '*/proto_nested/*' \
-            -printf '%h\n' | sed 's|^\./||' | grep -vx '\.' | sort | jq -R . | jq -sc .)
+          list=$(go run ./internal/tools/modsync -list | grep -v '^examples/' | jq -R . | jq -sc .)
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
   test:
@@ -118,8 +120,7 @@ jobs:
       - name: staticcheck (all modules)
         run: |
           fail=0
-          for m in $(find . -name go.mod -not -path './examples/*' -not -path '*/testdata/*' -not -path '*/routetestdata*' -not -path '*/proto_nested/*' \
-            -printf '%h\n' | sed 's|^\./||' | grep -vx '\.'); do
+          for m in $(go run ./internal/tools/modsync -list | grep -v '^examples/'); do
             echo "== $m"; (cd "$m" && staticcheck -tests=false -checks "all,-U1000,-SA1019,-ST1000,-ST1003,-ST1005,-ST1016,-ST1020,-ST1021,-ST1022,-ST1023" ./...) || fail=1
           done
           exit $fail
@@ -134,9 +135,7 @@ jobs:
       - run: go install golang.org/x/vuln/cmd/govulncheck@latest
       - name: govulncheck (all modules)
         run: |
-          # Same exclusions as `modules`: fixtures are parsed as AST, not built.
-          for m in $(find . -name go.mod -not -path './examples/*' -not -path '*/testdata/*' -not -path '*/routetestdata*' -not -path '*/proto_nested/*' \
-            -printf '%h\n' | sed 's|^\./||' | grep -vx '\.'); do
+          for m in $(go run ./internal/tools/modsync -list | grep -v '^examples/'); do
             echo "== $m"; (cd "$m" && govulncheck ./...) || exit 1
           done
 
@@ -169,7 +168,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: pkg/go.mod
+          go-version-file: go.mod
       - name: start brokers
         run: docker compose -f adapters/kafka/testdata/docker-compose.yml up -d --wait
       - name: kafka adapter
@@ -178,7 +177,6 @@ jobs:
           KAFKA_TEST_BROKERS: localhost:9092
         run: go test -race -count=1 ./...
       - name: QueueFromEnv end to end
-        working-directory: pkg
         env:
           NITRO_QUEUE_E2E_NATS: nats://localhost:4222
           NITRO_QUEUE_E2E_KAFKA: localhost:9092
@@ -196,7 +194,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [identity, identity/saml, notify, webhooks, billing]
+        module: [core, modules/identity, modules/identity/saml, modules/notify, modules/webhooks, modules/billing, modules/storage]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -219,7 +217,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: fuzz-${{ matrix.module }}
+          name: fuzz-${{ strategy.job-index }}
           path: ${{ matrix.module }}/**/testdata/fuzz/
 
   # Secrets in the whole history; reviewed fixtures are in .gitleaksignore.
@@ -246,7 +244,7 @@ jobs:
           go-version: stable
       - name: fuzz (30s per target)
         run: |
-          for m in $(grep -rl --include=*_test.go 'func Fuzz' . | grep -vE '^\./(identity|notify|webhooks|billing)/' | xargs -n1 dirname | sort -u); do
+          for m in $(grep -rl --include=*_test.go 'func Fuzz' . | grep -vE '^\./(core|modules)/' | xargs -n1 dirname | sort -u); do
             for f in $(grep -h --include=*_test.go -o 'func Fuzz[A-Za-z0-9_]*' $m/*_test.go | awk '{print $2}'); do
               echo "== $m $f"; (cd $m && go test -run '^$' -fuzz "^$f\$" -fuzztime 30s -fuzzminimizetime 5s .) || exit 1
             done

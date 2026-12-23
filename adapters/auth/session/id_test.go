@@ -22,7 +22,7 @@ func TestNewID_UniqueAndSufficientEntropy(t *testing.T) {
 	}
 }
 
-// TestMemoryStore_Create_AutoGeneratesSecureID covers vuln.md V-09: an
+// TestMemoryStore_Create_AutoGeneratesSecureID covers: an
 // application that forgets to set Session.ID must not end up with an
 // empty/predictable identifier.
 func TestMemoryStore_Create_AutoGeneratesSecureID(t *testing.T) {

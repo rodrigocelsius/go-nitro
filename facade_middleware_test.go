@@ -8,7 +8,7 @@ import (
 	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
-func TestPhase4_Parse(t *testing.T) {
+func TestFacade_Parse(t *testing.T) {
 	app := nitro.New()
 	app.Post("/login", func(c *nitro.Ctx) error {
 		req, err := nitro.Parse[struct {
@@ -38,7 +38,7 @@ func TestPhase4_Parse(t *testing.T) {
 	}
 }
 
-func TestPhase4_Err(t *testing.T) {
+func TestFacade_Err(t *testing.T) {
 	app := nitro.New()
 	app.Get("/err", func(c *nitro.Ctx) error {
 		return nitro.Err(400, "INVALID_EMAIL", "campo email é obrigatório")
@@ -74,7 +74,7 @@ func TestPhase4_Err(t *testing.T) {
 	}
 }
 
-func TestPhase4_IPWhiteList(t *testing.T) {
+func TestFacade_IPWhiteList(t *testing.T) {
 	app := nitro.New()
 	app.Use(nitro.IPWhiteList("127.0.0.1"))
 	app.Get("/", func(c *nitro.Ctx) error {
@@ -91,7 +91,7 @@ func TestPhase4_IPWhiteList(t *testing.T) {
 	}
 }
 
-func TestPhase4_Dashboard(t *testing.T) {
+func TestFacade_Dashboard(t *testing.T) {
 	app := nitro.New(nitro.Config{Env: nitro.EnvDevelopment})
 	app.Dashboard("/admin/nitro")
 	app.Get("/api/ping", func(c *nitro.Ctx) error {
@@ -118,7 +118,7 @@ func TestPhase4_Dashboard(t *testing.T) {
 	}
 }
 
-func TestPhase4_Prometheus(t *testing.T) {
+func TestFacade_Prometheus(t *testing.T) {
 	app := nitro.New()
 	app.Prometheus()
 	app.Get("/hello", func(c *nitro.Ctx) error {
@@ -143,7 +143,7 @@ func TestPhase4_Prometheus(t *testing.T) {
 	}
 }
 
-func TestPhase4_Logger(t *testing.T) {
+func TestFacade_Logger(t *testing.T) {
 	app := nitro.New()
 	app.Logger(nitro.LoggerConfig{Format: "json", SkipRoutes: []string{"/health"}})
 	app.Get("/ping", func(c *nitro.Ctx) error {
@@ -159,7 +159,7 @@ func TestPhase4_Logger(t *testing.T) {
 	}
 }
 
-func TestPhase4_NewWSHub(t *testing.T) {
+func TestFacade_NewWSHub(t *testing.T) {
 	hub := nitro.NewWSHub()
 	if hub == nil {
 		t.Fatal("NewWSHub returned nil")
@@ -168,7 +168,7 @@ func TestPhase4_NewWSHub(t *testing.T) {
 }
 
 // Production default is secure: the dashboard cannot be registered bare.
-func TestPhase4_DashboardProductionRequiresMiddleware(t *testing.T) {
+func TestFacade_DashboardProductionRequiresMiddleware(t *testing.T) {
 	app := nitro.New(nitro.Config{Env: nitro.EnvProduction})
 	app.Dashboard("/admin/nitro")
 	if app.Err() == nil {
@@ -176,7 +176,7 @@ func TestPhase4_DashboardProductionRequiresMiddleware(t *testing.T) {
 	}
 }
 
-func TestPhase4_DashboardProductionGuarded(t *testing.T) {
+func TestFacade_DashboardProductionGuarded(t *testing.T) {
 	app := nitro.New(nitro.Config{Env: nitro.EnvProduction})
 	app.Dashboard("/admin/nitro", nitro.IPWhiteList("10.9.9.9"))
 	resp, err := app.Test("GET", "/admin/nitro/api/dashboard", nil)

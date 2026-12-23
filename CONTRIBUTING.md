@@ -37,7 +37,7 @@ Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ### Prerequisites
 
-- Go 1.25 or higher
+- Go 1.26 or higher
 - Git
 
 ### Clone and Setup
@@ -45,31 +45,30 @@ Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 ```bash
 git clone https://github.com/rodrigocelsius/go-nitro.git
 cd go-nitro
-make test-pkg
+make test
 ```
 
 ### Run Tests
 
-This repository is **multi-module**. `go test ./...` from the **repo root does not work**. Each of `pkg/`, `cmd/nitrogen/`, `blinq/`, `adapters/fasthttp/`, … has its own `go.mod`. Use the root Makefile (same as CI):
+This repository is **multi-module**: `go test ./...` at the root covers only the framework package. Every other
+directory with a `go.mod` is tested from inside it.
 
 ```bash
-make test          # pkg + CLI + blinq + fasthttp + pgx adapter
-make test-pkg
-make test-cli
-make test-blinq
-make test-http
+make test          # framework, core, CLI, blinq, fasthttp
+make test-all      # every module, examples included
+make mods-check    # go.mod requires/replaces are up to date (CI runs it too)
 
-# inside a single module
-cd pkg && go test ./...
-cd adapters/fasthttp && go test ./...
-cd pkg && go test -cover ./...
+cd modules/identity && go test ./...
 ```
+
+The `require` and `replace` lines between the modules are generated. After adding a module or an import of
+another module, run `make mods`; never edit those lines by hand.
 
 ### Run Benchmarks
 
 ```bash
-cd bench
-go test -bench=. -benchmem -count=3
+cd benchmarks
+./run.sh 5s 64      # against Fiber and net/http; needs taskset
 ```
 
 ## Code Style
@@ -97,34 +96,33 @@ go test -bench=. -benchmem -count=3
 
 ## Project Structure
 
+```text
+*.go                 # Public API: import "github.com/rodrigocelsius/go-nitro/v3"
+core/                # domain, ports, usecases, queue, scheduler, uuid… (standard library only)
+adapters/            # fasthttp, auth, cache, otel, amqp / nats / kafka, ratelimit
+data/                # Gateway + sql and pgx adapters
+blinq/               # Typed query DSL + providers
+modules/             # Optional features: identity, notify, webhooks, billing, storage
+codegen/             # Generators used by the CLI
+cmd/nitrogen/        # CLI
+examples/            # basics, auth, data, resource, messaging, modules, apps
+docs/                # Guides (English + docs/pt), API, security, AI playbook
 ```
-go-nitro/
-├── pkg/                 # Public facade (import github.com/rodrigocelsius/go-nitro/v3)
-├── domain/              # Core types (zero dependencies)
-├── ports/               # Interfaces
-├── usecases/            # Framework logic
-├── adapters/            # fasthttp, auth, cache, otel, …
-├── data/                # Gateway, repository, pgx
-├── blinq/               # Typed DSL
-├── codegen/             # Code generation
-├── cmd/nitrogen/        # CLI
-├── examples/            # Index + v1/ recipes
-└── docs/                # English canonical + docs/pt/
-```
+
+The dependency rule and the reasons behind it are in [architecture](docs/guide/architecture.md).
 
 ### Adding New Features
 
-1. **Domain layer**: Add types to `domain/` (no external dependencies)
-2. **Ports**: Define interfaces in `ports/`
-3. **Usecases**: Implement business logic in `usecases/`
-4. **Adapters**: Create concrete implementations in `adapters/`
-5. **Facade**: Export via `pkg/nitro.go`
+1. **Types** in `core/domain`, **interfaces** in `core/ports`, **logic** in `core/usecases` (standard library only)
+2. **Implementation** of a port in `adapters/`, as its own module when it brings a dependency
+3. **Public API** in the root package, with a doc comment and a test
+4. A whole optional feature (own tables, routes, installer) goes in `modules/`
 
 ### Adding Middleware
 
 1. Create a new file in `adapters/fasthttp/`
 2. Implement the middleware function
-3. Add to `pkg/nitro.go` as a public function
+3. Add to `nitro.go` as a public function
 4. Add tests
 5. Update documentation
 
@@ -221,10 +219,7 @@ Include:
 
 ## Release Process
 
-1. Update version in relevant files
-2. Update CHANGELOG.md
-3. Create a release tag
-4. Publish release notes
+See [RELEASING.md](RELEASING.md).
 
 ## Questions?
 

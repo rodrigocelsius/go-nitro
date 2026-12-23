@@ -11,7 +11,7 @@ import (
 	"github.com/valyala/fasthttp"
 )
 
-// TestFileHeader_SafeFilename covers V-19: a client-supplied Filename is
+// TestFileHeader_SafeFilename: a client-supplied Filename is
 // untrusted and must never be used verbatim to build a destination path —
 // SafeFilename() strips directory components/traversal sequences down to
 // a bare file name.
@@ -37,7 +37,7 @@ func TestFileHeader_SafeFilename(t *testing.T) {
 	}
 }
 
-// TestDetectFileType covers V-18: content type must be sniffed from magic
+// TestDetectFileType: content type must be sniffed from magic
 // bytes, not trusted from the client-supplied filename/Content-Type.
 func TestDetectFileType(t *testing.T) {
 	png := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0}
@@ -78,7 +78,7 @@ func buildMultipartRequest(t *testing.T, field, filename string, content []byte)
 	return ctx
 }
 
-// TestFormFile_MaxSize covers V-35: FormFile/FormFiles had no way to cap
+// TestFormFile_MaxSize: FormFile/FormFiles had no way to cap
 // an individual file's size — only the overall request body limit
 // applied — so io.ReadAll would buffer an entire large field in memory
 // per upload. An explicit maxSize must reject oversized files with

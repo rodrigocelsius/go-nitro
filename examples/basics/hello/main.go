@@ -1,4 +1,4 @@
-// Basic example — Nitro v1 syntax.
+// Basic example — Nitro syntax.
 //
 // Demonstrates: routing, JSON responses, error handling, groups, middleware.
 //
@@ -51,7 +51,7 @@ func main() {
 		return nil
 	})
 
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }
 
 func getUser(c *nitro.Ctx) error {

@@ -325,7 +325,7 @@ Eventos: `registered`, `email_verified`, `login_succeeded`, `login_failed` (com 
 
 ## Migrando de `AuthRoutes`
 
-O `nitro.AuthRoutes` (cadastro, login, refresh e logout sobre um `UserLookup`/`UserCreator`) continua
+O `app.AuthRoutes` (cadastro, login, refresh e logout sobre um `UserLookup`/`UserCreator`) continua
 funcionando; o `identity` o substitui quando o app precisa de verificação, recuperação, sessões, MFA ou papéis que
 mudam sem novo login.
 

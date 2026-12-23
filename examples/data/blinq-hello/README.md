@@ -26,4 +26,4 @@ curl -X POST http://localhost:8080/hellos -d '{"message":"world"}'
 curl http://localhost:8080/hellos
 ```
 
-Next: [`../db-blinq`](../blinq/) (filters) · [`../db-blinq-handlers`](../blinq-handlers/) (DSL).
+Next: [`data/blinq`](../blinq/) (filters) · [`data/blinq-handlers`](../blinq-handlers/) (DSL).

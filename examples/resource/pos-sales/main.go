@@ -32,5 +32,5 @@ func main() {
 
 	app := nitro.New()
 	Routes(app, db)
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }

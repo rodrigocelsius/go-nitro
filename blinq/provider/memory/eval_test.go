@@ -65,7 +65,7 @@ func TestJSONContainsAndPath(t *testing.T) {
 	}
 }
 
-// TestContains_EscapedWildcardsMatchLiterally covers V-34: Contains'
+// TestContains_EscapedWildcardsMatchLiterally: Contains'
 // backslash-escaped "%"/"_" must match the literal characters in the
 // in-memory provider too, not act as wildcards.
 func TestContains_EscapedWildcardsMatchLiterally(t *testing.T) {

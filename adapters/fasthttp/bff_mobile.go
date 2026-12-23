@@ -131,7 +131,7 @@ func MobileBFFLoginHandler(auth *usecases.AuthUseCase, cfg MobileBFFConfig) doma
 			Device   domain.DeviceInfo `json:"device"`
 		}
 
-		if err := fc.BindJSON(&req); err != nil {
+		if err := fc.BodyJSON(&req); err != nil {
 			return domain.NewBadRequest("invalid request")
 		}
 
@@ -172,7 +172,7 @@ func MobileBFFRegisterHandler(auth *usecases.AuthUseCase, cfg MobileBFFConfig) d
 			Device   domain.DeviceInfo `json:"device"`
 		}
 
-		if err := fc.BindJSON(&req); err != nil {
+		if err := fc.BodyJSON(&req); err != nil {
 			return domain.NewBadRequest("invalid request")
 		}
 
@@ -210,7 +210,7 @@ func MobileBFFRefreshHandler(auth *usecases.AuthUseCase, cfg MobileBFFConfig) do
 			DeviceID     string `json:"device_id"`
 		}
 
-		if err := fc.BindJSON(&req); err != nil {
+		if err := fc.BodyJSON(&req); err != nil {
 			return domain.NewBadRequest("invalid request")
 		}
 
@@ -251,7 +251,7 @@ func MobileBFFLogoutHandler(auth *usecases.AuthUseCase, cfg MobileBFFConfig) dom
 			RefreshToken string `json:"refresh_token"`
 			DeviceID     string `json:"device_id"`
 		}
-		_ = fc.BindJSON(&req) // Ignore error, fields are optional
+		_ = fc.BodyJSON(&req) // Ignore error, fields are optional
 
 		if req.RefreshToken != "" {
 			_ = auth.Logout(c.Context(), req.RefreshToken)

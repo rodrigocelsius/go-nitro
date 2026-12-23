@@ -37,7 +37,7 @@ go run ./cmd/server
 # optional: go run ./cmd/seed
 ```
 
-Requires **Go 1.25+** (pgx v5.10 toolchain).
+Requires **Go 1.26+** (pgx v5.10 toolchain).
 
 ```bash
 curl -s -X POST localhost:8080/products -H 'Content-Type: application/json' \

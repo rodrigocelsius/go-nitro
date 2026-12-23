@@ -1,6 +1,8 @@
 # Business Resource (Commands, Queries, Rules)
 
-Nitro **2.0** extends `ResourceConfig` with business operations while keeping `app.Resource` CRUD unchanged.
+**Language:** [English](business-resource.md) · [Português](../pt/guide/business-resource.md)
+
+`ResourceConfig` adds business operations to the CRUD of `app.Resource`.
 
 ## When to use what
 
@@ -58,9 +60,9 @@ tell "not yours" from "does not exist":
 ```go
 app.Resource(&model.Order{}, store, &nitro.ResourceConfig{
     Middleware: []nitro.Handler{nitro.JWTMiddleware(auth.Provider())},
-    OwnerCheck: func(c *domain.Ctx, entity any) bool {
-        return entity.(*model.Order).UserID == c.UserID()
-    },
+    OwnerCheck: nitro.Owner(func(c *nitro.Ctx, o *model.Order) bool {
+        return o.UserID == c.UserID()
+    }),
 })
 ```
 
@@ -79,12 +81,15 @@ The framework infers route shape and JSON body from the function:
 | `func(ctx, id string) (T, error)` | `POST /:id/{name}` | no |
 | `func(ctx, id string, in Input) (T, error)` | `POST /:id/{name}` | yes |
 
+A function with any other signature is a configuration error: `Listen` / `app.Run` report it at startup.
+
 Put logic in `internal/usecase/order` (one file per operation, e.g. `place.go`, `submit.go`). Each function is bound to its dependency at registration time, e.g. `order.Submit(repo)`.
 
 ## Rules and Roles
 
 - **`Rules`**: `func(*T) error` — run after load by `:id`, before the command handler.
-- **`.When(fn).Roles("manager")`**: when `fn(entity)` is true, JWT must include `manager` in `claims.Roles`. Requires `nitro.JWTMiddleware(auth.Provider())` on `ResourceConfig.Middleware` (or a parent `Group`) so `claims.Roles` reaches the request context.
+- **`.Roles("manager")`**: the caller must have one of the roles, on commands with and without `:id`; otherwise `403`.
+- **`.When(fn).Roles("manager")`** (commands with `:id`): when `fn(entity)` is true, JWT must include `manager` in `claims.Roles`. Requires `nitro.JWTMiddleware(auth.Provider())` on `ResourceConfig.Middleware` (or a parent `Group`) so `claims.Roles` reaches the request context.
 
 ## Queries
 

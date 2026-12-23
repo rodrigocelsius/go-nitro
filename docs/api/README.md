@@ -26,7 +26,6 @@ app := nitro.New()
 | Method | Description |
 |--------|-------------|
 | `app.Get(path, handler, ...mw)` | Register GET route |
-| `app.GetDomain(path, handler, ...mw)` | GET without wrapHandler (`AsCtx` in the handler) |
 | `app.Post(path, handler, ...mw)` | Register POST route |
 | `app.PostDomain` / `PutDomain` / `PatchDomain` / `DeleteDomain` | Same without wrap |
 | `app.Put(path, handler, ...mw)` | Register PUT route |

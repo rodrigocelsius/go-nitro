@@ -6,7 +6,7 @@ import (
 	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
-// OpenStore opens a pool + Store[T] (Phase 9 shortcut).
+// OpenStore opens a pool + Store[T].
 //
 //	store, pool, err := pgx.OpenStore[Product](ctx, dsn, "products")
 //	defer pool.Close()

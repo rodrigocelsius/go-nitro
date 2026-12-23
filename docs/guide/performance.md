@@ -1,5 +1,7 @@
 # Performance notes
 
+**Language:** [English](performance.md) · [Português](../pt/guide/performance.md)
+
 Reproduce with `benchmarks/run.sh` (see [`benchmarks/README.md`](../../benchmarks/README.md)); in-process: `go test -bench Perf -benchmem ./adapters/fasthttp`.
 
 - **Core is Fiber-class.** With request-id and security headers disabled (`DisableRequestID`, `Security.DisableHeaders`) a request costs ~265 ns and 0 allocations in-process.

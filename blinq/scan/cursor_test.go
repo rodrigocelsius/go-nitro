@@ -112,7 +112,7 @@ func TestToSnakeCase_ASCII(t *testing.T) {
 }
 
 // TestToSnakeCase_GoldenVectors mirrors the same acronym/compound-name cases
-// asserted in codegen/data/naming_test.go and usecases/transform/transform_test.go.
+// asserted in codegen/data/naming_test.go and core/usecases/transform/transform_test.go.
 // This is the "no db/json tag" default naming used across the framework
 // (db columns, JSON keys, BLinq metamodel): keep the three implementations
 // in sync by running the same table wherever a copy of the algorithm lives.

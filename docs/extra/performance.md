@@ -164,26 +164,6 @@ if len(body) > 1<<20 { // 1MB limit
 }
 ```
 
-## Compiled Router
-
-For maximum routing performance, use the compiled router (code-generated):
-
-```go
-//go:build ignore
-
-package main
-
-import (
-    "github.com/rodrigocelsius/go-nitro/codegen/router/v3"
-)
-
-func main() {
-    router.Generate("routes.json", "router_gen.go")
-}
-```
-
-The compiled router replaces the runtime tree lookup with a direct function dispatch, eliminating the overhead of dynamic route matching.
-
 ## Production Configuration
 
 ```go
@@ -196,10 +176,9 @@ app := nitro.New(nitro.Config{
 })
 
 app.Use(nitro.RateLimit(1000, time.Minute))
-app.Use(nitro.TimeoutMiddleware(10 * time.Second))
-app.UsePost(nitro.CompressMiddleware())
+app.Timeout(10 * time.Second).Compress()
 
-app.Listen(":8080")
+app.Run()
 ```
 
 ## Monitoring
@@ -213,14 +192,10 @@ app.Use(otel.TracingMiddleware(tracer))
 app.Use(otel.MetricsMiddleware(meter))
 ```
 
-### Structured Logging
+### Logs
 
 ```go
-import "github.com/rodrigocelsius/go-nitro/adapters/log/v3"
-
-app.Use(log.LoggingMiddleware(logger))
-app.Use(log.RequestLogger())
-app.UsePost(log.RequestLoggerPost())
+app.Logger(nitro.LoggerConfig{Format: "json", Async: true}) // or NITRO_LOG_FORMAT=json
 ```
 
 ## Profiling

@@ -125,7 +125,7 @@ func WebBFFLoginHandler(auth *usecases.AuthUseCase, cfg WebBFFConfig) domain.Han
 			Password string `json:"password"`
 		}
 
-		if err := fc.BindJSON(&req); err != nil {
+		if err := fc.BodyJSON(&req); err != nil {
 			return domain.NewBadRequest("invalid request")
 		}
 
@@ -157,7 +157,7 @@ func WebBFFRegisterHandler(auth *usecases.AuthUseCase, cfg WebBFFConfig) domain.
 			Name     string `json:"name"`
 		}
 
-		if err := fc.BindJSON(&req); err != nil {
+		if err := fc.BodyJSON(&req); err != nil {
 			return domain.NewBadRequest("invalid request")
 		}
 

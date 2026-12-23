@@ -18,7 +18,7 @@
 //
 // Layers:
 //   - builtins: NewValidator() (email, uuid, min, e164, …)
-//   - locale docs: usecases/validator/br via nitro.RegisterBRValidators (opt-in)
+//   - locale docs: core/usecases/validator/br via nitro.RegisterBRValidators (opt-in)
 //   - app domain: v.Register("sku", …) in the application, not this package
 package validator
 

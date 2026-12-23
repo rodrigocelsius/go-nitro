@@ -1,4 +1,4 @@
-// Auth example — Nitro v1 syntax.
+// Auth example — Nitro syntax.
 //
 // Demonstrates: NewAuth + AuthRoutes + Claims/UserID + Defaults.
 //
@@ -45,7 +45,7 @@ func main() {
 		return c.OK(nitro.Map{"message": "admin dashboard", "user_id": c.UserID()})
 	})
 
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }
 
 func profileHandler(c *nitro.Ctx) error {

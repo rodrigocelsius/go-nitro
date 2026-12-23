@@ -81,5 +81,5 @@ func main() {
 	if err := db.MigrateFS(ctx, migrations); err != nil {
 		log.Fatal(err)
 	}
-	nitro.Ok(newApp(db, cacheFromEnv()).Listen(":8080"))
+	newApp(db, cacheFromEnv()).Run()
 }

@@ -3,12 +3,12 @@ package main
 import (
 	"context"
 
-	nitrobilling "github.com/rodrigocelsius/go-nitro/modules/billing/v3"
 	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	nitrobilling "github.com/rodrigocelsius/go-nitro/modules/billing/v3"
 	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
 	nitronotify "github.com/rodrigocelsius/go-nitro/modules/notify/v3"
-	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	nitrowh "github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"github.com/rodrigocelsius/go-nitro/examples/apps/saas/v3/internal/auth"
 	"github.com/rodrigocelsius/go-nitro/examples/apps/saas/v3/internal/billing"

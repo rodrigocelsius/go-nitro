@@ -17,7 +17,7 @@ func TestBillingRouteTable(t *testing.T) {
 	for file, want := range map[string][][2]string{"routes.go": billingRoutes, "admin.go": billingAdminRoutes} {
 		b, err := os.ReadFile(filepath.Join("..", "..", "modules", "billing", file))
 		if err != nil {
-			t.Skipf("billing sources not found: %v", err)
+			t.Fatalf("billing sources not found: %v", err)
 		}
 		var got [][2]string
 		for _, m := range re.FindAllStringSubmatch(string(b), -1) {
@@ -43,10 +43,7 @@ func TestE2E_InstallBilling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nitroRoot := filepath.Clean(filepath.Join(cwd, "../.."))
-	if _, err := os.Stat(filepath.Join(nitroRoot, "billing", "go.mod")); err != nil {
-		t.Skip("cannot locate the go-nitro checkout for --nitro-path")
-	}
+	nitroRoot := checkoutRoot(t, cwd)
 	for _, c := range []struct {
 		name, provider string
 		full           bool

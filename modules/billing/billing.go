@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/modules/billing/v3/domain"
 	nitrodomain "github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	"github.com/rodrigocelsius/go-nitro/modules/billing/v3/domain"
 	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 

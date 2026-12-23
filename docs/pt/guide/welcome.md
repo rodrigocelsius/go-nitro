@@ -6,13 +6,13 @@ Nitro é um framework web Go de alta performance, construído sobre [fasthttp](h
 
 ## Instalação
 
-Requer **Go 1.25+**.
+Requer **Go 1.26+**.
 
 ```bash
 go get github.com/rodrigocelsius/go-nitro/v3
 ```
 
-Os módulos Go têm paths como `github.com/rodrigocelsius/go-nitro/v3` (cada módulo termina em `/v2`). O código-fonte e as issues ficam em [github.com/rodrigocelsius/go-nitro](https://github.com/rodrigocelsius/go-nitro) (`git clone https://github.com/rodrigocelsius/go-nitro.git`).
+Os módulos Go têm paths como `github.com/rodrigocelsius/go-nitro/v3` (cada módulo termina em `/v3`). O código-fonte e as issues ficam em [github.com/rodrigocelsius/go-nitro](https://github.com/rodrigocelsius/go-nitro) (`git clone https://github.com/rodrigocelsius/go-nitro.git`).
 
 ## Hello, World
 
@@ -28,7 +28,7 @@ func main() {
     app.Get("/", func(c *nitro.Ctx) error {
         return c.OK(nitro.Map{"message": "Hello, Nitro!"})
     })
-    nitro.Ok(app.Listen(":8080"))
+    app.Run()
 }
 ```
 
@@ -42,7 +42,7 @@ go run main.go
 - `app.Get("/", …)` — registra handler
 - `app.Listen(":8080")` — graceful shutdown (SIGINT/SIGTERM)
 
-**Regra v1:** respostas no context — `c.OK`, `c.Created`, `c.Text`. Ver [filosofia](philosophy.md).
+**Regra:** respostas no context — `c.OK`, `c.Created`, `c.Text`. Ver [filosofia](philosophy.md).
 
 ## Monte sua primeira app
 
@@ -102,4 +102,4 @@ Valores de `c.Param` / `c.Query` vivem no pool — use só dentro do handler.
 - [Índice do guia](README.md)
 - [Request](request.md) · [Responses](responses.md) · [Recipes](recipes.md)
 - [BLinq](blinq.md) · [Camada de dados](data-layer.md)
-- [Playbook de IA](../ai/PLAYBOOK.md)
+- [Playbook de IA](../../ai/PLAYBOOK.md)

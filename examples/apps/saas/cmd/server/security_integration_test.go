@@ -96,7 +96,7 @@ func TestResetTokenThroughNotify(t *testing.T) {
 			for _, m := range e.mails(a.email) {
 				if strings.Contains(m.Text, "reset") || strings.Contains(m.Subject, "eset") {
 					if mm := tokenRE.FindStringSubmatch(m.Text); mm != nil {
-						tok = mm[1]
+						tok = mm[2]
 					}
 				}
 			}

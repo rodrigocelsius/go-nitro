@@ -9,7 +9,7 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// TestStore_RevokeAndRevoked covers V-26: a Redis-backed
+// TestStore_RevokeAndRevoked: a Redis-backed
 // RevocationStore lets jwt.Provider share revocations across replicas,
 // unlike the in-process default.
 func TestStore_RevokeAndRevoked(t *testing.T) {

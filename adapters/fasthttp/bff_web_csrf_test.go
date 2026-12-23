@@ -3,7 +3,7 @@ package fasthttp
 import "testing"
 
 // TestOriginTrusted_RejectsPrefixBypass covers the CSRF origin-check bypass
-// fixed in vuln.md (V-07): strings.HasPrefix let an attacker-registered
+// fixed in: strings.HasPrefix let an attacker-registered
 // domain like "https://app.example.com.evil.com" pass a trusted entry of
 // "https://app.example.com", defeating the primary CSRF defense of the
 // Web BFF (CWE-346, origin validation error).
@@ -29,7 +29,7 @@ func TestOriginTrusted_RejectsPrefixBypass(t *testing.T) {
 	}
 }
 
-// TestPathMatchesIgnorePrefix_RequiresSegmentBoundary covers V-16:
+// TestPathMatchesIgnorePrefix_RequiresSegmentBoundary:
 // CSRFConfig.IgnorePaths previously used strings.HasPrefix without a
 // segment boundary, so an entry of "/webhooks" also exempted an unrelated
 // sibling path like "/webhooks-admin/delete-all" from CSRF protection.

@@ -1,5 +1,7 @@
 # Typed handlers, deprecation and Problem Details
 
+**Language:** [English](typed-handlers.md) · [Português](../pt/guide/typed-handlers.md)
+
 ## `nitro.Handle` — typed in/out
 
 ```go

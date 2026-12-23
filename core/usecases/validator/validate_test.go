@@ -173,7 +173,7 @@ func TestValidateStruct_Combined(t *testing.T) {
 
 func BenchmarkValidateStruct(b *testing.B) {
 	// Pre-cache baseline (~Jul/2026, AMD Ryzen 7 8700G): ~1470 ns/op, 696 B/op, 29 allocs/op.
-	// Phase 8 goal: do not regress >10% vs this baseline after type-meta cache.
+	// Goal: do not regress >10% vs this baseline after type-meta cache.
 	// Ver docs/extra/benchmarks.md § Validation.
 	type User struct {
 		Name   string `validate:"required,min=3,max=50"`

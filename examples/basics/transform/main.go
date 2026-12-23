@@ -22,5 +22,5 @@ func main() {
 		return c.Created(in)
 	})
 
-	nitro.Ok(app.Listen(":8080"))
+	app.Run()
 }

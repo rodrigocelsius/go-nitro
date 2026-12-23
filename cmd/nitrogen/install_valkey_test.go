@@ -32,7 +32,7 @@ func main() {
 	app := nitro.New(nitro.Config{})
 	_ = db
 ` + legacyRedisBlock + `
-	nitro.Ok(app.Listen(fmt.Sprintf(":%d", 8080)))
+	app.Run(fmt.Sprintf(":%d", 8080))
 }
 `
 

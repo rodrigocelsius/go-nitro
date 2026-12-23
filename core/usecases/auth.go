@@ -44,7 +44,7 @@ func (a *AuthUseCase) Claims(ctx context.Context, accessToken string) (*domain.C
 // used only to burn roughly the same CPU time as a real Verify call when
 // no user was found — see the timing-attack note in Login below. Never
 // matches any real password.
-const dummyPasswordHash = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
+const dummyPasswordHash = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy" // #nosec G101 -- not a credential: compared when the user does not exist
 
 // Login authenticates a user and returns tokens.
 func (a *AuthUseCase) Login(ctx context.Context, email, password string) (*domain.TokenPair, error) {

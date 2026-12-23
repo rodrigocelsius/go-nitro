@@ -3,8 +3,8 @@ package pgx_test
 import (
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
 	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	"github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
 )
 
 type item struct {

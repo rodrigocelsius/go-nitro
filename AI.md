@@ -22,4 +22,4 @@ The contract is [`AGENTS.md`](AGENTS.md); recipes are in [`docs/ai/PLAYBOOK.en.m
 - [ ] Migrations via `migrate:make`
 - [ ] No hand-made folder trees the CLI already generates
 
-Examples: `examples/apps/cli-shop` (CLI output), `examples/basics/conventions`, `examples/apps/cleanarch-blinq`, `blinq-hello`, `identity`, `webhooks`, `notify`, `billing`, `auth`, `resource-tenant-scoped`. CLI: [`docs/guide/cli.md`](docs/guide/cli.md).
+Examples: `examples/apps/cli-shop` (CLI output), `examples/basics/conventions`, `examples/apps/cleanarch-blinq`, `examples/data/blinq-hello`, `examples/modules/*`, `examples/auth/jwt`, `examples/resource/tenant-scoped`. CLI: [`docs/guide/cli.md`](docs/guide/cli.md).

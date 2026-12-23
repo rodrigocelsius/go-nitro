@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// GenerateController generates a Resource mount helper (Nitro v1 CoC).
+// GenerateController generates a Resource mount helper (Nitro CoC).
 func GenerateController(cfg ControllerConfig) string {
 	var b strings.Builder
 
