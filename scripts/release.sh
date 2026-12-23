@@ -66,7 +66,7 @@ done
 for d in "${CLIS[@]}"; do
   [[ -f "$d/go.mod" ]] || continue
   if [[ "$PUSH" == "--push" ]]; then
-    (cd "$d" && GOWORK=off GOPROXY=direct GONOSUMDB=github.com/rodrigocelsius/go-nitro GOFLAGS=-mod=mod go mod tidy)
+    (cd "$d" && GOWORK=off GOPRIVATE=github.com/rodrigocelsius/go-nitro GOFLAGS=-mod=mod go mod tidy)
     if [[ -n "$(git status --porcelain "$d")" ]]; then
       git add "$d/go.mod" "$d/go.sum"
       git commit -m "chore(release): pin $d dependencies to $VERSION"
