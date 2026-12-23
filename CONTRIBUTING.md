@@ -37,7 +37,7 @@ Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ### Prerequisites
 
-- Go 1.26 or higher
+- Go 1.27 or higher
 - Git
 
 ### Clone and Setup

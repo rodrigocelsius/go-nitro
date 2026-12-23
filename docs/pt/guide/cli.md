@@ -134,7 +134,7 @@ Não use `make:migration` (removido).
 | `routes` | Lista rotas |
 | `openapi` | Grava `openapi.json` a partir do scan estático (`--bearer`, `-o`) |
 | `test` / `cover` | Testes e coverage |
-| `doctor` | Go/git + layout + regras IA; Go 1.26+ com SQL; avisa `*_tablename_gen.go` |
+| `doctor` | Go/git + layout + regras IA; Go 1.27+; avisa `*_tablename_gen.go` |
 | `doctor --db` | Ping via `sqladapter.OpenEnv` |
 | `seed` | Executa `cmd/seed` (gera a partir de `Seed*` se faltar) |
 | `audit` / `security` / `stress` / `profile` | Ops |

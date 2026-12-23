@@ -4,7 +4,7 @@
 
 You are generating or changing code in **Nitro** (`github.com/rodrigocelsius/go-nitro/v3`). Follow these contracts. Do not invent APIs or data stacks outside the Gateway.
 
-**Toolchain:** apps that use `data/adapter/pgx` or `data/adapter/sql` need **Go 1.26+** .
+**Toolchain:** **Go 1.27+**.
 
 ## DEFAULT DATA ACCESS (STOP)
 

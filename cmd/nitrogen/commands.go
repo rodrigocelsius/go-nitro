@@ -225,7 +225,7 @@ func cmdDoctor(args []string) {
 	}
 
 	if goVersionOut != "" && goMod != "" {
-		checkGoForSQL(goVersionOut, goMod)
+		checkGoVersion(goVersionOut, goMod)
 	}
 
 	// GOPATH

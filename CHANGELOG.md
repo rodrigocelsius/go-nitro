@@ -20,6 +20,7 @@ mechanical part. Guide: [`docs/guide/migration-v3.md`](docs/guide/migration-v3.m
 
 ### Changed (breaking)
 
+- Go 1.27 or newer is required (was 1.26).
 - The public API is the root package, `go-nitro/v3` (was `go-nitro/pkg/v2`).
 - `domain`, `ports`, `usecases`, `queue`, `scheduler`, `resilience`, `pkg/uuid` and `pkg/convert` are packages of one
   module, `go-nitro/core/v3`, with no dependencies.
@@ -52,6 +53,7 @@ mechanical part. Guide: [`docs/guide/migration-v3.md`](docs/guide/migration-v3.m
 
 - SQLite: single write statements join the same queue as transactions. Under load they could wait past `busy_timeout`
   and fail with "database is locked" (seen in the webhook dispatcher).
+- CLI: the generated Dockerfiles used `golang:1.25`, older than the framework accepts, and did not build.
 - Queue: `Stop` on a queue whose broker never answered left the reconnection loop running, which could connect later.
 - Docs: examples with `c.Next()`, `nitro.SecurityMiddleware`, `StandaloneCSRFTokenHandler` and other names that do not
   exist.

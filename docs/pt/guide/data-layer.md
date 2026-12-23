@@ -6,7 +6,7 @@ Nitro oferece uma camada de dados completa com **BLinq**, **Gateway** e **Store*
 
 > **Padrão:** `sqladapter.OpenEnv` (ou `platform.Open` nos apps da CLI) → `StoreOf[T](db, "tabela")`, `nitrogen make <model>.go --data` (`modelgen`). Defina `NITRO_DB_DRIVER`. GORM, sqlx, sqlc e SQL cru só quando o requisito pedir — ainda pelo Gateway.
 >
-> **Go:** `data/adapter/pgx` e `data/adapter/sql` exigem **Go 1.26+**. Smoke multi-engine: `make test-sql-integration`.
+> **Go:** **1.27+**. Smoke multi-engine: `make test-sql-integration`.
 
 ## Architecture
 

@@ -5,12 +5,14 @@
 Version 3 changes import paths and removes duplicate names. Routes, JSON, database tables, environment variables and
 defaults stay the same: no migration of data is needed.
 
+Version 3 needs **Go 1.27** or newer: update your toolchain, CI and Docker images (`golang:1.27-alpine`) first.
+
 ## In three commands
 
 ```bash
 go install github.com/rodrigocelsius/go-nitro/cmd/nitrogen/v3@latest
 nitrogen upgrade --dry-run     # lists the files
-nitrogen upgrade               # imports, go.mod (requires and local replaces), renamed methods
+nitrogen upgrade               # imports, go.mod (Go version, requires, local replaces), renamed methods
 go mod tidy && go vet ./... && go test ./...
 ```
 

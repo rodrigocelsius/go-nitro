@@ -19,7 +19,7 @@ Both frameworks are built on fasthttp. Nitro differentiates itself with:
 
 ### What Go version do I need?
 
-- **All modules:** Go **1.25+**
+- **All modules:** Go **1.27+**
 
 ### How do I get CRUD + SQL with the fewest commands?
 
@@ -251,10 +251,10 @@ app := nitro.New(nitro.Config{
 
 ### How do I use Docker?
 
-For SQL apps use a **Go 1.26+** builder image:
+Use a **Go 1.27+** builder image:
 
 ```dockerfile
-FROM golang:1.25-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download

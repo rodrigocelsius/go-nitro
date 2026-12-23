@@ -6,7 +6,7 @@ Nitro is a high-performance Go web framework built on [fasthttp](https://github.
 
 ## Installation
 
-Requires **Go 1.26+**.
+Requires **Go 1.27+**.
 
 ```bash
 go get github.com/rodrigocelsius/go-nitro/v3

@@ -4,7 +4,7 @@
 
 **Fast, modular Go web framework** — fasthttp · Clean Architecture · BLinq · batteries included
 
-[![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=for-the-badge&logo=go)](https://go.dev/)
+[![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?style=for-the-badge&logo=go)](https://go.dev/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 [![Go Report Card](https://goreportcard.com/badge/github.com/rodrigocelsius/go-nitro?style=for-the-badge)](https://goreportcard.com/report/github.com/rodrigocelsius/go-nitro)
 [![Release](https://img.shields.io/github/v/release/rodrigocelsius/go-nitro?style=for-the-badge&include_prereleases&sort=semver)](https://github.com/rodrigocelsius/go-nitro/releases)
@@ -35,7 +35,7 @@ Architecture — so you sell the product, not the framework.
 
 ## ⚙️ Installation
 
-Nitro requires **Go 1.26+**.
+Nitro requires **Go 1.27+**.
 Install or upgrade Go from the [official downloads](https://go.dev/dl/).
 
 ```bash

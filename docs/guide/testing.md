@@ -17,7 +17,7 @@ func TestGetUser(t *testing.T) {
 
 ### SQL without Docker
 
-Use in-memory SQLite via the SQL adapter (Go 1.26+):
+Use in-memory SQLite via the SQL adapter (Go 1.27+):
 
 ```go
 db, err := sqladapter.OpenTest(ctx)

@@ -50,6 +50,8 @@ func TestUpgradeTree(t *testing.T) {
 
 go 1.26.0
 
+toolchain go1.26.3
+
 require (
 	github.com/rodrigocelsius/go-nitro/pkg/v2 v2.4.6
 	github.com/rodrigocelsius/go-nitro/usecases/v2 v2.4.6 // indirect
@@ -87,6 +89,8 @@ func h(c *nitro.Ctx) error {
 	return c.OK(c.QueryIntDefault("page", 1))
 }
 `)
+	write("Dockerfile", "FROM golang:1.25-alpine AS build\n")
+	write("go.work", "go 1.26.0\n")
 	write("vendor/x/x.go", "package x\n\nimport _ \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\n")
 
 	outside := filepath.Join(t.TempDir(), "outside.go")
@@ -103,7 +107,16 @@ func h(c *nitro.Ctx) error {
 		t.Fatal(err)
 	}
 	mod := read("go.mod")
+	for _, name := range []string{"Dockerfile", "go.work"} {
+		if !strings.Contains(strings.Join(notes, "\n"), filepath.Join(dir, name)+": names Go 1.2") {
+			t.Errorf("no note about the Go version of %s: %v", name, notes)
+		}
+	}
+	if strings.Contains(mod, "toolchain") {
+		t.Errorf("old toolchain line kept:\n%s", mod)
+	}
 	for _, want := range []string{
+		"\ngo " + minGo + "\n",
 		"\tgithub.com/rodrigocelsius/go-nitro/v3 " + frameworkVersion + "\n",
 		"\tgithub.com/rodrigocelsius/go-nitro/core/v3 " + frameworkVersion + "\n",
 		"require github.com/rodrigocelsius/go-nitro/modules/identity/v3 " + frameworkVersion + "\n",
@@ -125,7 +138,7 @@ func h(c *nitro.Ctx) error {
 			t.Errorf("main.go misses %q:\n%s", want, src)
 		}
 	}
-	if len(notes) != 1 || !strings.Contains(notes[0], "slices.Contains") {
+	if len(notes) != 3 || !strings.Contains(notes[2], "slices.Contains") {
 		t.Errorf("notes: %v", notes)
 	}
 	if strings.Contains(read("vendor/x/x.go"), "/v3") {

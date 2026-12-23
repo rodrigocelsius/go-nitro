@@ -6,7 +6,7 @@ Nitro provides a complete data layer with **BLinq** (query builder + providers),
 
 > **Default:** `sqladapter.OpenEnv` (or `platform.Open` in CLI apps) → `StoreOf[T](db, "table")`, `nitrogen make <model>.go --data` (`modelgen`), typed queries (`WhereIf`, `Eq`, `OrderBy`). Set `NITRO_DB_DRIVER`. GORM, sqlx, sqlc, and raw SQL only when the requirement asks — still through the Gateway. Do not open the pool directly.
 >
-> **Go:** `data/adapter/pgx` and `data/adapter/sql` require **Go 1.26+**. Live multi-engine smoke: `make test-sql-integration`.
+> **Go:** **1.27+**. Live multi-engine smoke: `make test-sql-integration`.
 
 ## Architecture
 

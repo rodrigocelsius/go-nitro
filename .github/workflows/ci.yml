@@ -43,7 +43,7 @@ jobs:
         with:
           # setup-go v7 exports GOTOOLCHAIN=local, so Go no longer switches to
           # a newer toolchain on its own: a module with a go.work (cmd/nitrogen,
-          # whose workspace needs Go 1.26) must install the go.work version.
+          # whose workspace needs Go 1.27) must install the go.work version.
           go-version-file: ${{ hashFiles(format('{0}/go.work', matrix.module)) != '' && format('{0}/go.work', matrix.module) || format('{0}/go.mod', matrix.module) }}
           cache-dependency-path: ${{ matrix.module }}/go.sum
       - name: vet

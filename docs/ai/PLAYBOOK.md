@@ -6,7 +6,7 @@ Documento operacional: ler e **implementar** um sistema completo nos padrões do
 Entrada curta: [`AGENTS.md`](../../AGENTS.md) · [`CLAUDE.md`](../../CLAUDE.md) · [`AI.md`](../../AI.md) · CLI [`docs/guide/cli.md`](../guide/cli.md).
 
 **Público:** agentes de código (Cursor, Claude, Codex, etc.).  
-**Linguagem do código:** Go 1.26+ para apps SQL (`data/adapter/sql` / pgx).  
+**Linguagem do código:** Go 1.27+.  
 **Import canônico:** `nitro "github.com/rodrigocelsius/go-nitro/v3"`.  
 ## DEFAULT DATA ACCESS (STOP)
 

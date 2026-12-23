@@ -28,7 +28,7 @@ Technical audit (method, findings, mitigations): [`docs/security/AUDIT.md`](docs
 - Review of December 2026 (scope, method, findings, accepted risks):
   [`docs/security/2026-12-modules.md`](docs/security/2026-12-modules.md).
 - Each guide ends with a security checklist that names the tests covering it.
-- Build with **Go ≥ 1.26.11** (GO-2026-6859 in `net/http` of older toolchains).
+- Build with the latest **Go 1.27** patch: older ones have known vulnerabilities in the standard library (`govulncheck` lists them).
 - Production: keep the `*_DEVELOPMENT` flags false, set `BILLING_APP_URL`, and keep `IDENTITY_SECRET`,
   `NOTIFY_SECRET`, `WEBHOOKS_SECRET` and the provider secrets out of the repository (≥ 32 bytes, stable).
 

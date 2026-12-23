@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"go/version"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -453,21 +454,20 @@ func parseGoVersion(out string) (major, minor int, ok bool) {
 	return maj, min, true
 }
 
-func checkGoForSQL(goVersionOut string, goMod string) {
-	needs := strings.Contains(goMod, "data/adapter/sql") || strings.Contains(goMod, "data/adapter/pgx")
-	if !needs {
+func checkGoVersion(goVersionOut string, goMod string) {
+	if !strings.Contains(goMod, nitroBase) {
 		return
 	}
 	maj, min, ok := parseGoVersion(goVersionOut)
 	if !ok {
-		fmt.Println("  · Go version: could not parse (SQL adapters need Go 1.26+)")
+		fmt.Printf("  · Go version: could not parse (go-nitro needs Go %s+)\n", minGoMinor)
 		return
 	}
-	if maj > 1 || (maj == 1 && min >= 25) {
-		fmt.Printf("  ✓ Go %d.%d (SQL adapters require 1.25+)\n", maj, min)
+	if version.Compare(fmt.Sprintf("go%d.%d", maj, min), "go"+minGoMinor) >= 0 {
+		fmt.Printf("  ✓ Go %d.%d (go-nitro needs %s+)\n", maj, min, minGoMinor)
 		return
 	}
-	fmt.Printf("  ✗ Go %d.%d — data/adapter/sql and pgx need Go 1.26+\n", maj, min)
+	fmt.Printf("  ✗ Go %d.%d — go-nitro needs Go %s+\n", maj, min, minGoMinor)
 }
 
 func warnStaleTableNameGen() {

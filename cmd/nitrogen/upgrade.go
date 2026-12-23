@@ -8,6 +8,7 @@ import (
 	"go/format"
 	"go/parser"
 	"go/token"
+	"go/version"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -113,6 +114,9 @@ func upgradeTree(root string, dry bool) (changed, notes []string, err error) {
 			}
 			return nil
 		}
+		if note := oldGoNote(p); note != "" {
+			notes = append(notes, note)
+		}
 		// Symlinks are skipped: the target may be outside the application.
 		if !d.Type().IsRegular() || (name != "go.mod" && filepath.Ext(name) != ".go") {
 			return nil
@@ -148,6 +152,34 @@ func upgradeTree(root string, dry bool) (changed, notes []string, err error) {
 		return os.WriteFile(p, out, info.Mode().Perm())
 	})
 	return changed, notes, err
+}
+
+var (
+	modGoLine    = regexp.MustCompile(`(?m)^go (\d\S*)$`)
+	modToolchain = regexp.MustCompile(`(?m)^toolchain (go\S+)\n+`)
+	dockerGo     = regexp.MustCompile(`(?m)^FROM\s.*\bgolang:(\d+\.\d+)`)
+)
+
+// oldGoNote reports a Dockerfile or go.work that names a Go older than minGo:
+// the build would fail, but which image or workspace to use is the
+// application's choice.
+func oldGoNote(p string) string {
+	name := filepath.Base(p)
+	re := dockerGo
+	switch {
+	case name == "go.work":
+		re = modGoLine
+	case !strings.Contains(strings.ToLower(name), "dockerfile"):
+		return ""
+	}
+	src, err := os.ReadFile(p)
+	if err != nil {
+		return ""
+	}
+	if m := re.FindSubmatch(src); m != nil && version.Compare("go"+string(m[1]), "go"+minGoMinor) < 0 {
+		return fmt.Sprintf("%s: names Go %s; go-nitro %s needs Go %s", p, m[1], frameworkVersion, minGoMinor)
+	}
+	return ""
 }
 
 type textEdit struct {
@@ -295,6 +327,12 @@ var (
 // modules may map to one (core), so repeated lines are dropped; a direct
 // requirement wins over an indirect one.
 func upgradeGoMod(src string) string {
+	if m := modGoLine.FindStringSubmatch(src); m != nil && version.Compare("go"+m[1], "go"+minGo) < 0 {
+		src = modGoLine.ReplaceAllString(src, "go "+minGo)
+		if t := modToolchain.FindStringSubmatch(src); t != nil && version.Compare(t[1], "go"+minGo) < 0 {
+			src = modToolchain.ReplaceAllString(src, "")
+		}
+	}
 	lines := strings.Split(src, "\n")
 	out := make([]string, 0, len(lines))
 	required, replaced := map[string]int{}, map[string]bool{}

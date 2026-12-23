@@ -5,12 +5,14 @@
 A versão 3 muda os caminhos de import e remove nomes duplicados. Rotas, JSON, tabelas, variáveis de ambiente e padrões
 continuam iguais: não há migração de dados.
 
+A versão 3 exige **Go 1.27** ou mais novo: atualize antes o seu Go, o CI e as imagens Docker (`golang:1.27-alpine`).
+
 ## Em três comandos
 
 ```bash
 go install github.com/rodrigocelsius/go-nitro/cmd/nitrogen/v3@latest
 nitrogen upgrade --dry-run     # lista os arquivos
-nitrogen upgrade               # imports, go.mod (requires e replaces locais), métodos renomeados
+nitrogen upgrade               # imports, go.mod (versão do Go, requires, replaces locais), métodos renomeados
 go mod tidy && go vet ./... && go test ./...
 ```
 
