@@ -3,7 +3,7 @@ package fasthttp
 import (
 	"net"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // IPWhitelistMiddleware rejects requests from IPs not on the list.

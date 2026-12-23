@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
-	"github.com/rodrigocelsius/go-nitro/usecases/v2/transform"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	"github.com/rodrigocelsius/go-nitro/core/v3/usecases/transform"
 )
 
 // fieldInfo stores pre-computed metadata for a struct field.

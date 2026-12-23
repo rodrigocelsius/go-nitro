@@ -1,11 +1,11 @@
-# Convert (`github.com/rodrigocelsius/go-nitro/pkg/convert/v2`)
+# Convert (`github.com/rodrigocelsius/go-nitro/core/v3/convert`)
 
 **Idioma:** [Português](convert.md) · [English](../../guide/convert.md)
 
 API unificada entre tipos portáteis:
 
 ```go
-import "github.com/rodrigocelsius/go-nitro/pkg/convert/v2"
+import "github.com/rodrigocelsius/go-nitro/core/v3/convert"
 
 u, _ := convert.To[uuid.UUID]("…")
 d, _ := convert.To[temporal.Date]("05/08/2026", convert.WithLocale("pt-BR"))

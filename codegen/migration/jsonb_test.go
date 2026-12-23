@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/codegen/migration/v2"
+	"github.com/rodrigocelsius/go-nitro/codegen/migration/v3"
 )
 
 func TestGenerateMigration_JSONSlice(t *testing.T) {
@@ -14,7 +14,7 @@ func TestGenerateMigration_JSONSlice(t *testing.T) {
 	src := filepath.Join(dir, "models.go")
 	content := `package models
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 //nitro:table=items
 type Item struct {

@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
 )
 
 var _ provider.Cache = (*Memory)(nil)

@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 type productRow struct {

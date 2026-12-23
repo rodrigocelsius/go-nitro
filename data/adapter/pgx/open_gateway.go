@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync"
 
-	oteladapter "github.com/rodrigocelsius/go-nitro/adapters/otel/v2"
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	oteladapter "github.com/rodrigocelsius/go-nitro/adapters/otel/v3"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // DB is the single bootstrap: pgx pool + Gateway (+ *sql.DB on demand).

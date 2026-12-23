@@ -3,7 +3,7 @@ package pgx
 import (
 	"context"
 
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // OpenStore opens a pool + Store[T] (Phase 9 shortcut).

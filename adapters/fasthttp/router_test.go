@@ -4,7 +4,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 func dummyHandler(_ *domain.Ctx) error { return nil }

@@ -1,3 +1,3 @@
-module github.com/rodrigocelsius/go-nitro/codegen/openapi/v2
+module github.com/rodrigocelsius/go-nitro/codegen/openapi/v3
 
-go 1.22.2
+go 1.26.0

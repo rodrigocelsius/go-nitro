@@ -13,8 +13,8 @@ test-cli:
 
 # Static OpenAPI smoke (Resource + AuthRoutes examples)
 openapi-smoke:
-	cd cmd/nitrogen && go run . openapi --dir ../../examples/v1/db-blinq -o /tmp/nitro-openapi-db-blinq.json
-	cd cmd/nitrogen && go run . openapi --dir ../../examples/v1/auth --bearer -o /tmp/nitro-openapi-auth.json
+	cd cmd/nitrogen && go run . openapi --dir ../../examples/data/blinq -o /tmp/nitro-openapi-db-blinq.json
+	cd cmd/nitrogen && go run . openapi --dir ../../examples/auth/jwt --bearer -o /tmp/nitro-openapi-auth.json
 
 # Every example: go.mod tidy, vet, tests (same as the CI "examples" job).
 test-examples:
@@ -24,7 +24,7 @@ test-examples:
 	done
 
 test-sql-tx:
-	cd examples/v1/sql-tx && go test ./...
+	cd examples/data/transactions && go test ./...
 
 test-blinq:
 	cd blinq && go test ./...

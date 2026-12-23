@@ -12,10 +12,10 @@ import (
 
 	"github.com/elastic/go-elasticsearch/v8"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/elastic"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/elastic"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
 )
 
 // SearchAPI abstracts the Search API for tests with a fake transport.

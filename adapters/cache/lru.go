@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 type lruNode struct {

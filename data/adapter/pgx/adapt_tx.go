@@ -5,7 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // AdaptTx adapts a pgx transaction to gateway.SQLExecutor (for sqladapter.DB.Tx).

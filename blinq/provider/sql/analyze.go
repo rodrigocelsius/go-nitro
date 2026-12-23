@@ -1,7 +1,7 @@
 package sql
 
 import (
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
 )
 
 // IndexSuggestion suggests an index from Where / OrderBy / Join keys.

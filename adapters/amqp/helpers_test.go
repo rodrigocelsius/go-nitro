@@ -7,7 +7,7 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
-	"github.com/rodrigocelsius/go-nitro/queue/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/queue"
 )
 
 func TestNextBackoff_BoundedAndGrowing(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // LockTx takes blocking transaction locks on names, inside the transaction of

@@ -11,10 +11,10 @@ import (
 	"runtime/debug"
 	"strings"
 
-	controllergen "github.com/rodrigocelsius/go-nitro/codegen/controller/v2"
-	datagen "github.com/rodrigocelsius/go-nitro/codegen/data/v2"
-	dtogen "github.com/rodrigocelsius/go-nitro/codegen/dto/v2"
-	gen "github.com/rodrigocelsius/go-nitro/codegen/json/v2"
+	controllergen "github.com/rodrigocelsius/go-nitro/codegen/controller/v3"
+	datagen "github.com/rodrigocelsius/go-nitro/codegen/data/v3"
+	dtogen "github.com/rodrigocelsius/go-nitro/codegen/dto/v3"
+	gen "github.com/rodrigocelsius/go-nitro/codegen/json/v3"
 )
 
 // devVersion is reported by local builds (go build / go run), which carry no

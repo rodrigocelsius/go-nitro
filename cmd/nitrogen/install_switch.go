@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	migrationgen "github.com/rodrigocelsius/go-nitro/codegen/migration/v2"
+	migrationgen "github.com/rodrigocelsius/go-nitro/codegen/migration/v3"
 )
 
 // upsertEnvVars writes vars into path, replacing existing keys (for engine switch).

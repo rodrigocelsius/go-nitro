@@ -24,7 +24,7 @@ import (
 
 	kafkago "github.com/segmentio/kafka-go"
 
-	"github.com/rodrigocelsius/go-nitro/queue/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/queue"
 )
 
 const (

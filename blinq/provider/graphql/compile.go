@@ -10,9 +10,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
 )
 
 // Compiled is GraphQL query + variables.

@@ -46,7 +46,7 @@ var identityMountRE = regexp.MustCompile(`^\w+\.(Mount|MountAdmin)\(\s*(\w+)\s*,
 // id.MountAdmin(app, "/admin", perm) in a file that imports identity.
 func identityMountRoutes(src, line string, routerVars map[string]bool) []scannedRoute {
 	m := identityMountRE.FindStringSubmatch(line)
-	if m == nil || !routerVars[m[2]] || !strings.Contains(src, `"github.com/rodrigocelsius/go-nitro/identity/v2"`) {
+	if m == nil || !routerVars[m[2]] || !strings.Contains(src, `"github.com/rodrigocelsius/go-nitro/modules/identity/v3"`) {
 		return nil
 	}
 	prefix := "/" + strings.Trim(m[3], "/")

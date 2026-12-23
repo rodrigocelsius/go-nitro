@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	migrationgen "github.com/rodrigocelsius/go-nitro/codegen/migration/v2"
+	migrationgen "github.com/rodrigocelsius/go-nitro/codegen/migration/v3"
 )
 
 // hasInternalLayout reports whether the project uses Clean Arch internal/ layout.

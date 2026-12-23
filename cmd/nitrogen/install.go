@@ -89,7 +89,7 @@ func cmdInstall(args []string) {
 		if err := ensureLocalNitroReplaces("data/adapter/sql", "data/adapter/pgx", "data/gateway", "blinq"); err != nil {
 			fmt.Fprintf(os.Stderr, "nitrogen: go.mod replace: %v\n", err)
 		}
-		goGetPackages("github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2")
+		goGetPackages("github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3")
 		patchSQLMain()
 		fmt.Println("nitrogen: wired cmd/server (sqladapter.OpenEnv + optional VALKEY_ADDR / REDIS_ADDR)")
 		if b, err := os.ReadFile("internal/auth/identity.go"); err == nil && !strings.Contains(string(b), "sqlstore.New(") {
@@ -107,14 +107,14 @@ func cmdInstall(args []string) {
 		if err := writeRabbitPlatform(); err != nil {
 			fmt.Fprintf(os.Stderr, "nitrogen: platform queue: %v\n", err)
 		}
-		_ = ensureLocalNitroReplaces("adapters/amqp", "queue")
+		_ = ensureLocalNitroReplaces("adapters/amqp")
 	case "nats", "kafka":
 		// Same platform helper: nitro.QueueFromEnv picks the broker from
 		// NATS_URL / KAFKA_BROKERS (in-memory fallback while it is down).
 		if err := writeRabbitPlatform(); err != nil {
 			fmt.Fprintf(os.Stderr, "nitrogen: platform queue: %v\n", err)
 		}
-		_ = ensureLocalNitroReplaces("adapters/"+driver, "queue")
+		_ = ensureLocalNitroReplaces("adapters/" + driver)
 	case "minio":
 		if err := writeMinioPlatform(); err != nil {
 			fmt.Fprintf(os.Stderr, "nitrogen: platform blob: %v\n", err)
@@ -271,7 +271,7 @@ func patchConfigForDriver(driver string) error {
 		path = filepath.Join(dir, "config.go")
 		content := `package config
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 type Config struct {
 	Port        int    ` + "`env:\"PORT\" default:\"8080\"`" + `

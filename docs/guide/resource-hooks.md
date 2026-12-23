@@ -71,7 +71,7 @@ app.Resource(&model.Order{}, store, &nitro.ResourceConfig{
 
 ## Example
 
-Runnable demo: [`examples/v1/resource-aftercreate`](../../examples/v1/resource-aftercreate/).
+Runnable demo: [`examples/resource/after-create`](../../examples/resource/after-create/).
 
 For approve/place/cancel/enrich flows use [business-resource.md](business-resource.md) (`Commands`).
 Security defaults: [resource-security.md](resource-security.md).

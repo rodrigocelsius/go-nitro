@@ -53,7 +53,7 @@ jobs:
 
   # Single delivery, single charge, coupons, refresh rotation, one-time
   # codes and the send rate limit under 16+ goroutines, 50 times, plus the
-  # app's attack suites (examples/v1/saas) on Postgres.
+  # app's attack suites (examples/apps/saas) on Postgres.
   races:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -85,6 +85,6 @@ jobs:
       - name: webhooks
         working-directory: webhooks/sqlstore
         run: go test -race -count=50 -run 'TestDispatchersOnPostgres' ./...
-      - name: attack suites (examples/v1/saas)
-        working-directory: examples/v1/saas
+      - name: attack suites (examples/apps/saas)
+        working-directory: examples/apps/saas
         run: go test -race -count=1 ./...

@@ -32,7 +32,7 @@ func TestNewFleetDefaultsToNATSAndValkey(t *testing.T) {
 		t.Error("worker main should pick the broker with nitro.QueueFromEnv")
 	}
 	gomod := readFile(t, filepath.Join(root, "services", "mail", "go.mod"))
-	if !strings.Contains(gomod, "go-nitro/pkg/v2 "+frameworkVersion) {
+	if !strings.Contains(gomod, "go-nitro/v3 "+frameworkVersion) {
 		t.Errorf("go.mod should require %s:\n%s", frameworkVersion, gomod)
 	}
 }

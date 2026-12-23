@@ -46,17 +46,17 @@ go mod init github.com/you/myapp
 Add the public facade:
 
 ```bash
-go get github.com/rodrigocelsius/go-nitro/pkg/v2
+go get github.com/rodrigocelsius/go-nitro/v3
 ```
 
 Install the CLI (scaffold, BLinq codegen, migrations):
 
 ```bash
-go install github.com/rodrigocelsius/go-nitro/cmd/nitrogen/v2@latest
+go install github.com/rodrigocelsius/go-nitro/cmd/nitrogen/v3@latest
 nitrogen version   # 2.1.x
 ```
 
-> **Module paths:** every module follows Go major-version rules and ends in `/v2` (e.g. `github.com/rodrigocelsius/go-nitro/pkg/v2`). Tags are per module: `pkg/v2.0.0`, `domain/v2.0.0`, …  
+> **Module paths:** every module follows Go major-version rules and ends in `/v2` (e.g. `github.com/rodrigocelsius/go-nitro/v3`). Tags are per module: `pkg/v2.0.0`, `domain/v2.0.0`, …  
 > **Source / issues:** [github.com/rodrigocelsius/go-nitro](https://github.com/rodrigocelsius/go-nitro).
 
 ---
@@ -67,7 +67,7 @@ nitrogen version   # 2.1.x
 package main
 
 import (
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func main() {
@@ -104,16 +104,16 @@ Plain CA usecases (omit `--resource`), then `nitrogen up`. Users (accounts, sess
 
 | Goal | Commands / example |
 |------|-------------------|
-| HTTP hello | [`examples/v1/basic`](examples/v1/basic/) — `go run .` |
-| CRUD in memory | [`examples/v1/crud`](examples/v1/crud/) or `cleanarch` |
-| Resource + SQL filters | `nitrogen new …` → `install sqlite\|postgresql` → `make:scaffold … --resource` → `up` · live: [`db-blinq`](examples/v1/db-blinq/) |
-| Clean Arch + BLinq | [`cleanarch-blinq`](examples/v1/cleanarch-blinq/) · CLI: `make:scaffold` (no `--resource`) |
-| Users, sessions, MFA, roles | `nitrogen install identity` · [`identity`](examples/v1/identity/) · [guide](docs/guide/identity.md) |
-| Outgoing webhooks (signed, retried, per tenant) | `nitrogen install webhooks` · [`webhooks`](examples/v1/webhooks/) · [guide](docs/guide/webhooks.md) |
-| User notifications (e-mail, in-app feed, chat, SMS, push) | `nitrogen install notify` · [`notify`](examples/v1/notify/) · [guide](docs/guide/notify.md) |
-| Subscription billing (plans, usage, invoices, PIX/boleto/card) | `nitrogen install billing` · [`billing`](examples/v1/billing/) · [guide](docs/guide/billing.md) |
-| JWT / Keycloak | `nitrogen install auth-jwt\|auth-keycloak` · [`auth`](examples/v1/auth/) · [`auth-keycloak`](examples/v1/auth-keycloak/) |
-| AMQP worker | `nitrogen new … --worker` · [`worker-amqp`](examples/v1/worker-amqp/) |
+| HTTP hello | [`examples/basics/hello`](examples/basics/hello/) — `go run .` |
+| CRUD in memory | [`examples/basics/crud`](examples/basics/crud/) or `cleanarch` |
+| Resource + SQL filters | `nitrogen new …` → `install sqlite\|postgresql` → `make:scaffold … --resource` → `up` · live: [`db-blinq`](examples/data/blinq/) |
+| Clean Arch + BLinq | [`cleanarch-blinq`](examples/apps/cleanarch-blinq/) · CLI: `make:scaffold` (no `--resource`) |
+| Users, sessions, MFA, roles | `nitrogen install identity` · [`identity`](examples/modules/identity/) · [guide](docs/guide/identity.md) |
+| Outgoing webhooks (signed, retried, per tenant) | `nitrogen install webhooks` · [`webhooks`](examples/modules/webhooks/) · [guide](docs/guide/webhooks.md) |
+| User notifications (e-mail, in-app feed, chat, SMS, push) | `nitrogen install notify` · [`notify`](examples/modules/notify/) · [guide](docs/guide/notify.md) |
+| Subscription billing (plans, usage, invoices, PIX/boleto/card) | `nitrogen install billing` · [`billing`](examples/modules/billing/) · [guide](docs/guide/billing.md) |
+| JWT / Keycloak | `nitrogen install auth-jwt\|auth-keycloak` · [`auth`](examples/auth/jwt/) · [`auth-keycloak`](examples/auth/keycloak/) |
+| AMQP worker | `nitrogen new … --worker` · [`worker-amqp`](examples/messaging/worker-amqp/) |
 
 Full matrix: [`examples/README.md`](examples/README.md). CLI reference: [`docs/guide/cli.md`](docs/guide/cli.md).
 
@@ -145,8 +145,8 @@ func main() {
 ```
 
 Postgres? Same idea — Gateway + `StoreOf` + `app.Resource`. Filters and sort
-come from `blinq:"index"`. See [blinq-hello](examples/v1/blinq-hello/) and
-[db-blinq](examples/v1/db-blinq/).
+come from `blinq:"index"`. See [blinq-hello](examples/data/blinq-hello/) and
+[db-blinq](examples/data/blinq/).
 
 ### Bind that cleans the data for you
 
@@ -224,7 +224,7 @@ api.Post("/reports/export", h.Export, authz.Can("reports.export"))
 ```
 
 Guides: [identity](docs/guide/identity.md) · [authorization](docs/guide/authorization.md) ·
-example [identity](examples/v1/identity/).
+example [identity](examples/modules/identity/).
 
 Just a JWT for a small service:
 
@@ -248,8 +248,8 @@ admin := app.Group("/admin",
 ```
 
 Enterprise SSO: `nitro.NewKeycloak` + `KeycloakAuthRoutes` + the same
-`RequireRole`. See [auth](examples/v1/auth/) and
-[auth-keycloak](examples/v1/auth-keycloak/).
+`RequireRole`. See [auth](examples/auth/jwt/) and
+[auth-keycloak](examples/auth/keycloak/).
 
 ### Config without a homemade `.env` parser
 
@@ -286,7 +286,7 @@ Copy if you stash them. That's how you stay fast. Details:
 
 ## Philosophy (the short version)
 
-1. **One import** — `nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"`
+1. **One import** — `nitro "github.com/rodrigocelsius/go-nitro/v3"`
 2. **Success on the context** — `c.OK` / `c.Created` / `c.CSV` (not `nitro.OK` for 200)
 3. **BLinq by default** — `OpenEnv` → Gateway → `StoreOf` / `modelgen`
 4. **CLI first** — `nitrogen new` / `install` / `make:scaffold` — don't invent folders
@@ -302,18 +302,18 @@ Copy from `examples/v1/*` — don’t invent legacy APIs.
 
 | Example | What it shows |
 |---------|----------------|
-| [basic](examples/v1/basic/) | Routing, JSON, groups, middleware |
-| [cleanarch](examples/v1/cleanarch/) | Clean Architecture (memory) |
-| [cleanarch-blinq](examples/v1/cleanarch-blinq/) | CA + BLinq `products` (CLI layout) |
-| [validation](examples/v1/validation/) | Validators (incl. BR) |
-| [transform](examples/v1/transform/) | `transform:` tags |
-| [auth](examples/v1/auth/) | JWT |
-| [auth-keycloak](examples/v1/auth-keycloak/) | OIDC / Keycloak |
-| [blinq-hello](examples/v1/blinq-hello/) | Migrate + Resource hello |
-| [db-blinq](examples/v1/db-blinq/) | Resource + filters / sort |
-| [db-blinq-handlers](examples/v1/db-blinq-handlers/) | Handlers + `WhereIf` DSL |
-| [resource-dx](examples/v1/resource-dx/) | Hooks, ExtraRoutes, NamedHealth |
-| [DB overview](examples/v1/README-db.md) | Compare BLinq / GORM / sqlx / sqlc |
+| [basic](examples/basics/hello/) | Routing, JSON, groups, middleware |
+| [cleanarch](examples/apps/cleanarch/) | Clean Architecture (memory) |
+| [cleanarch-blinq](examples/apps/cleanarch-blinq/) | CA + BLinq `products` (CLI layout) |
+| [validation](examples/basics/validation/) | Validators (incl. BR) |
+| [transform](examples/basics/transform/) | `transform:` tags |
+| [auth](examples/auth/jwt/) | JWT |
+| [auth-keycloak](examples/auth/keycloak/) | OIDC / Keycloak |
+| [blinq-hello](examples/data/blinq-hello/) | Migrate + Resource hello |
+| [db-blinq](examples/data/blinq/) | Resource + filters / sort |
+| [db-blinq-handlers](examples/data/blinq-handlers/) | Handlers + `WhereIf` DSL |
+| [resource-dx](examples/resource/dx/) | Hooks, ExtraRoutes, NamedHealth |
+| [DB overview](examples/README.md) | Compare BLinq / GORM / sqlx / sqlc |
 
 ---
 
@@ -386,7 +386,7 @@ go test ./cmd/nitrogen/...
 go test ./codegen/blinq/...
 
 # Example (local replaces in go.mod)
-cd examples/v1/basic && go run .
+cd examples/basics/hello && go run .
 ```
 
 Guidelines:

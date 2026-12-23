@@ -5,7 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // DBTX is the sqlc (pgx) contract — Exec/Query/QueryRow go through Gateway.

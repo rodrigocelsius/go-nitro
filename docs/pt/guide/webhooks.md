@@ -7,7 +7,7 @@ catálogo de eventos, `Publish` dentro da transação do app (outbox), dispatche
 circuit breaker que qualquer número de réplicas pode rodar, entregas assinadas (HMAC e, opcionalmente, Ed25519),
 cliente HTTP protegido contra SSRF, rotação de segredo, desativação de endpoints que falham sem parar, API de
 gestão por tenant e middlewares que verificam webhooks **de entrada**. Exemplo:
-[`examples/v1/webhooks`](../../../examples/v1/webhooks/).
+[`examples/modules/webhooks`](../../../examples/modules/webhooks/).
 
 Use quando o app avisa outros sistemas. Para volume muito alto (milhões de mensagens por dia) ou um portal
 hospedado, um serviço dedicado (Svix, Convoy, Hook0) serve melhor; o formato da carga é o mesmo.
@@ -199,7 +199,7 @@ com o teste que o cobre (`webhooks/`, salvo indicação).
 | Entregas forjadas ou repetidas | HMAC sobre `id.timestamp.corpo` (vetores da Standard Webhooks), timestamp por tentativa; na entrada, tolerância e memória de ids | `signature: TestSpecVector`, `TestVerifyFailures`, `FuzzVerify`; `TestSignatureHeaderVerifiesWithSpecLibrary`, `TestVerifyStandard`, `TestVerifyStandardEndToEnd` |
 | Receptor com segredo capaz de forjar | Ed25519 (`v1a`) opcional | `signature: TestEd25519`, `FuzzVerifyEd25519`; `TestEd25519EndToEnd` |
 | Vazamento de segredo | Selado em repouso, preso ao endpoint; mostrado uma vez com `no-store`; nunca em logs; rotação com sobreposição | `TestSealer`, `TestManagementAPI`, `TestLogsCarryNoSecretsOrBodies`, `TestSecretRotation`, `TestWrongMasterSecretSendsNothing` |
-| Acesso entre tenants (IDOR) | Toda rota filtra pelo tenant de quem chama; matriz rota × papel × tenant | `TestManagementAPIMatrix`, `TestMountWithoutIdentity`, `TestMountRequiresAuth`; `examples/v1/webhooks` |
+| Acesso entre tenants (IDOR) | Toda rota filtra pelo tenant de quem chama; matriz rota × papel × tenant | `TestManagementAPIMatrix`, `TestMountWithoutIdentity`, `TestMountRequiresAuth`; `examples/modules/webhooks` |
 | Entrega dupla entre réplicas | Lease por `UPDATE` condicional; N dispatchers no mesmo store | `TestConcurrentDispatchers`, `sqlstore: TestDispatchersOnPostgres`, `StoreSuite/ClaimConcurrently` |
 | Mensagem perdida em rollback ou queda | Outbox na transação do app; lease vencido volta a ser reservável | `TestPublishFollowsTheAppTransaction`, `sqlstore: TestOutboxRollback`, `StoreSuite/Claim` |
 | Receptor lento ou com resposta enorme | Timeout, leitura limitada, breaker, `Retry-After` respeitado com teto | `TestResponseIsBounded`, `TestResponseRules`, `TestBreaker`, `TestParseRetryAfter` |
@@ -207,4 +207,4 @@ com o teste que o cobre (`webhooks/`, salvo indicação).
 | Receptor morto | Desativado depois de `DisableAfter` de falhas ou com 410; `message.failed` | `TestAutoDisable`, `TestResponseRules`, `TestSchedule` |
 | Injeção de cabeçalho | Cabeçalhos fixos; descrição e URL validadas | `TestEndpointValidation`, `safehttp: TestValidateURL` |
 | Armazenamento sem limite | Retenção de mensagens, tentativas e ids guardados | `TestRetention`, `StoreSuite/DeleteAndPurge`, `StoreSuite/Remember` |
-| SSRF e isolamento de tenant num app com os quatro módulos | Toda entrada e entrega verificada de ponta a ponta, em SQLite e Postgres | `examples/v1/saas: TestSSRFEntryPoints`, `TestSSRFDelivery`, `TestAuthorizationMatrix`, `TestBillingEventsReachOnlyTheirOwner`, `TestSlowAndHugeReceivers` |
+| SSRF e isolamento de tenant num app com os quatro módulos | Toda entrada e entrega verificada de ponta a ponta, em SQLite e Postgres | `examples/apps/saas: TestSSRFEntryPoints`, `TestSSRFDelivery`, `TestAuthorizationMatrix`, `TestBillingEventsReachOnlyTheirOwner`, `TestSlowAndHugeReceivers` |

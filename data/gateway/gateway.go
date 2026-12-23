@@ -3,7 +3,7 @@ package gateway
 import (
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // DefaultCacheTTL is the TTL applied to cached SELECTs when WithCacheTTL is not used.

@@ -2,8 +2,8 @@
 package postgres
 
 import (
-	blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql/dialect"
+	blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql/dialect"
 )
 
 // New creates an SQL Provider with the PostgreSQL dialect.

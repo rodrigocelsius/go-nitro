@@ -6,8 +6,8 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
 )
 
 var _ provider.ConcurrentCapable = (*Provider)(nil)

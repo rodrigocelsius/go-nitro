@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v2"
+	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v3"
 )
 
 // embedFlags summarizes what well-known Nitro bases a struct embeds,

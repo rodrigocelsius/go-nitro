@@ -15,7 +15,7 @@ package main
 
 import (
     "time"
-    nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+    nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func main() {

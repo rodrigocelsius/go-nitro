@@ -11,7 +11,7 @@ func TestOpenAPIResourceSchemas(t *testing.T) {
 	dir := t.TempDir()
 	model := `package model
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 type Address struct {
 	Street string
@@ -32,7 +32,7 @@ type Customer struct {
 `
 	routes := `package handler
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 func Register(app *nitro.App) {
 	repo := nitro.NewMemoryRepo[model.Customer]()

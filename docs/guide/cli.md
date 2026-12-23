@@ -38,7 +38,7 @@ nitrogen ai:init --force      # overwrite existing files (refresh BLinq STOP pol
 
 Writes a **consumer** contract (English): **unspecified ORM ⇒ BLinq**, plus `Parse`, `c.OK`, and CLI-first generators. Includes a pasteable BLinq reminder under `.cursor/prompts/nitro-blinq.md`. `nitrogen new` runs this automatically. Idempotent without `--force`. `nitrogen doctor` warns on GORM/sqlx/sqlc without an opt-out doc.
 
-Tx without Docker: [`examples/v1/sql-tx`](../../examples/v1/sql-tx/).
+Tx without Docker: [`examples/data/transactions`](../../examples/data/transactions/).
 
 ## Install (drivers)
 
@@ -150,7 +150,7 @@ nitrogen up
 
 ## Generated example
 
-See [`examples/v1/cleanarch`](../../examples/v1/cleanarch/) (memory) and [`examples/v1/cleanarch-blinq`](../../examples/v1/cleanarch-blinq/) (Postgres + BLinq `products`) — `new` + `install postgresql` + `make:scaffold` now also runs `--data` and `migrate:make` when SQL is installed.
+See [`examples/apps/cleanarch`](../../examples/apps/cleanarch/) (memory) and [`examples/apps/cleanarch-blinq`](../../examples/apps/cleanarch-blinq/) (Postgres + BLinq `products`) — `new` + `install postgresql` + `make:scaffold` now also runs `--data` and `migrate:make` when SQL is installed.
 
 ## Listen (Nitro runtime)
 

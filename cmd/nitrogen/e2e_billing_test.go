@@ -15,7 +15,7 @@ import (
 func TestBillingRouteTable(t *testing.T) {
 	re := regexp.MustCompile(`(?m)^\s*(?:g|app\.Group\(prefix\))\.(Get|Post|Put|Patch|Delete)\("([^"]+)"`)
 	for file, want := range map[string][][2]string{"routes.go": billingRoutes, "admin.go": billingAdminRoutes} {
-		b, err := os.ReadFile(filepath.Join("..", "..", "billing", file))
+		b, err := os.ReadFile(filepath.Join("..", "..", "modules", "billing", file))
 		if err != nil {
 			t.Skipf("billing sources not found: %v", err)
 		}

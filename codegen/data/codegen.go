@@ -15,7 +15,7 @@ func Generate(packageName, fieldImportPath string, models []Model) (string, erro
 		return "", nil
 	}
 	if fieldImportPath == "" {
-		fieldImportPath = "github.com/rodrigocelsius/go-nitro/blinq/v2/field"
+		fieldImportPath = "github.com/rodrigocelsius/go-nitro/blinq/v3/field"
 	}
 
 	var b strings.Builder

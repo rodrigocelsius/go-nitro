@@ -6,7 +6,7 @@ import (
 	"database/sql/driver"
 
 	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // OpenSQL returns *sql.DB over the pool with Exec/Query going through Gateway

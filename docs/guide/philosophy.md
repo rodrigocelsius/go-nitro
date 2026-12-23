@@ -20,7 +20,7 @@
 Canonical import:
 
 ```go
-nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+nitro "github.com/rodrigocelsius/go-nitro/v3"
 ```
 
 ## Quick comparison

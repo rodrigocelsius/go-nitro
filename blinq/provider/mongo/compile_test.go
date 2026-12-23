@@ -3,9 +3,9 @@ package mongo_test
 import (
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/mongo"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/mongo"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 func TestCompileFind(t *testing.T) {

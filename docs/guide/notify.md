@@ -6,7 +6,7 @@ User notifications for go-nitro apps: a catalog of types with templates per chan
 the app's transaction (outbox), a dispatcher with retries that any number of replicas can run, recipient
 preferences and one-click unsubscribe, digests, rate limits, an in-app feed with a live stream (SSE), and
 channels for e-mail, chat (Slack, Discord, Teams, Google Chat), SMS, WhatsApp and push (FCM, Web Push).
-Example: [`examples/v1/notify`](../../examples/v1/notify/).
+Example: [`examples/modules/notify`](../../examples/modules/notify/).
 
 Use it for messages **to people** (your users). To notify other **systems**, use [webhooks](webhooks.md); a
 type can also go to the `webhook` channel to reach both.
@@ -146,7 +146,7 @@ notification sent by another.
   `StreamCheck(id.SessionCheck)` a feed stream ends within one heartbeat of its session.
 - Covered by `TestSecurityEscaping`, `TestSecuritySensitiveData`, `TestSecurityMoneyRange`, `TestStreamCheck`,
   `FuzzTemplateData`, `FuzzUnsubscribeToken`, `mail: FuzzRenderHeaders`, `notifytest.StoreSuite/SendSlots`,
-  `sqlstore: TestDispatchersOnPostgres`, and the app suites of `examples/v1/saas` (`TestXSS`, `TestCRLF`,
+  `sqlstore: TestDispatchersOnPostgres`, and the app suites of `examples/apps/saas` (`TestXSS`, `TestCRLF`,
   `TestUnsubscribeTokens`, `TestLimits`, `TestResetTokenThroughNotify`, `TestDisabledAccountLosesFeedAndStream`).
 
 ## Testing

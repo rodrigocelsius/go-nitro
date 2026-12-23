@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	jsonrt "github.com/rodrigocelsius/go-nitro/json/runtime/v2"
+	jsonrt "github.com/rodrigocelsius/go-nitro/codegen/json/runtime/v3"
 )
 
 func (v *Product) AppendJSON(buf []byte) []byte {

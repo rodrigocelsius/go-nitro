@@ -19,8 +19,8 @@ import (
 	"strconv"
 
 	"github.com/redis/go-redis/v9"
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func main() {

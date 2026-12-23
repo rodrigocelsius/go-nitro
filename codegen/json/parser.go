@@ -15,7 +15,7 @@
 package gen
 
 import (
-	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v2"
+	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v3"
 )
 
 // FieldKind, StructDef and the Kind* constants are direct aliases of

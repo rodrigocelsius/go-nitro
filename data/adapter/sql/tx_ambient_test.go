@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 // Scenario 1 (sales + sale details) and scenario 2 (payable → customer

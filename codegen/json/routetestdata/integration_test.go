@@ -3,7 +3,7 @@ package routetestdata
 import (
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/v2"
+	"github.com/rodrigocelsius/go-nitro/v3"
 	"github.com/valyala/fasthttp"
 )
 

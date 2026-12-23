@@ -12,7 +12,7 @@ import (
 // TestWebhooksRouteTable fails when webhooks gains or loses a route that the
 // static table (nitrogen routes/openapi) does not know.
 func TestWebhooksRouteTable(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "webhooks", "http.go"))
+	b, err := os.ReadFile(filepath.Join("..", "..", "modules", "webhooks", "http.go"))
 	if err != nil {
 		t.Skipf("webhooks sources not found: %v", err)
 	}
@@ -33,9 +33,9 @@ func TestScanWebhooksMount(t *testing.T) {
 		"setup.go": `package hooks
 
 import (
-	"github.com/rodrigocelsius/go-nitro/identity/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
-	nitrowh "github.com/rodrigocelsius/go-nitro/webhooks/v2"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
+	nitrowh "github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
 )
 
 func Setup(app *nitro.App, id *identity.Identity) {
@@ -48,8 +48,8 @@ func Setup(app *nitro.App, id *identity.Identity) {
 		"typed.go": `package hooks
 
 import (
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
-	"github.com/rodrigocelsius/go-nitro/webhooks/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
+	"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
 )
 
 func Mount(app *nitro.App, hooks *webhooks.Webhooks) {
@@ -81,7 +81,7 @@ func Mount(app *nitro.App, hooks *webhooks.Webhooks) {
 
 // TestNotifyRouteTable fails when notify's Mount gains or loses a route.
 func TestNotifyRouteTable(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "notify", "http.go"))
+	b, err := os.ReadFile(filepath.Join("..", "..", "modules", "notify", "http.go"))
 	if err != nil {
 		t.Skipf("notify sources not found: %v", err)
 	}
@@ -100,8 +100,8 @@ func TestScanNotifyMount(t *testing.T) {
 	src := `package notifications
 
 import (
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
-	nitronotify "github.com/rodrigocelsius/go-nitro/notify/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
+	nitronotify "github.com/rodrigocelsius/go-nitro/modules/notify/v3"
 )
 
 func Setup(app *nitro.App) {

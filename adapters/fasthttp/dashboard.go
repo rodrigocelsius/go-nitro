@@ -6,8 +6,8 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/codegen/openapi/v2"
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/codegen/openapi/v3"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // DashboardConfig configures the dev dashboard.

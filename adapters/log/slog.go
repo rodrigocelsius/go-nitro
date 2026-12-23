@@ -3,7 +3,7 @@ package log
 import (
 	"log/slog"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // SlogLogger implements domain.Logger using log/slog.

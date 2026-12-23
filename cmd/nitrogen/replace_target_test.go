@@ -38,7 +38,7 @@ func TestAppendNitroReplace_WritesPortablePaths(t *testing.T) {
 	if strings.Contains(string(b), base) {
 		t.Fatalf("go.mod must not contain absolute paths:\n%s", b)
 	}
-	if !strings.Contains(string(b), "=> ../../go-nitro/pkg") {
+	if !strings.Contains(string(b), "go-nitro/v3 => ../../go-nitro\n") {
 		t.Fatalf("expected relative replace:\n%s", b)
 	}
 }

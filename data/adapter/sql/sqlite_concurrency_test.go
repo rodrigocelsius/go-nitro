@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 )
 
 // Concurrent writers on a SQLite file must queue on the lock (busy_timeout +

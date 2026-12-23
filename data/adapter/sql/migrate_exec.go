@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/migrate"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/migrate"
 )
 
 type migrateExec struct {

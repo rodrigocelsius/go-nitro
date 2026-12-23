@@ -1,3 +1,3 @@
-module github.com/rodrigocelsius/go-nitro/blinq/v2
+module github.com/rodrigocelsius/go-nitro/blinq/v3
 
-go 1.22.2
+go 1.26.0

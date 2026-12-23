@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	blinqfield "github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+	blinqfield "github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 type sqliteBucketRow struct {

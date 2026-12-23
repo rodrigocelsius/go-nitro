@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/queue/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/queue"
 )
 
 func TestSafeHandler_ConvertsPanicToError(t *testing.T) {

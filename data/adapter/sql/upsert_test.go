@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 )
 
 type upMember struct {

@@ -7,10 +7,10 @@ Entrada curta: [`AGENTS.md`](../../../AGENTS.md) · [`CLAUDE.md`](../../../CLAUD
 
 **Público:** agentes de código (Cursor, Claude, Codex, etc.).  
 **Linguagem do código:** Go 1.25+ para apps SQL (`data/adapter/sql` / pgx).  
-**Import canônico:** `nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"`.  
+**Import canônico:** `nitro "github.com/rodrigocelsius/go-nitro/v3"`.  
 **Padrão de dados (OBRIGATÓRIO):** **BLinq** via `sqladapter.OpenEnv` / `platform.Open` (`make … --data` → `modelgen`, `StoreOf`, `WhereIf`).  
 GORM / sqlx / sqlc / SQL cru **só** se o usuário pedir explicitamente para **não** usar BLinq — e ainda via Gateway.  
-Exemplos: `examples/v1/cleanarch-blinq`, `examples/v1/db-blinq`. Guia: [`docs/pt/guide/blinq.md`](../guide/blinq.md).
+Exemplos: `examples/apps/cleanarch-blinq`, `examples/data/blinq`. Guia: [`docs/pt/guide/blinq.md`](../guide/blinq.md).
 
 ---
 
@@ -33,7 +33,7 @@ Ao receber um pedido de sistema (API, CRUD, auth, etc.):
 
 - `nitrogen new app --basic` **ou** CA padrão + `make:scaffold` com repository memory.
 - `nitro.New()` + rotas **ou** Resource + `MemoryRepository`.
-- Exemplo: `examples/v1/basic`, `examples/v1/cleanarch`, `examples/v1/crud`.
+- Exemplo: `examples/basics/hello`, `examples/apps/cleanarch`, `examples/basics/crud`.
 
 ### R2 — CRUD Postgres (preferido)
 
@@ -43,7 +43,7 @@ Ao receber um pedido de sistema (API, CRUD, auth, etc.):
    - **Domínio / usecases:** omita `--resource` (handlers CA + repository).
 3. Opcional: `--with-seed` / `--with-factory`.
 4. `nitrogen up` ou `go run ./cmd/server`.
-5. Exemplo base: `examples/v1/blinq-hello` → `db-blinq`; CA + BLinq: `examples/v1/cleanarch-blinq`; CA memória: `examples/v1/cleanarch`.
+5. Exemplo base: `examples/data/blinq-hello` → `db-blinq`; CA + BLinq: `examples/apps/cleanarch-blinq`; CA memória: `examples/apps/cleanarch`.
 
 Filtros: `blinq:"index"` no model → Filterable + Sortable no Resource; List CA usa `WhereIf` + `?sort=`.
 Query params aceitam **snake e camel** por default (`AcceptCamelQuery`; ex. `?artistId=` ≡ `?artist_id=`).
@@ -87,18 +87,18 @@ app.Resource(&model.Order{}, store, &nitro.ResourceConfig{
 
 - Embed `nitro.TenantModel`; `User.TenantID` no login (claim JWT `tenant_id`) ou header `X-Tenant-ID`.
 - List filtra + Get/Update/Delete checam + Create carimba — **não** use só FilterRules (IDOR).
-- Exemplo: `examples/v1/resource-tenant-scoped`.
+- Exemplo: `examples/resource/tenant-scoped`.
 
 ### R3 — Queries custom (filtros dinâmicos)
 
 - Handlers + `store.Query().WhereIf(...).OrderBy(...).Limit(...)`.
-- Exemplo: `examples/v1/db-blinq-handlers`.
+- Exemplo: `examples/data/blinq-handlers`.
 
 ### R4 — Auth
 
 - Preferir CLI: `nitrogen install auth-jwt` ou `nitrogen install auth-keycloak` (env + stub `internal/auth` + rota protegida de exemplo).
-- Local: `NewAuth` + `AuthRoutes` + `JWTMiddleware` / `RequireRole` (`examples/v1/auth`).
-- Keycloak/OIDC: `nitro.NewKeycloak` / `nitro.OIDCProvider` + `JWTMiddleware` (`examples/v1/auth-keycloak`).
+- Local: `NewAuth` + `AuthRoutes` + `JWTMiddleware` / `RequireRole` (`examples/auth/jwt`).
+- Keycloak/OIDC: `nitro.NewKeycloak` / `nitro.OIDCProvider` + `JWTMiddleware` (`examples/auth/keycloak`).
 - Cache L2: `nitro.RedisCache(rdb)` (`adapters/cache`).
 - OpenAPI: `nitrogen openapi --bearer` (estático) ou `app.OpenAPI` / `app.Swagger` em runtime.
 - Troca de engine para testes locais: `nitrogen install sqlite` e depois `nitrogen doctor --db`.
@@ -107,7 +107,7 @@ app.Resource(&model.Order{}, store, &nitro.ResourceConfig{
 
 - **Só se o requisito pedir.** O padrão continua sendo BLinq + Resource/Store.
 - Ainda assim: `pgxadapter.Open` → `db.SQL()` (GORM/sqlx) ou `db.DBTX()` (sqlc).
-- Exemplos: `examples/v1/db-gorm`, `db-sqlx`, `db-sqlc`.
+- Exemplos: `examples/data/gorm`, `db-sqlx`, `db-sqlc`.
 
 ### R6 — Clean Architecture
 
@@ -115,7 +115,7 @@ app.Resource(&model.Order{}, store, &nitro.ResourceConfig{
 - Usecase por operação: `usecase/product/{create,get,list,update,delete}.go`.
 - Service + rota manual para regra além do CRUD (ex.: discount).
 - **Não** criar `internal/{seed,factory,middleware,job}` no scaffold inicial — só via `nitrogen make:seeder|factory|middleware|job` quando o requisito pedir. Ao gravar conteúdo, a CLI remove `.gitkeep` se existir.
-- Exemplo: `examples/v1/cleanarch` (memória) ou `examples/v1/cleanarch-blinq` (Postgres + BLinq). CLI: `nitrogen new` / `make:scaffold`.
+- Exemplo: `examples/apps/cleanarch` (memória) ou `examples/apps/cleanarch-blinq` (Postgres + BLinq). CLI: `nitrogen new` / `make:scaffold`.
 
 ---
 
@@ -311,7 +311,7 @@ n, err := store.UpdateWhere(c,
 
 Bulk: **insert** = `CreateMany` / `query.InsertInto().Rows().Chunk()`; **update** = `UpdateWhere` (ou `query.Update().Set().Where().OmitReturning()`). Não faça loop de `CreateOne`/`Update` por linha. `CreateMany` devolve `RETURNING *` — chunks modestos. Dumps de milhões: `COPY` no importer é aceitável; o app Go continua em BLinq + `modelgen`.
 
-Stand-in compartilhado: `examples/v1/productmodel` + `productmodel/modelgen`.
+Stand-in compartilhado: `examples/data/productmodel` + `productmodel/modelgen`.
 Em app real: `nitrogen make internal/model/product.go --data` → `internal/modelgen/`.
 Legado (mesmo pacote): `--same-package`.
 
@@ -371,13 +371,13 @@ if err != nil {
 ```
 
 - Defaults: `default:"true"` ou `validate:"default=true"` — só se a chave JSON **não** veio no body.
-- Transforms: `transform:"trim,titlecase=pt,digits,upper,emptyslice"` — pipeline **default → transform → validate**. Helpers: `nitro.Digits` / `IsDigits` / `SplitName` / `RandomDigits` / `IsEmail` / `NormalizeEmail`. Ver `examples/v1/transform`. **Não** escrever `toTitleCase` / `isDigits` / `randomDigits` no app.
+- Transforms: `transform:"trim,titlecase=pt,digits,upper,emptyslice"` — pipeline **default → transform → validate**. Helpers: `nitro.Digits` / `IsDigits` / `SplitName` / `RandomDigits` / `IsEmail` / `NormalizeEmail`. Ver `examples/basics/transform`. **Não** escrever `toTitleCase` / `isDigits` / `randomDigits` no app.
 - Config: `nitro.ConfigOf[T]()` / `MustConfig` / `LoadDotEnv` — nested + CSV `[]string` + aliases `env:"DB_DSN,DATABASE_URL"` + `Duration`/`url.URL` + `env:"X,overwrite"`. Guide `docs/guide/config.md`. **Não** reparsear `.env` nem mapear `flatEnv` na mão.
 - Auth: `RequireRoles([]string{"admin"}, WithBypassRoles("super_admin"))`. Resource: `BeforeCreate`/`OnMutate`, `ExtraRoutes`, `Aliases`, `Only`/`Except`/`Replace`, PATCH merge on.
 - BR validators: `nitro.RegisterBRValidators(v)` (opt-in). DB: `OpenFrom` + `Ready` (ou `OpenWithPool` + `EnsureSchema`). Health: `Ping` / `NamedHealth`. Body solto: `c.BindMap()`. Soft≠status: `FilterActive` / `SoftDeleteSQL`.
 - Handlers padrão: `Me` / `AppInfo`; CSV: `c.CSV` / `c.CSVFrom` + `JSONCell`.
-- Scaffold: `nitrogen new app [--basic|--microservice]`; `nitrogen install postgresql`; DTO: `nitrogen make:dto` (`nitro:"public"`). Exemplo: `examples/v1/resource-dx` / `cleanarch`.
-- Custom: `nitro.RegisterBRValidators(v)` para documentos BR; `v.Register("sku", …)` só para regras da **app**. Ver `examples/v1/validation`.
+- Scaffold: `nitrogen new app [--basic|--microservice]`; `nitrogen install postgresql`; DTO: `nitrogen make:dto` (`nitro:"public"`). Exemplo: `examples/resource/dx` / `cleanarch`.
+- Custom: `nitro.RegisterBRValidators(v)` para documentos BR; `v.Register("sku", …)` só para regras da **app**. Ver `examples/basics/validation`.
 - Resource valida Create/Update automaticamente.
 
 ---
@@ -443,7 +443,7 @@ app/
 ```go
 package main
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 //nitro:table=notes
 type Note struct {
@@ -463,8 +463,8 @@ import (
     "context"
     "log"
 
-    pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
-    nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+    pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
+    nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func main() {
@@ -509,7 +509,7 @@ go run .
 
 - Agregações, desconto, workflows, payloads que não são o model.
 - Padrão: `nitro.Parse[Input](c)` → service → `c.OK` / erros.
-- Ver `ApplyDiscountHandler` em `examples/v1/cleanarch`.
+- Ver `ApplyDiscountHandler` em `examples/apps/cleanarch`.
 
 ---
 
@@ -564,13 +564,13 @@ go run .
 
 | Precisa de… | Abra… |
 |-------------|--------|
-| Hello DB | `examples/v1/blinq-hello/` |
-| Resource + filtros | `examples/v1/db-blinq/` |
-| WhereIf handlers | `examples/v1/db-blinq-handlers/` |
-| Clean arch | `examples/v1/cleanarch/` (memória) · `examples/v1/cleanarch-blinq/` (BLinq) |
-| Auth | `examples/v1/auth/` |
-| Validation custom | `examples/v1/validation/` |
-| Transforms | `examples/v1/transform/` |
+| Hello DB | `examples/data/blinq-hello/` |
+| Resource + filtros | `examples/data/blinq/` |
+| WhereIf handlers | `examples/data/blinq-handlers/` |
+| Clean arch | `examples/apps/cleanarch/` (memória) · `examples/apps/cleanarch-blinq/` (BLinq) |
+| Auth | `examples/auth/jwt/` |
+| Validation custom | `examples/basics/validation/` |
+| Transforms | `examples/basics/transform/` |
 | Sintaxe Ctx | `docs/guide/context.md` · `docs/guide/request.md` |
 | BLinq guide | `docs/guide/blinq.md` |
 | Data layer | `docs/guide/data-layer.md` |

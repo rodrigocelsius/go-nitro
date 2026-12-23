@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	datagen "github.com/rodrigocelsius/go-nitro/codegen/data/v2"
-	migrationgen "github.com/rodrigocelsius/go-nitro/codegen/migration/v2"
+	datagen "github.com/rodrigocelsius/go-nitro/codegen/data/v3"
+	migrationgen "github.com/rodrigocelsius/go-nitro/codegen/migration/v3"
 )
 
 func hasSQLInstalled() bool {
@@ -109,7 +109,7 @@ func renderModelFilePkg(pkg, name, table string, fields []fieldSpec) string {
 	if needTime {
 		b.WriteString("\t\"time\"\n\n")
 	}
-	b.WriteString("\tnitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\n")
+	b.WriteString("\tnitro \"github.com/rodrigocelsius/go-nitro/v3\"\n")
 	b.WriteString(")\n\n")
 	fmt.Fprintf(&b, "//go:generate nitrogen make %s.go --data\n\n", strings.ToLower(name))
 	fmt.Fprintf(&b, "//nitro:table=%s\n", table)
@@ -174,14 +174,14 @@ func renderCustomUsecaseFile(resourceType, opType string) string {
 
 func renderHandlerFile(name, table string, fields []fieldSpec) string {
 	if !hasInternalLayout() {
-		return fmt.Sprintf("package main\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\n\nfunc List%s(c *nitro.Ctx) error { return c.OK(nitro.Map{\"items\": []any{}}) }\n", name)
+		return fmt.Sprintf("package main\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/v3\"\n\nfunc List%s(c *nitro.Ctx) error { return c.OK(nitro.Map{\"items\": []any{}}) }\n", name)
 	}
 	mod := modulePath()
 	pkgUC := strings.ToLower(name)
 	var b strings.Builder
 	fmt.Fprintf(&b, "package handler\n\n")
 	b.WriteString("import (\n")
-	b.WriteString("\tnitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\n\n")
+	b.WriteString("\tnitro \"github.com/rodrigocelsius/go-nitro/v3\"\n\n")
 	fmt.Fprintf(&b, "\t\"%s/internal/model\"\n", mod)
 	fmt.Fprintf(&b, "\t%suc \"%s/internal/usecase/%s\"\n", pkgUC, mod, pkgUC)
 	b.WriteString(")\n\n")
@@ -222,7 +222,7 @@ func renderRepoMemory(name string, fields []fieldSpec) string {
 	if q != nil {
 		b.WriteString("\t\"strings\"\n")
 	}
-	b.WriteString("\n\tnitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\n")
+	b.WriteString("\n\tnitro \"github.com/rodrigocelsius/go-nitro/v3\"\n")
 	fmt.Fprintf(&b, "\t\"%s/internal/model\"\n", mod)
 	fmt.Fprintf(&b, "\t%suc \"%s/internal/usecase/%s\"\n", uc, mod, uc)
 	b.WriteString(")\n\n")
@@ -262,7 +262,7 @@ func renderRepoBlinq(name, table string, fields []fieldSpec) string {
 	var b strings.Builder
 	b.WriteString("package repository\n\n")
 	b.WriteString("import (\n\t\"context\"\n\t\"strings\"\n\n")
-	b.WriteString("\tsqladapter \"github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2\"\n")
+	b.WriteString("\tsqladapter \"github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3\"\n")
 	fmt.Fprintf(&b, "\t\"%s/internal/model\"\n", mod)
 	fmt.Fprintf(&b, "\t\"%s/internal/modelgen\"\n", mod)
 	fmt.Fprintf(&b, "\t%suc \"%s/internal/usecase/%s\"\n", uc, mod, uc)
@@ -369,7 +369,7 @@ func patchRoutes(names resourceNames) {
 		body := fmt.Sprintf(`package handler
 
 import (
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	%suc "%s/internal/usecase/%s"
 )
@@ -392,7 +392,7 @@ func Register(app *nitro.App, repo %suc.Repository) {
 		body := fmt.Sprintf(`package handler
 
 import (
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	%suc "%s/internal/usecase/%s"
 )
@@ -439,7 +439,7 @@ func writeHandlerTest(names resourceNames) {
 import (
 	"testing"
 
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"%s/internal/handler"
 	"%s/internal/repository"
@@ -479,7 +479,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 
 	"%s/internal/model"
 )
@@ -545,7 +545,7 @@ func patchMainWithRepo(names resourceNames) {
 		fmt.Printf("nitrogen: tip — wire repository.New%s(sqladapter.StoreFor[model.%s](db)) in %s\n", names.Type, names.Type, path)
 		return
 	}
-	src = ensureImport(src, "sqladapter", "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2")
+	src = ensureImport(src, "sqladapter", "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3")
 	src = ensureImport(src, "", mod+"/internal/model")
 	src = ensureImport(src, "", mod+"/internal/repository")
 	if err := writeFileFmt(path, []byte(src), 0644); err != nil {

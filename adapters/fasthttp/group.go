@@ -1,6 +1,6 @@
 package fasthttp
 
-import "github.com/rodrigocelsius/go-nitro/domain/v2"
+import "github.com/rodrigocelsius/go-nitro/core/v3/domain"
 
 // Group represents a subset of routes with a shared prefix and middlewares.
 // Organizes routes by domain (e.g. /api/v1/users, /api/v1/posts).

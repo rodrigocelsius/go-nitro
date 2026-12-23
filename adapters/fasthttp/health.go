@@ -1,8 +1,8 @@
 package fasthttp
 
 import (
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
-	"github.com/rodrigocelsius/go-nitro/usecases/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	"github.com/rodrigocelsius/go-nitro/core/v3/usecases"
 )
 
 // HealthCheck registers a health checker.

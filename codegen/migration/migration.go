@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v2"
-	datagen "github.com/rodrigocelsius/go-nitro/codegen/data/v2"
+	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v3"
+	datagen "github.com/rodrigocelsius/go-nitro/codegen/data/v3"
 )
 
 // GenerateMigration creates a SQL migration from a Go model file

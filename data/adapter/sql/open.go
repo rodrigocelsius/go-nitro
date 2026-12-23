@@ -9,10 +9,10 @@ import (
 	"slices"
 	"strings"
 
-	oteladapter "github.com/rodrigocelsius/go-nitro/adapters/otel/v2"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql/dialect"
-	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	oteladapter "github.com/rodrigocelsius/go-nitro/adapters/otel/v3"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql/dialect"
+	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // Store is the typed BLinq store (same as pgx.Store).

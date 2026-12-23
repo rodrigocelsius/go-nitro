@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/api"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/api"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 func TestEncodeWire(t *testing.T) {

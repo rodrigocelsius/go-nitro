@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // OpenConfig is convention-over-configuration input for OpenFrom.

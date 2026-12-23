@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 // CountAll counts all rows (soft-delete honored via Query).

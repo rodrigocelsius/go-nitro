@@ -15,7 +15,7 @@ package datagen
 import (
 	"strings"
 
-	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v2"
+	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v3"
 )
 
 // Model is a struct ready for data-metamodel generation: table name

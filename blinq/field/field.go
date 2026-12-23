@@ -4,7 +4,7 @@ package field
 import (
 	"strings"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
 )
 
 // Field is a typed column descriptor (generated or hand-written).

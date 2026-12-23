@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 func TestInferOperation(t *testing.T) {

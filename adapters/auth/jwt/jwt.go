@@ -8,8 +8,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
-	nitrouuid "github.com/rodrigocelsius/go-nitro/pkg/uuid/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 )
 
 // MinSecretLen is the minimum JWTSecret length accepted by New. 32 bytes

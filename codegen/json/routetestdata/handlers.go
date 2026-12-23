@@ -1,6 +1,6 @@
 package routetestdata
 
-import "github.com/rodrigocelsius/go-nitro/v2"
+import "github.com/rodrigocelsius/go-nitro/v3"
 
 //nitro:route GET /users/:id
 func GetUser(c *nitro.Ctx, id int) error {

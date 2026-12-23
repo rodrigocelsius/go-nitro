@@ -52,7 +52,7 @@ func patchConfigAuthJWT() {
 		_ = os.MkdirAll(filepath.Dir(path), 0755)
 		content := `package config
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 type Config struct {
 	Port        int    ` + "`env:\"PORT\" default:\"8080\"`" + `
@@ -99,7 +99,7 @@ func patchConfigAuthKeycloak() {
 		_ = os.MkdirAll(filepath.Dir(path), 0755)
 		content := `package config
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 type Config struct {
 	Port        int    ` + "`env:\"PORT\" default:\"8080\"`" + `
@@ -165,7 +165,7 @@ func configPath() string {
 func writeAuthJWTStub() {
 	mod := modulePath()
 	if !(hasInternalLayout() && mod != "") {
-		fmt.Println("nitrogen: tip — wire NewAuth + AuthRoutes in main (see examples/v1/auth)")
+		fmt.Println("nitrogen: tip — wire NewAuth + AuthRoutes in main (see examples/auth/jwt)")
 		return
 	}
 	dir := "internal/auth"
@@ -177,7 +177,7 @@ import (
 	"log"
 	"time"
 
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"%s/internal/config"
 )
@@ -228,7 +228,7 @@ func SetupJWT(app *nitro.App, cfg config.Config) *nitro.Auth {
 func writeAuthKeycloakStub() {
 	mod := modulePath()
 	if !(hasInternalLayout() && mod != "") {
-		fmt.Println("nitrogen: tip — wire NewKeycloak in main (see examples/v1/auth-keycloak)")
+		fmt.Println("nitrogen: tip — wire NewKeycloak in main (see examples/auth/keycloak)")
 		return
 	}
 	dir := "internal/auth"
@@ -237,7 +237,7 @@ func writeAuthKeycloakStub() {
 	body := fmt.Sprintf(`package auth
 
 import (
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"%s/internal/config"
 )

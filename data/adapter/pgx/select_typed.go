@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
 )
 
 // SelectTyped runs a BLinq SELECT and streams cursor rows directly into []T,

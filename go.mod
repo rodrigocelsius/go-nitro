@@ -1,80 +1,77 @@
-module github.com/rodrigocelsius/go-nitro/v2
+module github.com/rodrigocelsius/go-nitro/v3
 
-go 1.22.2
+go 1.26.0
 
-// === Clean Architecture Packages ===
-// Domain (core types, zero dependencies)
-replace github.com/rodrigocelsius/go-nitro/domain/v2 => ./domain
+require (
+	github.com/redis/go-redis/v9 v9.24.1
+	github.com/valyala/fasthttp v1.81.0
+)
 
-// Ports (interfaces)
-replace github.com/rodrigocelsius/go-nitro/ports/v2 => ./ports
+require (
+	github.com/cespare/xxhash/v2 v2.3.0 // indirect
+	github.com/go-logr/logr v1.4.4 // indirect
+	github.com/go-logr/stdr v1.2.2 // indirect
+	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
+	github.com/google/uuid v1.6.0 // indirect
+	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/molecule-man/go-brrr v1.3.1 // indirect
+	github.com/nats-io/nats.go v1.56.0 // indirect
+	github.com/nats-io/nkeys v0.4.17 // indirect
+	github.com/nats-io/nuid v1.0.1 // indirect
+	github.com/pierrec/lz4/v4 v4.1.15 // indirect
+	github.com/rabbitmq/amqp091-go v1.16.0 // indirect
+	github.com/segmentio/kafka-go v0.4.51 // indirect
+	github.com/valyala/bytebufferpool v1.0.0 // indirect
+	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
+	go.opentelemetry.io/otel v1.47.0 // indirect
+	go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.47.0 // indirect
+	go.opentelemetry.io/otel/exporters/stdout/stdouttrace v1.47.0 // indirect
+	go.opentelemetry.io/otel/log v1.47.0 // indirect
+	go.opentelemetry.io/otel/metric v1.47.0 // indirect
+	go.opentelemetry.io/otel/sdk v1.47.0 // indirect
+	go.opentelemetry.io/otel/sdk/metric v1.47.0 // indirect
+	go.opentelemetry.io/otel/trace v1.47.0 // indirect
+	go.uber.org/atomic v1.12.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/oauth2 v0.38.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
+)
 
-// Usecases (framework logic)
-replace github.com/rodrigocelsius/go-nitro/usecases/v2 => ./usecases
+require (
+	github.com/rodrigocelsius/go-nitro/adapters/amqp/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/adapters/auth/bcrypt/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/adapters/auth/jwt/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/adapters/auth/keycloak/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/adapters/auth/oauth2/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/adapters/auth/oidc/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/adapters/auth/session/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/adapters/cache/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/adapters/fasthttp/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/adapters/kafka/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/adapters/nats/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/adapters/otel/v3 v3.0.0
+	github.com/rodrigocelsius/go-nitro/core/v3 v3.0.0
+)
 
-// Adapters (concrete implementations)
-replace github.com/rodrigocelsius/go-nitro/adapters/fasthttp/v2 => ./adapters/fasthttp
+require github.com/rodrigocelsius/go-nitro/codegen/openapi/v3 v3.0.0 // indirect
 
-replace github.com/rodrigocelsius/go-nitro/adapters/ratelimit/v2 => ./adapters/ratelimit
-
-replace github.com/rodrigocelsius/go-nitro/adapters/cache/v2 => ./adapters/cache
-
-replace github.com/rodrigocelsius/go-nitro/adapters/log/v2 => ./adapters/log
-
-replace github.com/rodrigocelsius/go-nitro/adapters/otel/v2 => ./adapters/otel
-
-replace github.com/rodrigocelsius/go-nitro/adapters/amqp/v2 => ./adapters/amqp
-
-replace github.com/rodrigocelsius/go-nitro/adapters/auth/bcrypt/v2 => ./adapters/auth/bcrypt
-
-replace github.com/rodrigocelsius/go-nitro/adapters/auth/jwt/v2 => ./adapters/auth/jwt
-
-replace github.com/rodrigocelsius/go-nitro/adapters/auth/session/v2 => ./adapters/auth/session
-
-replace github.com/rodrigocelsius/go-nitro/adapters/auth/oauth2/v2 => ./adapters/auth/oauth2
-
-replace github.com/rodrigocelsius/go-nitro/adapters/auth/oidc/v2 => ./adapters/auth/oidc
-
-replace github.com/rodrigocelsius/go-nitro/adapters/auth/keycloak/v2 => ./adapters/auth/keycloak
-
-// Codegen (code generation tools)
-replace github.com/rodrigocelsius/go-nitro/codegen/ast/v2 => ./codegen/ast
-
-replace github.com/rodrigocelsius/go-nitro/codegen/json/v2 => ./codegen/json
-
-replace github.com/rodrigocelsius/go-nitro/codegen/data/v2 => ./codegen/data
-
-replace github.com/rodrigocelsius/go-nitro/codegen/blinq/v2 => ./codegen/blinq
-
-replace github.com/rodrigocelsius/go-nitro/codegen/router/v2 => ./codegen/router
-
-replace github.com/rodrigocelsius/go-nitro/codegen/openapi/v2 => ./codegen/openapi
-
-// Facade (public API)
-replace github.com/rodrigocelsius/go-nitro/pkg/v2 => ./pkg
-
-replace github.com/rodrigocelsius/go-nitro/adapters/kafka/v2 => ./adapters/kafka
-replace github.com/rodrigocelsius/go-nitro/adapters/nats/v2 => ./adapters/nats
-replace github.com/rodrigocelsius/go-nitro/pkg/uuid/v2 => ./pkg/uuid
-
-// Data layer
-replace github.com/rodrigocelsius/go-nitro/blinq/v2 => ./blinq
-
-replace github.com/rodrigocelsius/go-nitro/data/gateway/v2 => ./data/gateway
-
-replace github.com/rodrigocelsius/go-nitro/data/repository/v2 => ./data/repository
-
-replace github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2 => ./data/adapter/pgx
-
-replace github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2 => ./data/adapter/sql
-
-// Other packages
-
-replace github.com/rodrigocelsius/go-nitro/queue/v2 => ./queue
-
-replace github.com/rodrigocelsius/go-nitro/scheduler/v2 => ./scheduler
-
-replace github.com/rodrigocelsius/go-nitro/resilience/v2 => ./resilience
-
-// Identity (accounts, sessions, MFA, authorization)
-replace github.com/rodrigocelsius/go-nitro/identity/v2 => ./identity
+// Local development only (consumers ignore replace). Generated by internal/tools/modsync.
+replace (
+	github.com/rodrigocelsius/go-nitro/adapters/amqp/v3 => ./adapters/amqp
+	github.com/rodrigocelsius/go-nitro/adapters/auth/bcrypt/v3 => ./adapters/auth/bcrypt
+	github.com/rodrigocelsius/go-nitro/adapters/auth/jwt/v3 => ./adapters/auth/jwt
+	github.com/rodrigocelsius/go-nitro/adapters/auth/keycloak/v3 => ./adapters/auth/keycloak
+	github.com/rodrigocelsius/go-nitro/adapters/auth/oauth2/v3 => ./adapters/auth/oauth2
+	github.com/rodrigocelsius/go-nitro/adapters/auth/oidc/v3 => ./adapters/auth/oidc
+	github.com/rodrigocelsius/go-nitro/adapters/auth/session/v3 => ./adapters/auth/session
+	github.com/rodrigocelsius/go-nitro/adapters/cache/v3 => ./adapters/cache
+	github.com/rodrigocelsius/go-nitro/adapters/fasthttp/v3 => ./adapters/fasthttp
+	github.com/rodrigocelsius/go-nitro/adapters/kafka/v3 => ./adapters/kafka
+	github.com/rodrigocelsius/go-nitro/adapters/nats/v3 => ./adapters/nats
+	github.com/rodrigocelsius/go-nitro/adapters/otel/v3 => ./adapters/otel
+	github.com/rodrigocelsius/go-nitro/adapters/ratelimit/v3 => ./adapters/ratelimit
+	github.com/rodrigocelsius/go-nitro/codegen/openapi/v3 => ./codegen/openapi
+	github.com/rodrigocelsius/go-nitro/core/v3 => ./core
+)

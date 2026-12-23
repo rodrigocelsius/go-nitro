@@ -50,4 +50,4 @@ Preferir `c.Text` a `SendString`; `c.OK` a `nitro.OK` para sucesso.
 
 ## Ver também
 
-- [Guide index](../guide/README.md) · [pkg facade](../api/README.md) · [Config](config.md)
+- [Guide index](../guide/README.md) · [pkg facade](README.md) · [Config](config.md)

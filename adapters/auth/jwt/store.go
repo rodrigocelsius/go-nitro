@@ -17,9 +17,9 @@ import (
 //
 // For production behind a load balancer, plug a shared store instead.
 // A ready-to-use Redis-backed implementation is provided in
-// github.com/rodrigocelsius/go-nitro/adapters/auth/jwt/redisrevocation/v2:
+// github.com/rodrigocelsius/go-nitro/adapters/auth/jwt/redisrevocation/v3:
 //
-//	import "github.com/rodrigocelsius/go-nitro/adapters/auth/jwt/redisrevocation/v2"
+//	import "github.com/rodrigocelsius/go-nitro/adapters/auth/jwt/redisrevocation/v3"
 //
 //	rdb := redis.NewClient(&redis.Options{Addr: "127.0.0.1:6379"})
 //	p.SetRevocationStore(redisrevocation.New(rdb))

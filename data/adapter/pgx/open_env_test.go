@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
+	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
 )
 
 func TestOpen_EmptyDSN_Error(t *testing.T) {

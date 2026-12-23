@@ -43,7 +43,7 @@ var (
 		{"POST", "/coupon"}, {"POST", "/payment-method"}, {"POST", "/invoices/:id/pay"},
 	}
 	billingAdminRoutes = [][2]string{
-		{"GET", "/customers"}, {"GET", "/customers/:owner"}, {"PUT", "/customers/:owner/spend-limit"},
+		{"GET", "/customers"}, {"GET", "/customers/:owner"}, {"PUT", "/customers/:owner/spend-limit"}, {"PUT", "/customers/:owner/status"},
 		{"POST", "/customers/:owner/credits"}, {"POST", "/customers/:owner/charges"}, {"POST", "/customers/:owner/invoice-now"},
 		{"GET", "/invoices"}, {"GET", "/invoices/:id"}, {"POST", "/invoices/:id/mark-paid"}, {"POST", "/invoices/:id/void"},
 		{"POST", "/invoices/:id/refund"}, {"GET", "/coupons"}, {"POST", "/coupons"}, {"POST", "/round"},
@@ -65,10 +65,10 @@ func moduleImportRE(path string) *regexp.Regexp {
 
 var (
 	mountRE        = regexp.MustCompile(`^(\w+)\.(Mount|MountAdmin|MountWebhooks)\(\s*(\w+)\s*,\s*"([^"]*)"`)
-	billingImport  = moduleImportRE("github.com/rodrigocelsius/go-nitro/billing/v2")
+	billingImport  = moduleImportRE("github.com/rodrigocelsius/go-nitro/modules/billing/v3")
 	mountedModules = []mountedModule{
-		{moduleImportRE("github.com/rodrigocelsius/go-nitro/webhooks/v2"), "webhooks", "Webhooks", "Mount", webhooksRoutes},
-		{moduleImportRE("github.com/rodrigocelsius/go-nitro/notify/v2"), "notify", "Notify", "Mount", notifyRoutes},
+		{moduleImportRE("github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"), "webhooks", "Webhooks", "Mount", webhooksRoutes},
+		{moduleImportRE("github.com/rodrigocelsius/go-nitro/modules/notify/v3"), "notify", "Notify", "Mount", notifyRoutes},
 		{billingImport, "billing", "Billing", "Mount", billingRoutes},
 		{billingImport, "billing", "Billing", "MountAdmin", billingAdminRoutes},
 		{billingImport, "billing", "Billing", "MountWebhooks", billingWebhookRoutes},

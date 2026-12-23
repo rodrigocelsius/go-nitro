@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
 )
 
 var (

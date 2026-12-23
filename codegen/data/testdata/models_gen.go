@@ -3,7 +3,7 @@
 package testdata
 
 import (
-	blinqfield "github.com/rodrigocelsius/go-nitro/blinq/v2/field"
+	blinqfield "github.com/rodrigocelsius/go-nitro/blinq/v3/field"
 )
 
 type UserMeta struct {

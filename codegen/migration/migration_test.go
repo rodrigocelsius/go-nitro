@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v2"
+	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v3"
 )
 
 func TestGenerateMigration_BasicModel(t *testing.T) {

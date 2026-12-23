@@ -3,7 +3,7 @@ package fasthttp
 import (
 	"unsafe"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // maxRequestIDLen caps client-supplied request IDs.

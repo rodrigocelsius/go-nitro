@@ -2,7 +2,7 @@ package pgx
 
 import (
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
 )
 
 func init() {

@@ -37,12 +37,12 @@ func installNotify() {
 	fmt.Println("nitrogen: updated .env, .env.example (NOTIFY_SECRET, NOTIFY_DEVELOPMENT, NOTIFY_APP_URL)")
 
 	// notify uses webhooks/safehttp for chat targets and Web Push.
-	mods := []string{"notify", "webhooks"}
+	mods := []string{"modules/notify", "modules/webhooks"}
 	if sql {
-		mods = append(mods, "notify/sqlstore")
+		mods = append(mods, "modules/notify/sqlstore")
 	}
 	requireNitroModules(mods...)
-	patchConfigField("notify.Config", "\tNotify notify.Config // NOTIFY_*, SMTP_URL", `"github.com/rodrigocelsius/go-nitro/notify/v2"`, "Notify")
+	patchConfigField("notify.Config", "\tNotify notify.Config // NOTIFY_*, SMTP_URL", `"github.com/rodrigocelsius/go-nitro/modules/notify/v3"`, "Notify")
 	writeNotifyStub(sql, ident)
 	if ident {
 		patchRolesNotify()
@@ -65,7 +65,7 @@ func installNotify() {
 func writeNotifyStub(sql, ident bool) {
 	mod := modulePath()
 	if !(hasInternalLayout() && mod != "") {
-		fmt.Println("nitrogen: tip — wire notify.New + Start (and Mount) in main (see examples/v1/notify)")
+		fmt.Println("nitrogen: tip — wire notify.New + Start (and Mount) in main (see examples/modules/notify)")
 		return
 	}
 	dir := "internal/notify"
@@ -128,7 +128,7 @@ func notifyTypesSource(ident bool) string {
 import (
 	"embed"
 
-	nitronotify "github.com/rodrigocelsius/go-nitro/notify/v2"
+	nitronotify "github.com/rodrigocelsius/go-nitro/modules/notify/v3"
 )
 
 // templates holds one directory per type, a file per channel part
@@ -164,9 +164,9 @@ import (
 	"errors"
 	"sync/atomic"
 
-	"github.com/rodrigocelsius/go-nitro/identity/v2"
-	nitronotify "github.com/rodrigocelsius/go-nitro/notify/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
+	nitronotify "github.com/rodrigocelsius/go-nitro/modules/notify/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 // AuthMessage is the data of auth.message: identity renders the text.
@@ -208,15 +208,15 @@ func streamCheck(c *nitro.Ctx) func(context.Context) error {
 func notifySetupSource(mod string, sql, ident bool) string {
 	imports := []string{`"context"`, `"log"`, `"os"`, `"os/signal"`, `"syscall"`, ""}
 	if sql {
-		imports = append(imports, `sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"`)
+		imports = append(imports, `sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"`)
 	}
 	if ident {
-		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/identity/v2/authz"`)
+		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz"`)
 	}
 	if sql {
-		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/notify/sqlstore/v2"`)
+		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/modules/notify/sqlstore/v3"`)
 	}
-	imports = append(imports, `nitronotify "github.com/rodrigocelsius/go-nitro/notify/v2"`, `nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"`,
+	imports = append(imports, `nitronotify "github.com/rodrigocelsius/go-nitro/modules/notify/v3"`, `nitro "github.com/rodrigocelsius/go-nitro/v3"`,
 		"", `"`+mod+`/internal/config"`)
 	params := []string{"app *nitro.App", "cfg config.Config"}
 	opts := "nitronotify.WithTypes(Types), nitronotify.WithMail(sender)"

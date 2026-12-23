@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // AppleConfig configures Sign in with Apple. The values come from the

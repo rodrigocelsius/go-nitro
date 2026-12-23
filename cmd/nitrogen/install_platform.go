@@ -42,7 +42,7 @@ func writeRabbitPlatform() error {
 	}
 	body := `package platform
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 // Queue is the broker selected by the environment — RabbitMQ (RABBITMQ_URL),
 // NATS JetStream (NATS_URL) or Kafka (KAFKA_BROKERS) — with an in-memory
@@ -93,15 +93,14 @@ func nitroRootFromGoMod() string {
 	}
 	for _, line := range strings.Split(string(b), "\n") {
 		line = strings.TrimSpace(line)
-		if !strings.Contains(line, "github.com/rodrigocelsius/go-nitro/pkg/v2 =>") {
+		if !strings.Contains(line, nitroModulePath(".")+" =>") {
 			continue
 		}
 		parts := strings.Split(line, "=>")
 		if len(parts) != 2 {
 			continue
 		}
-		p := strings.TrimSpace(parts[1])
-		return filepath.Dir(p)
+		return strings.TrimSpace(parts[1])
 	}
 	return ""
 }
@@ -119,11 +118,11 @@ func ensureLocalNitroReplaces(mods ...string) error {
 	root = replaceTarget(".", root)
 	var extra strings.Builder
 	for _, m := range mods {
-		needle := "github.com/rodrigocelsius/go-nitro/" + m + "/v2 =>"
+		needle := nitroModulePath(m) + " =>"
 		if strings.Contains(src, needle) {
 			continue
 		}
-		fmt.Fprintf(&extra, "\nreplace github.com/rodrigocelsius/go-nitro/%s/v2 => %s/%s\n", m, root, m)
+		fmt.Fprintf(&extra, "\nreplace %s\n", nitroReplace(root, m))
 	}
 	if extra.Len() == 0 {
 		return nil
@@ -171,8 +170,8 @@ import (
 	"fmt"
 	"log"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"%[1]s/internal/config"
 	"%[1]s/internal/handler"

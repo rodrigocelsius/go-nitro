@@ -11,7 +11,7 @@ import (
 func TestScanProjectRoutes_ResourceAndAuth(t *testing.T) {
 	dir := t.TempDir()
 	src := `package main
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 func main() {
 	app := nitro.New()
 	app.Resource("/products", nil)
@@ -47,7 +47,7 @@ func main() {
 func TestCmdOpenAPIWritesFile(t *testing.T) {
 	dir := t.TempDir()
 	src := `package main
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 func main() {
 	app := nitro.New()
 	app.Get("/ping", nil)

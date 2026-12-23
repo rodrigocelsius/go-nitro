@@ -3,8 +3,8 @@ package fasthttp
 import (
 	"strings"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
-	"github.com/rodrigocelsius/go-nitro/ports/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	"github.com/rodrigocelsius/go-nitro/core/v3/ports"
 )
 
 // JWTMiddleware returns a middleware that validates JWT Bearer tokens.

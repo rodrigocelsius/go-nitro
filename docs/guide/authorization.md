@@ -3,7 +3,7 @@
 **Language:** [English](authorization.md) · [Português](../pt/guide/authorization.md)
 
 Declare permissions and roles once; check them on routes, on Resources and on single records.
-The package lives in the `identity` module (`github.com/rodrigocelsius/go-nitro/identity/v2/authz`) but does not
+The package lives in the `identity` module (`github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz`) but does not
 depend on it: it reads the caller from `c.Claims()`, so it works behind `identity`, `nitro.JWTMiddleware` or any
 middleware that fills the same request values.
 
@@ -176,7 +176,7 @@ for Casbin, OpenFGA, SpiceDB or Cerbos. The middlewares, `ResourceGuard` and `Au
 
 ### Casbin
 
-The `identity/authz/casbinauthz` submodule (`go get github.com/rodrigocelsius/go-nitro/identity/authz/casbinauthz/v2`)
+The `identity/authz/casbinauthz` submodule (`go get github.com/rodrigocelsius/go-nitro/modules/identity/authz/casbinauthz/v3`)
 is that engine over a `casbin.IEnforcer`:
 
 ```go

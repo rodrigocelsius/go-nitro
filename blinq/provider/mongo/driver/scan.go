@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
 )
 
 func scanMaps(dest any, rows []map[string]any) error {

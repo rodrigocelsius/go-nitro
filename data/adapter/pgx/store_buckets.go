@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 // CountBucketsWhere counts rows per time bucket in a single query, restricted

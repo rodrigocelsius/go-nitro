@@ -1,9 +1,9 @@
-module github.com/rodrigocelsius/go-nitro/json/gen/routetestdata/v2
+module github.com/rodrigocelsius/go-nitro/codegen/json/routetestdata/v3
 
-go 1.22.2
+go 1.26.0
 
 require (
-	github.com/rodrigocelsius/go-nitro/v2 v2.0.0-00010101000000-000000000000
+	github.com/rodrigocelsius/go-nitro/v3 v2.0.0-00010101000000-000000000000
 	github.com/valyala/fasthttp v1.51.0
 )
 
@@ -13,4 +13,4 @@ require (
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 )
 
-replace github.com/rodrigocelsius/go-nitro/v2 => ../../../
+replace github.com/rodrigocelsius/go-nitro/v3 => ../../../

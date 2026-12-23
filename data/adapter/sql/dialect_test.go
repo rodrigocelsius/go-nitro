@@ -3,7 +3,7 @@ package sqladapter
 import (
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql/dialect"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql/dialect"
 )
 
 func TestDialectOf(t *testing.T) {

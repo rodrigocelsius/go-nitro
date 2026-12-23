@@ -21,7 +21,7 @@ func TestInstallAuthJWTStub(t *testing.T) {
 	_ = os.MkdirAll("cmd/server", 0755)
 	cfg := `package config
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 type Config struct {
 	Port int ` + "`env:\"PORT\" default:\"8080\"`" + `
@@ -36,7 +36,7 @@ import (
 	"fmt"
 	"log"
 
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"example.com/shop/internal/config"
 	"example.com/shop/internal/handler"
@@ -54,7 +54,7 @@ func main() {
 `
 	_ = os.WriteFile("cmd/server/main.go", []byte(main), 0644)
 	_ = os.MkdirAll("internal/handler", 0755)
-	_ = os.WriteFile("internal/handler/routes.go", []byte("package handler\nimport nitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\nfunc Register(app *nitro.App) {}\n"), 0644)
+	_ = os.WriteFile("internal/handler/routes.go", []byte("package handler\nimport nitro \"github.com/rodrigocelsius/go-nitro/v3\"\nfunc Register(app *nitro.App) {}\n"), 0644)
 
 	installAuthJWT()
 

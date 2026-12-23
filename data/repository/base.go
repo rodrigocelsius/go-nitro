@@ -6,11 +6,11 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
-	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
+	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // BaseRepository is the default Repository implementation — a facade over pgx.Store[T] (BLinq).

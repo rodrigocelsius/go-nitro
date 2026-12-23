@@ -16,7 +16,7 @@ func TestGenerate_ProducesValidGoCode(t *testing.T) {
 		{Method: "GET", Path: "/orders/:id/items/:itemId", HandlerName: "getOrderItemHandler"},
 	}
 
-	code, err := Generate("testpkg", "github.com/rodrigocelsius/go-nitro/v2", routes)
+	code, err := Generate("testpkg", "github.com/rodrigocelsius/go-nitro/v3", routes)
 	if err != nil {
 		t.Fatalf("Generate failed: %v", err)
 	}

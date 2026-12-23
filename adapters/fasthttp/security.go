@@ -1,6 +1,6 @@
 package fasthttp
 
-import "github.com/rodrigocelsius/go-nitro/domain/v2"
+import "github.com/rodrigocelsius/go-nitro/core/v3/domain"
 
 const defaultCSP = "default-src 'self'"
 

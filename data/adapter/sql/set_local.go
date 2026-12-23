@@ -3,8 +3,8 @@ package sqladapter
 import (
 	"context"
 
-	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // WithSetLocal binds Postgres settings to every statement (SET LOCAL at the

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v2"
+	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v3"
 )
 
 // GenerateFromFile reads models.go and generates *_public_gen.go.

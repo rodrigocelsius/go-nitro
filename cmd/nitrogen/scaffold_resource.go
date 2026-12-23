@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	migrationgen "github.com/rodrigocelsius/go-nitro/codegen/migration/v2"
+	migrationgen "github.com/rodrigocelsius/go-nitro/codegen/migration/v3"
 )
 
 // scaffoldOpts extends make:scaffold beyond the shared parseMakeNameArgs flags.
@@ -115,7 +115,7 @@ func patchRoutesResource(names resourceNames, fields []fieldSpec, sql bool) {
 		body = fmt.Sprintf(`package handler
 
 import (
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"%s/internal/model"
 )
@@ -131,7 +131,7 @@ func Register(app *nitro.App, store nitro.AsResourceRepository) {
 		body = fmt.Sprintf(`package handler
 
 import (
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"%s/internal/model"
 )
@@ -270,7 +270,7 @@ func patchMainResource(names resourceNames, sql bool) {
 		}
 		if out, ok := insertBeforeListen(src, wire); ok {
 			if sql {
-				out = ensureImport(out, "sqladapter", "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2")
+				out = ensureImport(out, "sqladapter", "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3")
 			}
 			out = ensureImport(out, "", mod+"/internal/model")
 			if err := writeFileFmt(path, []byte(out), 0644); err != nil {
@@ -292,8 +292,8 @@ func patchMainResource(names resourceNames, sql bool) {
 			src = string(b)
 		}
 		if !strings.Contains(src, "sqladapter") {
-			src = strings.Replace(src, "nitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"",
-				"sqladapter \"github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2\"\n\tnitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"", 1)
+			src = strings.Replace(src, "nitro \"github.com/rodrigocelsius/go-nitro/v3\"",
+				"sqladapter \"github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3\"\n\tnitro \"github.com/rodrigocelsius/go-nitro/v3\"", 1)
 		}
 		if hasInternalLayout() {
 			modelImp := fmt.Sprintf("\t\"%s/internal/model\"\n", mod)
@@ -350,7 +350,7 @@ func writeResourceHealthTest(names resourceNames) {
 import (
 	"testing"
 
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"` + modulePath() + `/internal/handler"
 )
@@ -420,7 +420,7 @@ import (
 	"strings"
 	"testing"
 
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"%[1]s/internal/handler"
 	"%[1]s/internal/model"

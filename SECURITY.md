@@ -55,7 +55,7 @@ Include:
 ## Scope
 
 The following are in scope:
-- The `github.com/rodrigocelsius/go-nitro/v2` Go module
+- The `github.com/rodrigocelsius/go-nitro/v3` Go module
 - Built-in middleware (CORS, CSRF, JWT, Session, Rate Limit)
 - Authentication adapters (JWT, OAuth2, Session, bcrypt)
 - The fasthttp adapter

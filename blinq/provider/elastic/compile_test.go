@@ -3,9 +3,9 @@ package elastic_test
 import (
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/elastic"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/elastic"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 func TestCompileSearch(t *testing.T) {

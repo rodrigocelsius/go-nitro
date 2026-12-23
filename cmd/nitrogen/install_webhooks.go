@@ -31,12 +31,12 @@ func installWebhooks() {
 	}
 	fmt.Println("nitrogen: updated .env, .env.example (WEBHOOKS_SECRET, WEBHOOKS_DEVELOPMENT)")
 
-	mods := []string{"webhooks"}
+	mods := []string{"modules/webhooks"}
 	if sql {
-		mods = append(mods, "webhooks/sqlstore")
+		mods = append(mods, "modules/webhooks/sqlstore")
 	}
 	requireNitroModules(mods...)
-	patchConfigField("webhooks.Config", "\tWebhooks webhooks.Config // WEBHOOKS_*", `"github.com/rodrigocelsius/go-nitro/webhooks/v2"`, "Webhooks")
+	patchConfigField("webhooks.Config", "\tWebhooks webhooks.Config // WEBHOOKS_*", `"github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"`, "Webhooks")
 	writeWebhooksStub(sql, ident)
 	if ident {
 		patchRolesWebhooks()
@@ -94,7 +94,7 @@ func patchConfigField(marker, line, imp, name string) {
 func writeWebhooksStub(sql, ident bool) {
 	mod := modulePath()
 	if !(hasInternalLayout() && mod != "") {
-		fmt.Println("nitrogen: tip — wire webhooks.New + Start (and Mount) in main (see examples/v1/webhooks)")
+		fmt.Println("nitrogen: tip — wire webhooks.New + Start (and Mount) in main (see examples/modules/webhooks)")
 		return
 	}
 	dir := "internal/webhooks"
@@ -122,16 +122,16 @@ func webhooksSetupSource(mod string, sql, ident bool) string {
 	var imports, params, store, mount, doc []string
 	imports = append(imports, `"context"`, `"log"`, "")
 	if sql {
-		imports = append(imports, `sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"`)
+		imports = append(imports, `sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"`)
 	}
 	if ident {
-		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/identity/v2/authz"`)
+		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz"`)
 	}
-	imports = append(imports, `nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"`)
+	imports = append(imports, `nitro "github.com/rodrigocelsius/go-nitro/v3"`)
 	if sql {
-		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/webhooks/sqlstore/v2"`)
+		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/modules/webhooks/sqlstore/v3"`)
 	}
-	imports = append(imports, `nitrowh "github.com/rodrigocelsius/go-nitro/webhooks/v2"`, "", `"`+mod+`/internal/config"`)
+	imports = append(imports, `nitrowh "github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"`, "", `"`+mod+`/internal/config"`)
 	params = []string{"app *nitro.App", "cfg config.Config"}
 	opts := "nitrowh.WithCatalog(Events)"
 	if sql {
@@ -270,7 +270,7 @@ func patchRolesWebhooks() {
 
 const webhooksEventsStub = `package webhooks
 
-import nitrowh "github.com/rodrigocelsius/go-nitro/webhooks/v2"
+import nitrowh "github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"
 
 // Events is the catalog of event types the app publishes (dotted lower
 // case). Publish refuses a type not declared here; the example payload is

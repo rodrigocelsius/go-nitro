@@ -1,6 +1,6 @@
 package field
 
-import "github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
+import "github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
 
 // Relation describes HasMany / HasOne for Include (anti-N+1 batch).
 type Relation struct {

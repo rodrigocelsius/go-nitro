@@ -29,7 +29,7 @@ func TestInstallPatchesLegacyConfigLoad(t *testing.T) {
 	if err := os.Chdir(dir); err != nil {
 		t.Fatal(err)
 	}
-	legacy := "package config\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\n\ntype Config struct {\n\tPort int `env:\"PORT\" default:\"8080\"`\n}\n\nfunc Load() (Config, error) {\n\treturn nitro.ConfigOf[Config]()\n}\n"
+	legacy := "package config\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/v3\"\n\ntype Config struct {\n\tPort int `env:\"PORT\" default:\"8080\"`\n}\n\nfunc Load() (Config, error) {\n\treturn nitro.ConfigOf[Config]()\n}\n"
 	path := filepath.Join("internal", "config", "config.go")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)

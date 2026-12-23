@@ -161,7 +161,7 @@ type User struct {
 func TestParseFile_CrossFileEmbedListed(t *testing.T) {
 	src := `package model
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 type Item struct {
 	nitro.Model

@@ -14,7 +14,7 @@ import (
 //
 // packageName must match the package where the original functions live.
 // nitroImportPath is the nitro package import path (usually
-// "github.com/rodrigocelsius/go-nitro/v2").
+// "github.com/rodrigocelsius/go-nitro/v3").
 func GenerateRoutes(packageName, nitroImportPath string, routes []RouteAnnotation) (string, error) {
 	if len(routes) == 0 {
 		return "", nil

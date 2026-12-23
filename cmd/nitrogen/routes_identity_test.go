@@ -12,7 +12,7 @@ import (
 // TestIdentityRouteTables fails when identity gains or loses a route that
 // the static tables (nitrogen routes/openapi) do not know.
 func TestIdentityRouteTables(t *testing.T) {
-	root := filepath.Join("..", "..", "identity")
+	root := filepath.Join("..", "..", "modules", "identity")
 	re := regexp.MustCompile(`(?m)^\s*g\.(Get|Post|Put|Patch|Delete)\("([^"]+)"`)
 	for file, table := range map[string][][2]string{"http.go+orgs_http.go": identityRoutes, "admin.go": identityAdminRoutes} {
 		var got [][2]string
@@ -36,8 +36,8 @@ func TestScanIdentityMount(t *testing.T) {
 	src := `package auth
 
 import (
-	"github.com/rodrigocelsius/go-nitro/identity/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func Setup(app *nitro.App, id *identity.Identity) {

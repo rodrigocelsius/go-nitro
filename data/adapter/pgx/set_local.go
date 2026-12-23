@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // WithSetLocal binds Postgres settings to every statement of the Gateway with

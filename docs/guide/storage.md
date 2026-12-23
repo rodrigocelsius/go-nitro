@@ -1,6 +1,6 @@
 # Storage
 
-`github.com/rodrigocelsius/go-nitro/storage/v2` puts object storage behind one interface, `storage.Store`: buckets of
+`github.com/rodrigocelsius/go-nitro/modules/storage/v3` puts object storage behind one interface, `storage.Store`: buckets of
 objects addressed by key, read by the app or handed to clients as expiring links.
 
 | Driver | Module | When |

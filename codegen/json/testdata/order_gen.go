@@ -5,7 +5,7 @@ package testdata
 import (
 	"strconv"
 
-	jsonrt "github.com/rodrigocelsius/go-nitro/json/runtime/v2"
+	jsonrt "github.com/rodrigocelsius/go-nitro/codegen/json/runtime/v3"
 )
 
 func (v *Address) AppendJSON(buf []byte) []byte {

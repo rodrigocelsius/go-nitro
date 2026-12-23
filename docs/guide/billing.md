@@ -12,7 +12,7 @@ Subscription billing for go-nitro apps:
 - an owner API, an operators' API and the providers' webhooks.
 
 Money is always an `int64` in minor units (`49_00` is R$ 49,00). Card data never reaches the app: payment
-pages are hosted by the provider. Example: [`examples/v1/billing`](../../examples/v1/billing/).
+pages are hosted by the provider. Example: [`examples/modules/billing`](../../examples/modules/billing/).
 
 ## Install
 
@@ -34,7 +34,7 @@ It adds:
 
 With identity it declares `billing.read`, `billing.manage` and `billing.admin` in `internal/auth/roles.go`.
 Grant read/manage to the roles that pay. Each provider's panel setup is in
-[`billing/PROVIDERS.md`](../../billing/PROVIDERS.md).
+[`billing/PROVIDERS.md`](../../modules/billing/PROVIDERS.md).
 
 ## Catalog
 
@@ -158,6 +158,6 @@ The generated `setup.go` forwards them to notify and webhooks when those are ins
 - **Covered by:** `TestSecurityBusinessLogic` (plan ping-pong, coupons, period edges, entitlements after
   downgrade and suspension), `FuzzManualWebhook`, `stripe: FuzzWebhook`, `asaas: FuzzWebhook`,
   `mercadopago: FuzzVerify`, `domain: FuzzInvoice`, `FuzzProrateRoundTrip`, `sqlstore: TestRaceCoupons`,
-  `TestRacePaymentNotifications`, `TestRaceRounds`, and the app suites of `examples/v1/saas`
+  `TestRacePaymentNotifications`, `TestRaceRounds`, and the app suites of `examples/apps/saas`
   (`TestPaymentNotificationForgery`, `TestOpenRedirect`, `TestBillingEventsReachOnlyTheirOwner`,
   `TestBillingAdminAcrossTenants`).

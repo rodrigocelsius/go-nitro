@@ -147,7 +147,7 @@ nitrogen up
 
 ## Exemplo gerado
 
-Ver [`examples/v1/cleanarch`](../../../examples/v1/cleanarch/) (memória) e [`examples/v1/cleanarch-blinq`](../../../examples/v1/cleanarch-blinq/) (Postgres + BLinq `products`) — `new` + `install postgresql` + `make:scaffold` + `make … --data`.
+Ver [`examples/apps/cleanarch`](../../../examples/apps/cleanarch/) (memória) e [`examples/apps/cleanarch-blinq`](../../../examples/apps/cleanarch-blinq/) (Postgres + BLinq `products`) — `new` + `install postgresql` + `make:scaffold` + `make … --data`.
 
 ## Listen (runtime Nitro)
 

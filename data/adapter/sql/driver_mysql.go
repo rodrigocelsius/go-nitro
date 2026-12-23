@@ -6,7 +6,7 @@ import (
 	"errors"
 
 	"github.com/go-sql-driver/mysql"
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // MySQL/MariaDB driver. Exclude with -tags nitro_nomysql.

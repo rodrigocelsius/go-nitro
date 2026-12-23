@@ -12,7 +12,7 @@ Cobrança por assinatura para apps go-nitro:
 - API do dono, API dos operadores e webhooks dos provedores.
 
 Dinheiro é sempre `int64` em centavos (`49_00` é R$ 49,00). Dados de cartão nunca chegam ao app: as páginas de
-pagamento são do provedor. Exemplo: [`examples/v1/billing`](../../../examples/v1/billing/).
+pagamento são do provedor. Exemplo: [`examples/modules/billing`](../../../examples/modules/billing/).
 
 ## Instalação
 
@@ -34,7 +34,7 @@ Ele adiciona:
 
 Com identity, declara `billing.read`, `billing.manage` e `billing.admin` em `internal/auth/roles.go`. Conceda
 read/manage aos papéis que pagam. A configuração no painel de cada provedor está em
-[`billing/PROVIDERS.md`](../../../billing/PROVIDERS.md).
+[`billing/PROVIDERS.md`](../../../modules/billing/PROVIDERS.md).
 
 ## Catálogo
 
@@ -146,6 +146,6 @@ O `setup.go` gerado os repassa ao notify e aos webhooks quando estão instalados
 - **Cobertura:** `TestSecurityBusinessLogic` (ida e volta de plano, cupons, limites do período, entitlements
   depois de downgrade e suspensão), `FuzzManualWebhook`, `stripe: FuzzWebhook`, `asaas: FuzzWebhook`,
   `mercadopago: FuzzVerify`, `domain: FuzzInvoice`, `FuzzProrateRoundTrip`, `sqlstore: TestRaceCoupons`,
-  `TestRacePaymentNotifications`, `TestRaceRounds` e as suítes do app `examples/v1/saas`
+  `TestRacePaymentNotifications`, `TestRaceRounds` e as suítes do app `examples/apps/saas`
   (`TestPaymentNotificationForgery`, `TestOpenRedirect`, `TestBillingEventsReachOnlyTheirOwner`,
   `TestBillingAdminAcrossTenants`).

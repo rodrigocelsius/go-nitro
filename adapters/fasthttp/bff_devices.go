@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // DeviceStore persists mobile devices for MobileBFFConfig.EnableDeviceTracking.

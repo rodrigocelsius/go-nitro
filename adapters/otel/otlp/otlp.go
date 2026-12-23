@@ -1,7 +1,7 @@
 // Package otlp links the official OTLP/HTTP (protobuf) exporters into the
 // binary and registers them with the Nitro OpenTelemetry bootstrap:
 //
-//	import _ "github.com/rodrigocelsius/go-nitro/adapters/otel/v2/otlp"
+//	import _ "github.com/rodrigocelsius/go-nitro/adapters/otel/v3/otlp"
 //
 // Export is then enabled by the standard environment variables
 // (OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS, …). Apps generated
@@ -12,7 +12,7 @@ package otlp
 import (
 	"context"
 
-	nitrootel "github.com/rodrigocelsius/go-nitro/adapters/otel/v2"
+	nitrootel "github.com/rodrigocelsius/go-nitro/adapters/otel/v3"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"

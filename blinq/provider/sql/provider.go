@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql/dialect"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql/dialect"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
 )
 
 // DB is the high-level API used by the SQL Provider.

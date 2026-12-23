@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 )
 
 func TestRunExclusive_SQLiteRunsAndCallValidates(t *testing.T) {

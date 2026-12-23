@@ -245,18 +245,12 @@ func appendNitroReplace(goModPath, nitroPath string) error {
 		return err
 	}
 	src := string(b)
-	if strings.Contains(src, "replace github.com/rodrigocelsius/go-nitro/pkg/v2") {
+	if strings.Contains(src, nitroModulePath(".")+" =>") {
 		return nil
 	}
 	mods := []string{
-		"pkg",
-		"pkg/uuid",
-		"domain",
-		"ports",
-		"usecases",
-		"scheduler",
-		"queue",
-		"resilience",
+		".",
+		"core",
 		"adapters/amqp",
 		"adapters/nats",
 		"adapters/kafka",
@@ -280,7 +274,7 @@ func appendNitroReplace(goModPath, nitroPath string) error {
 	var bld strings.Builder
 	bld.WriteString("\n\nreplace (\n")
 	for _, m := range mods {
-		fmt.Fprintf(&bld, "\tgithub.com/rodrigocelsius/go-nitro/%s/v2 => %s/%s\n", m, root, m)
+		bld.WriteString("\t" + nitroReplace(root, m) + "\n")
 	}
 	bld.WriteString(")\n")
 	src = strings.TrimSpace(src) + bld.String()

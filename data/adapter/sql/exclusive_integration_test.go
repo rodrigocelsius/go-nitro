@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 )
 
 // One holder at a time; Call runs a database function in the same transaction.

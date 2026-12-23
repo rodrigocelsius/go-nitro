@@ -249,7 +249,7 @@ import (
 	"os"
 	"time"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 )
 
 func main() {

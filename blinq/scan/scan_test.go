@@ -3,7 +3,7 @@ package scan_test
 import (
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
 )
 
 type row struct {

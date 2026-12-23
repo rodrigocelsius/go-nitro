@@ -3,7 +3,7 @@ package query
 import (
 	"context"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
 )
 
 // ForEach iterates SELECT rows without materializing the full typed dest slice

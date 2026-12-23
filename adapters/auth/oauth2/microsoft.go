@@ -8,7 +8,7 @@ import (
 
 	goauth2 "golang.org/x/oauth2"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // microsoftConsumers is the tenant of personal Microsoft accounts

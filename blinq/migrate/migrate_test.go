@@ -8,7 +8,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/migrate"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/migrate"
 )
 
 type memRows struct {

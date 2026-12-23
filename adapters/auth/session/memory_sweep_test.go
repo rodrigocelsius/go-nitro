@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // Expired sessions that are never read again used to stay in memory forever.

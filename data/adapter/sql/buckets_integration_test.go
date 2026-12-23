@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	blinqfield "github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	blinqfield "github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 type bkEvent struct {

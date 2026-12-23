@@ -3,8 +3,8 @@ package field_test
 import (
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
 )
 
 func TestFieldOps(t *testing.T) {

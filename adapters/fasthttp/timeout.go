@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // TimeoutMiddleware returns a middleware that limits request execution time

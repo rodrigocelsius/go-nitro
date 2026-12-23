@@ -7,7 +7,7 @@ Complete API documentation for the Nitro framework.
 ## Import
 
 ```go
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 ```
 
 ## App

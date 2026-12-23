@@ -22,7 +22,7 @@ func TestGenerateController_ResourceMount(t *testing.T) {
 	if !strings.Contains(code, "package handlers") {
 		t.Error("package")
 	}
-	if !strings.Contains(code, `nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"`) {
+	if !strings.Contains(code, `nitro "github.com/rodrigocelsius/go-nitro/v3"`) {
 		t.Error("import")
 	}
 	if !strings.Contains(code, "func MountUser(app *nitro.App, repo nitro.ResourceRepository)") {

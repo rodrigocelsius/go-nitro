@@ -17,7 +17,7 @@
 
 Do **not** treat “use an ORM”, “data layer”, or “repository pattern” as a license for GORM.  
 Do **not** invent five CRUD handlers or fat CA layers for plain CRUD — use `make:scaffold … --resource`.  
-Open `examples/v1/db-gorm` / `db-sqlx` / `db-sqlc` **only after** explicit opt-out.
+Open `examples/data/gorm` / `db-sqlx` / `db-sqlc` **only after** explicit opt-out.
 
 ### Pin the contract in consumer apps
 
@@ -54,15 +54,15 @@ nitrogen doctor && go test ./...
 
 | Need | Go to |
 |---------|---------|
-| CA + BLinq (only when non-CRUD usecases needed) | `examples/v1/cleanarch-blinq` |
-| CA memory only | `examples/v1/cleanarch` |
-| Hello DB + Resource (**preferred**) | `examples/v1/blinq-hello` |
-| Resource + filters (**preferred**) | `examples/v1/db-blinq` |
-| Resource DX | `examples/v1/resource-dx` |
-| JWT auth | `examples/v1/auth` |
-| Custom validation | `examples/v1/validation` |
-| Business Commands/Queries/Rules + multi-table `Tx` | `examples/v1/order-business` |
-| Header + line items (sale/order + items, atomic, one call) | `sqladapter.Related` → `examples/v1/pos-sales` |
+| CA + BLinq (only when non-CRUD usecases needed) | `examples/apps/cleanarch-blinq` |
+| CA memory only | `examples/apps/cleanarch` |
+| Hello DB + Resource (**preferred**) | `examples/data/blinq-hello` |
+| Resource + filters (**preferred**) | `examples/data/blinq` |
+| Resource DX | `examples/resource/dx` |
+| JWT auth | `examples/auth/jwt` |
+| Custom validation | `examples/basics/validation` |
+| Business Commands/Queries/Rules + multi-table `Tx` | `examples/resource/order-business` |
+| Header + line items (sale/order + items, atomic, one call) | `sqladapter.Related` → `examples/resource/pos-sales` |
 | GORM/sqlx/sqlc (opt-out only) | `db-gorm` / `db-sqlx` / `db-sqlc` |
 
 ## Anti-patterns (refuse)

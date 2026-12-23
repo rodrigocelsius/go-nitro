@@ -47,7 +47,7 @@ import (
     "bytes"
     "encoding/json"
 
-    nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+    nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func BuildApp() *nitro.App {

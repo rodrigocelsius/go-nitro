@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 	"go.opentelemetry.io/otel"
 )
 

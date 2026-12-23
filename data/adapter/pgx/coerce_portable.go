@@ -3,12 +3,12 @@ package pgx
 import (
 	"reflect"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2/decimal"
-	"github.com/rodrigocelsius/go-nitro/domain/v2/geo"
-	"github.com/rodrigocelsius/go-nitro/domain/v2/measure"
-	"github.com/rodrigocelsius/go-nitro/domain/v2/money"
-	"github.com/rodrigocelsius/go-nitro/domain/v2/temporal"
-	nitrouuid "github.com/rodrigocelsius/go-nitro/pkg/uuid/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain/decimal"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain/geo"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain/measure"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain/money"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain/temporal"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 )
 
 func coercePortable(t reflect.Type, s string) any {

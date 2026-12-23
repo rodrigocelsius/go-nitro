@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql/dialect"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql/dialect"
 )
 
 // Compiled is SQL + args.

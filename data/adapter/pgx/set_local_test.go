@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // TestWithSetLocal_RowLevelSecurity runs against PG_URL (also through

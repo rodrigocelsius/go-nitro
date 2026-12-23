@@ -3,7 +3,7 @@ package repository
 import (
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
 )
 
 func TestToSnakeCase(t *testing.T) {

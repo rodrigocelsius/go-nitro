@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql/dialect"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql/dialect"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // ErrNoRows indicates a SELECT with no results.

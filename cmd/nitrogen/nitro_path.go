@@ -8,8 +8,8 @@ import (
 )
 
 // detectNitroPath finds a local Nitro monorepo checkout by walking parents of cwd
-// (and optionally NITRO_PATH). Looks for go.mod with module github.com/rodrigocelsius/go-nitro/v2
-// and a pkg/ subdirectory. Explicit --nitro-path always wins at the call site.
+// (and optionally NITRO_PATH). Looks for go.mod with module github.com/rodrigocelsius/go-nitro/v3
+// and the core/ module. Explicit --nitro-path always wins at the call site.
 func detectNitroPath() string {
 	if v := strings.TrimSpace(os.Getenv("NITRO_PATH")); v != "" {
 		if abs, err := filepath.Abs(v); err == nil && isNitroRoot(abs) {
@@ -42,13 +42,32 @@ func isNitroRoot(dir string) bool {
 		return false
 	}
 	mod := modulePathFromGoMod(string(b))
-	if mod != "github.com/rodrigocelsius/go-nitro/v2" {
+	if mod != nitroModulePath(".") {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(dir, "pkg", "go.mod")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "core", "go.mod")); err != nil {
 		return false
 	}
 	return true
+}
+
+// nitroModulePath returns the import path of the module in dir of the go-nitro
+// repository: "." is the framework itself (package nitro).
+func nitroModulePath(dir string) string {
+	const base = "github.com/rodrigocelsius/go-nitro"
+	if dir == "." {
+		return base + "/v3"
+	}
+	return base + "/" + dir + "/v3"
+}
+
+// nitroReplace is one replace line pointing a go-nitro module at the checkout.
+func nitroReplace(root, dir string) string {
+	target := root
+	if dir != "." {
+		target += "/" + dir
+	}
+	return nitroModulePath(dir) + " => " + target
 }
 
 func modulePathFromGoMod(src string) string {
@@ -84,7 +103,7 @@ func nitroRootFromGoWork(dir string) string {
 		if abs, err := filepath.Abs(cand); err == nil && isNitroRoot(abs) {
 			return abs
 		}
-		// use ./pkg inside a Nitro checkout
+		// use ./core inside a Nitro checkout
 		parent := filepath.Dir(absOr(cand))
 		if isNitroRoot(parent) {
 			return parent

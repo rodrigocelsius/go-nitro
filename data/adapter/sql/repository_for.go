@@ -1,8 +1,8 @@
 package sqladapter
 
 import (
-	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 // RepositoryFor derives the table name (same convention as app.Resource:

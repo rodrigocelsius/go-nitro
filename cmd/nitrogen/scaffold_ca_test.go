@@ -52,10 +52,10 @@ func TestScaffoldMemoryHandlers(t *testing.T) {
 	if err := os.WriteFile("cmd/server/main.go", []byte("package main\n\nfunc main() {}\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile("internal/handler/routes.go", []byte("package handler\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\n\nfunc Register(app *nitro.App) {\n\tapp.Get(\"/health\", Health)\n}\n"), 0644); err != nil {
+	if err := os.WriteFile("internal/handler/routes.go", []byte("package handler\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/v3\"\n\nfunc Register(app *nitro.App) {\n\tapp.Get(\"/health\", Health)\n}\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile("internal/handler/health.go", []byte("package handler\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\n\nfunc Health(c *nitro.Ctx) error { return c.OK(nitro.Map{\"status\":\"ok\"}) }\n"), 0644); err != nil {
+	if err := os.WriteFile("internal/handler/health.go", []byte("package handler\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/v3\"\n\nfunc Health(c *nitro.Ctx) error { return c.OK(nitro.Map{\"status\":\"ok\"}) }\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -101,7 +101,7 @@ func TestScaffoldMySQLWritesBlinqRepo(t *testing.T) {
 	if err := os.Chdir(dir); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile("go.mod", []byte("module example.com/app\n\ngo 1.22\n\nreplace github.com/rodrigocelsius/go-nitro/pkg/v2 => /tmp/nope/pkg\n"), 0644); err != nil {
+	if err := os.WriteFile("go.mod", []byte("module example.com/app\n\ngo 1.22\n\nreplace github.com/rodrigocelsius/go-nitro/v3 => /tmp/nope\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	for _, d := range []string{
@@ -120,8 +120,8 @@ func TestScaffoldMySQLWritesBlinqRepo(t *testing.T) {
 	if err := os.WriteFile("cmd/server/main.go", []byte(`package main
 import (
 	"context"
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	"example.com/app/internal/handler"
 )
 func main() {
@@ -133,7 +133,7 @@ var app *nitro.App
 `), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile("internal/handler/routes.go", []byte("package handler\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\n\nfunc Register(app *nitro.App) {}\n"), 0644); err != nil {
+	if err := os.WriteFile("internal/handler/routes.go", []byte("package handler\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/v3\"\n\nfunc Register(app *nitro.App) {}\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -205,7 +205,7 @@ func TestScaffoldResourceMode(t *testing.T) {
 	}
 	if err := os.WriteFile("cmd/server/main.go", []byte(`package main
 import (
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 	"example.com/app/internal/handler"
 )
 func main() {
@@ -216,10 +216,10 @@ func main() {
 `), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile("internal/handler/health.go", []byte("package handler\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\n\nfunc Health(c *nitro.Ctx) error { return c.OK(nitro.Map{\"status\":\"ok\"}) }\n"), 0644); err != nil {
+	if err := os.WriteFile("internal/handler/health.go", []byte("package handler\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/v3\"\n\nfunc Health(c *nitro.Ctx) error { return c.OK(nitro.Map{\"status\":\"ok\"}) }\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile("internal/handler/routes.go", []byte("package handler\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/pkg/v2\"\n\nfunc Register(app *nitro.App) {\n\tapp.Get(\"/health\", Health)\n}\n"), 0644); err != nil {
+	if err := os.WriteFile("internal/handler/routes.go", []byte("package handler\n\nimport nitro \"github.com/rodrigocelsius/go-nitro/v3\"\n\nfunc Register(app *nitro.App) {\n\tapp.Get(\"/health\", Health)\n}\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 

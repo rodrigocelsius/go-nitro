@@ -23,7 +23,7 @@ func TestMakeRelationBelongsTo(t *testing.T) {
 	}
 	if err := os.WriteFile("internal/model/order.go", []byte(`package model
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 //nitro:table=orders
 type Order struct {

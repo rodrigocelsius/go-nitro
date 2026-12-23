@@ -1,7 +1,7 @@
-module github.com/rodrigocelsius/go-nitro/json/gen/testdata/v2
+module github.com/rodrigocelsius/go-nitro/codegen/json/testdata/v3
 
-go 1.22.2
+go 1.26.0
 
-replace github.com/rodrigocelsius/go-nitro/json/runtime/v2 => ../runtime
+replace github.com/rodrigocelsius/go-nitro/codegen/json/runtime/v3 => ../runtime
 
-require github.com/rodrigocelsius/go-nitro/json/runtime/v2 v2.0.0-00010101000000-000000000000
+require github.com/rodrigocelsius/go-nitro/codegen/json/runtime/v3 v2.0.0-00010101000000-000000000000

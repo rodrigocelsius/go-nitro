@@ -37,4 +37,4 @@ Na app: `db.MigrateUp(ctx)` lê `./migrations`. Embed: `db.MigrateFS(ctx, fsys)`
 
 ## Exemplo
 
-[`examples/v1/blinq-extras`](../../examples/v1/blinq-extras) — `go run .` (memory) e `go run . -migrate` (Postgres).
+[`examples/data/blinq-extras`](../../examples/data/blinq-extras) — `go run .` (memory) e `go run . -migrate` (Postgres).

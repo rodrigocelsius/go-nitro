@@ -89,7 +89,7 @@ func TestE2E_InstallIdentity(t *testing.T) {
 				t.Error(".env.example must not carry the secret")
 			}
 			gomod := read(t, "go.mod")
-			for _, m := range []string{"go-nitro/identity/v2 =>", "go-nitro/identity/v2 v"} {
+			for _, m := range []string{"go-nitro/modules/identity/v3 =>", "go-nitro/modules/identity/v3 v"} {
 				if strings.Count(gomod, m) != 1 {
 					t.Errorf("go.mod %q:\n%s", m, gomod)
 				}

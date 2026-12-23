@@ -3,8 +3,8 @@ package pgx
 import (
 	"context"
 
-	blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql"
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+	blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 )
 
 // gatewayDB adapts *gateway.Gateway to the blinq/provider/sql.DB contract.

@@ -59,7 +59,7 @@ func TestParseModels_RecordsImports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := findModel(t, models, "Member").Imports["nitro"]; got != "github.com/rodrigocelsius/go-nitro/pkg/v2" {
+	if got := findModel(t, models, "Member").Imports["nitro"]; got != "github.com/rodrigocelsius/go-nitro/v3" {
 		t.Fatalf("nitro import = %q", got)
 	}
 }

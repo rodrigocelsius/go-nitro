@@ -5,7 +5,7 @@
 Contas, sessões, MFA e papéis para apps go-nitro: cadastro, verificação de e-mail, login e logout, recuperação e
 troca de senha, troca de e-mail, reautenticação ("sudo"), sessões por dispositivo, TOTP com códigos de recuperação
 e papéis/permissões/políticas. É headless (só JSON), montado com uma chamada e seguro por padrão.
-Exemplo: [`examples/v1/identity`](../../../examples/v1/identity/). Autorização: [authorization.md](authorization.md).
+Exemplo: [`examples/modules/identity`](../../../examples/modules/identity/). Autorização: [authorization.md](authorization.md).
 
 Use em qualquer app com usuários próprios. `nitro.NewAuth` ([authentication.md](authentication.md)) continua para
 setups mínimos de JWT, e Keycloak/OIDC para um provedor de identidade externo.
@@ -207,7 +207,7 @@ O submódulo `identity/passkey` executa as cerimônias WebAuthn com
 [go-webauthn](https://github.com/go-webauthn/webauthn), fora do `go.mod` do núcleo:
 
 ```go
-import "github.com/rodrigocelsius/go-nitro/identity/passkey/v2"
+import "github.com/rodrigocelsius/go-nitro/modules/identity/passkey/v3"
 
 pk := passkey.MustNew(passkey.FromIdentity(cfg.Identity)) // RP ID = host do IDENTITY_APP_URL
 id, _ := identity.New(cfg.Identity, identity.WithPasskeys(pk))
@@ -401,12 +401,12 @@ Cada item aponta o teste que o cobre (em `identity/`, salvo indicação), agrupa
 | V7 | Sessões encerradas no reset de senha, na desativação da conta e em mudanças de MFA | `TestForgotAndResetPassword`, `TestDisableRevokesSessions`, `TestMFAFlow` |
 | V7 | Requisições cross-site não fazem login nem escrevem com o cookie (também depois do MFA) | `TestHTTPCrossOriginProtection`, `TestMFACookieLoginIsSameOrigin` |
 | V8 | Negar por padrão; permissões não declaradas falham no boot ou fecham | `authz: TestBootValidation`, `TestNotInstalledFailsClosed` |
-| V8 | Políticas por registro (dono) em rotas e Resources | `authz: TestPolicies`, `TestResourceGuard`; `examples/v1/identity` |
+| V8 | Políticas por registro (dono) em rotas e Resources | `authz: TestPolicies`, `TestResourceGuard`; `examples/modules/identity` |
 | V8 | Isolamento de tenant; papéis por tenant; admins de tenant confinados | `TestTenantRolesAndSwitch`, `TestTenantIsolationOnResource`, `TestMountAdmin` |
 | V8 | Mudanças de papel chegam aos tokens vivos; admins não escalam privilégio | `TestRoleChangesReachLiveTokens`, `authz: TestCoversPreventsEscalation` |
 | V8 | Papéis sensíveis exigem MFA | `TestMFARoles`, `TestMFARequiredRoles`, `authz: TestBypassAndMFA` |
-| V8 | Toda rota de um app com os quatro módulos × papel × tenant × anônimo × API key segue sua política; ids de outro tenant dão 404 | `examples/v1/saas: TestAuthorizationMatrix` |
-| V8 | Atribuir papel e convidar exigem sudo | `TestRoleGrantsNeedSudo`; `examples/v1/saas: TestSudo` |
+| V8 | Toda rota de um app com os quatro módulos × papel × tenant × anônimo × API key segue sua política; ids de outro tenant dão 404 | `examples/apps/saas: TestAuthorizationMatrix` |
+| V8 | Atribuir papel e convidar exigem sudo | `TestRoleGrantsNeedSudo`; `examples/apps/saas: TestSudo` |
 | V8 | O último dono fica, mesmo com remoções concorrentes | `sqlstore: TestRaceLastOwner` (memória, SQLite, Postgres) |
-| V7 | Respostas longas (o stream do feed do notify) terminam com a sessão ou a API key | `TestSessionCheck`; `examples/v1/saas: TestDisabledAccountLosesFeedAndStream` |
+| V7 | Respostas longas (o stream do feed do notify) terminam com a sessão ou a API key | `TestSessionCheck`; `examples/apps/saas: TestDisabledAccountLosesFeedAndStream` |
 | V6/V7 | Segredos de uso único vencem uma vez com 16 chamadas concorrentes no Postgres: refresh, TOTP, códigos de recuperação, links de login e de reset | `sqlstore: TestRaceRefreshRotation`, `TestRaceMFACodes`, `TestRaceEmailLinks` |

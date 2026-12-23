@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/usecases/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/usecases"
 )
 
 func TestSlidingWindowAllow(t *testing.T) {

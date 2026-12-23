@@ -99,7 +99,7 @@ go test -bench=. -benchmem -count=3
 
 ```
 go-nitro/
-├── pkg/                 # Public facade (import github.com/rodrigocelsius/go-nitro/pkg/v2)
+├── pkg/                 # Public facade (import github.com/rodrigocelsius/go-nitro/v3)
 ├── domain/              # Core types (zero dependencies)
 ├── ports/               # Interfaces
 ├── usecases/            # Framework logic

@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
 )
 
 func evalBinary(b expr.Binary, row map[string]any) (bool, error) {

@@ -24,11 +24,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
-	nitrouuid "github.com/rodrigocelsius/go-nitro/pkg/uuid/v2"
-	"github.com/rodrigocelsius/go-nitro/usecases/v2"
-	"github.com/rodrigocelsius/go-nitro/usecases/v2/jsontag"
-	"github.com/rodrigocelsius/go-nitro/usecases/v2/validator"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
+	"github.com/rodrigocelsius/go-nitro/core/v3/usecases"
+	"github.com/rodrigocelsius/go-nitro/core/v3/usecases/jsontag"
+	"github.com/rodrigocelsius/go-nitro/core/v3/usecases/validator"
 	"github.com/valyala/fasthttp"
 )
 

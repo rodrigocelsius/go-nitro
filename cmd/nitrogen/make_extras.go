@@ -35,7 +35,7 @@ func cmdMakeSeeder(args []string) {
 import (
 	"context"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 
 	"%s/internal/model"
 )
@@ -137,7 +137,7 @@ func cmdMakeMiddleware(args []string) {
 	path := filepath.Join(dir, toSnake(name)+".go")
 	body := fmt.Sprintf(`package middleware
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 // %s is HTTP middleware. Register with app.Use(%s) or per route.
 // Return nil to continue the chain; return an error (nitro.Unauthorized(…),
@@ -224,8 +224,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"%s/internal/handler"
 	"%s/internal/model"
@@ -263,7 +263,7 @@ func Test%sStore_OpenTest(t *testing.T) {
 import (
 	"testing"
 
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func Test%sHealth(t *testing.T) {

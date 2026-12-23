@@ -3,7 +3,7 @@
 **Idioma:** [Português](authorization.md) · [English](../../guide/authorization.md)
 
 Declare permissões e papéis uma vez; verifique-os em rotas, em Resources e em registros individuais.
-O pacote fica no módulo `identity` (`github.com/rodrigocelsius/go-nitro/identity/v2/authz`), mas não depende dele:
+O pacote fica no módulo `identity` (`github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz`), mas não depende dele:
 lê o chamador de `c.Claims()`, então funciona atrás do `identity`, do `nitro.JWTMiddleware` ou de qualquer
 middleware que preencha os mesmos valores da requisição.
 
@@ -177,7 +177,7 @@ para Casbin, OpenFGA, SpiceDB ou Cerbos. Os middlewares, o `ResourceGuard` e o `
 
 ### Casbin
 
-O submódulo `identity/authz/casbinauthz` (`go get github.com/rodrigocelsius/go-nitro/identity/authz/casbinauthz/v2`)
+O submódulo `identity/authz/casbinauthz` (`go get github.com/rodrigocelsius/go-nitro/modules/identity/authz/casbinauthz/v3`)
 é esse motor sobre um `casbin.IEnforcer`:
 
 ```go

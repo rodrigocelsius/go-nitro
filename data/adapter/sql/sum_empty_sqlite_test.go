@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	blinqfield "github.com/rodrigocelsius/go-nitro/blinq/v2/field"
+	blinqfield "github.com/rodrigocelsius/go-nitro/blinq/v3/field"
 )
 
 type sumRow struct {

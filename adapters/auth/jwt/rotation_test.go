@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // Concurrent refreshes with the same refresh token used to race between the

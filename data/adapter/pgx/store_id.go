@@ -3,7 +3,7 @@ package pgx
 import (
 	"reflect"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
 )
 
 func idFromAST(q expr.Query, idCol string) any {

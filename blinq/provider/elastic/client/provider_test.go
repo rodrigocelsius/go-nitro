@@ -9,9 +9,9 @@ import (
 
 	"github.com/elastic/go-elasticsearch/v8"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/provider/elastic/client/v2"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+	"github.com/rodrigocelsius/go-nitro/blinq/provider/elastic/client/v3"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 type fakeAPI struct {

@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/memory"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/memory"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 type countingProvider struct {

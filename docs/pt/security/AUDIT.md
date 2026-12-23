@@ -434,7 +434,7 @@ Checklist:
 - Política: [`SECURITY.md`](../../../SECURITY.md)
 - Defaults: `pkg/defaults.go`
 - CLI security probes: `cmd/nitrogen/security.go`
-- Exemplo auth: `examples/v1/auth`, `examples/v1/auth-keycloak`
+- Exemplo auth: `examples/auth/jwt`, `examples/auth/keycloak`
 
 ---
 

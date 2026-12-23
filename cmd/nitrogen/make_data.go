@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	blinqgen "github.com/rodrigocelsius/go-nitro/codegen/blinq/v2"
-	datagen "github.com/rodrigocelsius/go-nitro/codegen/data/v2"
+	blinqgen "github.com/rodrigocelsius/go-nitro/codegen/blinq/v3"
+	datagen "github.com/rodrigocelsius/go-nitro/codegen/data/v3"
 )
 
 // dataOutPaths resolves where BLinq codegen writes files.
@@ -92,7 +92,7 @@ func generateBlinqData(inputPath string, samePackage bool) error {
 	}
 
 	if out.SamePackage {
-		code, err := blinqgen.Generate(out.DSLPkg, "github.com/rodrigocelsius/go-nitro/blinq/v2/field", models)
+		code, err := blinqgen.Generate(out.DSLPkg, "github.com/rodrigocelsius/go-nitro/blinq/v3/field", models)
 		if err != nil {
 			return err
 		}
@@ -103,7 +103,7 @@ func generateBlinqData(inputPath string, samePackage bool) error {
 		return nil
 	}
 
-	dsl, err := blinqgen.GenerateDSL(out.DSLPkg, "github.com/rodrigocelsius/go-nitro/blinq/v2/field", models)
+	dsl, err := blinqgen.GenerateDSL(out.DSLPkg, "github.com/rodrigocelsius/go-nitro/blinq/v3/field", models)
 	if err != nil {
 		return err
 	}

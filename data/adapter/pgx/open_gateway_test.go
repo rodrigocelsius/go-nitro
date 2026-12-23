@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
+	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
 )
 
 func TestDSN(t *testing.T) {

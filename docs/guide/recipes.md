@@ -20,7 +20,7 @@ nitro.Resource(app, "/todos", repo, &nitro.ResourceConfig{NoCache: true})
 
 CoC path: `app.Resource(&Product{}, store)` → `/products`. Filterable/Sortable: `blinq:"index"` if omitted.
 
-See: [Data layer](data-layer.md) · `examples/v1/blinq-hello` · `db-blinq`.
+See: [Data layer](data-layer.md) · `examples/data/blinq-hello` · `db-blinq`.
 
 ## Filters with BLinq
 
@@ -36,7 +36,7 @@ if err != nil {
 return c.OK(items)
 ```
 
-See: [BLinq](blinq.md) · `examples/v1/db-blinq-handlers`.
+See: [BLinq](blinq.md) · `examples/data/blinq-handlers`.
 
 ## JWT auth
 
@@ -50,7 +50,7 @@ api.Get("/profile", func(c *nitro.Ctx) error {
 })
 ```
 
-See: [Authentication](authentication.md) · `examples/v1/auth`.
+See: [Authentication](authentication.md) · `examples/auth/jwt`.
 
 ## Upload
 
@@ -158,7 +158,7 @@ func main() {
 }
 ```
 
-Postgres: `examples/v1/blinq-hello`. Clean arch: `examples/v1/cleanarch`.
+Postgres: `examples/data/blinq-hello`. Clean arch: `examples/apps/cleanarch`.
 
 ## See also
 

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	migrationgen "github.com/rodrigocelsius/go-nitro/codegen/migration/v2"
+	migrationgen "github.com/rodrigocelsius/go-nitro/codegen/migration/v3"
 )
 
 func cmdMakeRelation(args []string) {
@@ -135,12 +135,12 @@ func writeRelationHelper(child, parent resourceNames, kind, fkCol string) {
 			fmt.Printf("nitrogen: %s already defined\n", check)
 			return
 		}
-		if !strings.Contains(src, "github.com/rodrigocelsius/go-nitro/blinq/v2/field") {
-			src = "package modelgen\n\nimport \"github.com/rodrigocelsius/go-nitro/blinq/v2/field\"\n\n" + strings.TrimPrefix(src, "package modelgen\n")
+		if !strings.Contains(src, "github.com/rodrigocelsius/go-nitro/blinq/v3/field") {
+			src = "package modelgen\n\nimport \"github.com/rodrigocelsius/go-nitro/blinq/v3/field\"\n\n" + strings.TrimPrefix(src, "package modelgen\n")
 		}
 		_ = writeFileFmt(path, []byte(strings.TrimRight(src, "\n")+"\n"+snippet), 0644)
 	} else {
-		body := "package modelgen\n\nimport \"github.com/rodrigocelsius/go-nitro/blinq/v2/field\"\n\n" + snippet
+		body := "package modelgen\n\nimport \"github.com/rodrigocelsius/go-nitro/blinq/v3/field\"\n\n" + snippet
 		if err := writeFile(path, body); err != nil {
 			fatalWrite(err)
 		}

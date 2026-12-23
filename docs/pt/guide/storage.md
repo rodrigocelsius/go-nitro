@@ -1,6 +1,6 @@
 # Armazenamento
 
-`github.com/rodrigocelsius/go-nitro/storage/v2` põe o armazenamento de objetos atrás de uma interface,
+`github.com/rodrigocelsius/go-nitro/modules/storage/v3` põe o armazenamento de objetos atrás de uma interface,
 `storage.Store`: buckets de objetos por chave, lidos pelo app ou entregues ao cliente como links que expiram.
 
 | Driver | Módulo | Quando |

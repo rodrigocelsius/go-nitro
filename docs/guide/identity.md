@@ -5,7 +5,7 @@
 Accounts, sessions, MFA and roles for go-nitro apps: sign-up, e-mail verification, login and logout, password
 recovery and change, e-mail change, re-authentication ("sudo"), per-device sessions, TOTP with recovery codes,
 and roles/permissions/policies. It is headless (JSON only), mounted with one call, secure by default.
-Example: [`examples/v1/identity`](../../examples/v1/identity/). Authorization: [authorization.md](authorization.md).
+Example: [`examples/modules/identity`](../../examples/modules/identity/). Authorization: [authorization.md](authorization.md).
 
 Use it for any app with its own users. `nitro.NewAuth` ([authentication.md](authentication.md)) remains for
 minimal JWT setups, and Keycloak/OIDC for an external identity provider.
@@ -214,7 +214,7 @@ The `identity/passkey` submodule runs the WebAuthn ceremonies with
 [go-webauthn](https://github.com/go-webauthn/webauthn), outside the core's `go.mod`:
 
 ```go
-import "github.com/rodrigocelsius/go-nitro/identity/passkey/v2"
+import "github.com/rodrigocelsius/go-nitro/modules/identity/passkey/v3"
 
 pk := passkey.MustNew(passkey.FromIdentity(cfg.Identity)) // RP ID = host of IDENTITY_APP_URL
 id, _ := identity.New(cfg.Identity, identity.WithPasskeys(pk))
@@ -552,14 +552,14 @@ Each item lists the test that covers it (`identity/` unless noted), grouped by t
 | V7 | Sessions end on password reset, account disable and MFA changes | `TestForgotAndResetPassword`, `TestDisableRevokesSessions`, `TestMFAFlow` |
 | V7 | Cross-site requests cannot sign in or write with the cookie (also after MFA) | `TestHTTPCrossOriginProtection`, `TestMFACookieLoginIsSameOrigin` |
 | V8 | Deny by default; undeclared permissions fail at boot or closed | `authz: TestBootValidation`, `TestNotInstalledFailsClosed` |
-| V8 | Per-record policies (ownership) on routes and Resources | `authz: TestPolicies`, `TestResourceGuard`; `examples/v1/identity` |
+| V8 | Per-record policies (ownership) on routes and Resources | `authz: TestPolicies`, `TestResourceGuard`; `examples/modules/identity` |
 | V8 | Tenant isolation; roles per tenant; tenant admins confined | `TestTenantRolesAndSwitch`, `TestTenantIsolationOnResource`, `TestMountAdmin` |
 | V8 | Role changes reach live tokens; no privilege escalation by admins | `TestRoleChangesReachLiveTokens`, `authz: TestCoversPreventsEscalation` |
 | V8 | Organizations: members only see their own; no escalation through invitations, roles or API keys; the last owner stays | `TestOrgLifecycle`, `TestInvitationEdges`, `TestAPIKeys` |
 | V8 | API keys: random, hashed, scoped to declared permissions, revocable, expiring, refused on account routes | `TestAPIKeys`, `TestOrgsHTTP` |
 | V8 | Sensitive roles require MFA | `TestMFARoles`, `TestMFARequiredRoles`, `authz: TestBypassAndMFA` |
-| V8 | Every route of an app with the four modules × role × tenant × anonymous × API key matches its policy; other tenants' ids are 404 | `examples/v1/saas: TestAuthorizationMatrix` |
-| V8 | Granting a role and inviting need sudo | `TestRoleGrantsNeedSudo`; `examples/v1/saas: TestSudo` |
+| V8 | Every route of an app with the four modules × role × tenant × anonymous × API key matches its policy; other tenants' ids are 404 | `examples/apps/saas: TestAuthorizationMatrix` |
+| V8 | Granting a role and inviting need sudo | `TestRoleGrantsNeedSudo`; `examples/apps/saas: TestSudo` |
 | V8 | The last owner stays under concurrent removals | `sqlstore: TestRaceLastOwner` (memory, SQLite, Postgres) |
-| V7 | Long-lived responses (notify's feed stream) end with their session or API key | `TestSessionCheck`; `examples/v1/saas: TestDisabledAccountLosesFeedAndStream` |
+| V7 | Long-lived responses (notify's feed stream) end with their session or API key | `TestSessionCheck`; `examples/apps/saas: TestDisabledAccountLosesFeedAndStream` |
 | V6/V7 | One-time secrets win once under 16 concurrent callers on Postgres: refresh, TOTP, recovery codes, sign-in and reset links | `sqlstore: TestRaceRefreshRotation`, `TestRaceMFACodes`, `TestRaceEmailLinks` |

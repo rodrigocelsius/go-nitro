@@ -6,7 +6,7 @@ Outgoing webhooks for go-nitro apps, compatible with [Standard Webhooks](https:/
 an event catalog, `Publish` inside the app's transaction (outbox), a dispatcher with retries, backoff and a
 circuit breaker that any number of replicas can run, signed deliveries (HMAC, optionally Ed25519), an SSRF-safe
 HTTP client, secret rotation, endpoints disabled when they keep failing, a per-tenant management API, and
-middlewares that verify **inbound** webhooks. Example: [`examples/v1/webhooks`](../../examples/v1/webhooks/).
+middlewares that verify **inbound** webhooks. Example: [`examples/modules/webhooks`](../../examples/modules/webhooks/).
 
 Use it when your app notifies other systems. For very high volume (millions of messages a day) or a hosted
 portal, a dedicated service (Svix, Convoy, Hook0) is the better fit; the payload format is the same.
@@ -197,7 +197,7 @@ with the test that covers it (`webhooks/` unless noted).
 | Forged or replayed deliveries | HMAC over `id.timestamp.body` (Standard Webhooks vectors), timestamp per attempt; inbound tolerance and id memory | `signature: TestSpecVector`, `TestVerifyFailures`, `FuzzVerify`; `TestSignatureHeaderVerifiesWithSpecLibrary`, `TestVerifyStandard`, `TestVerifyStandardEndToEnd` |
 | Receivers holding a forging secret | Optional Ed25519 (`v1a`) | `signature: TestEd25519`, `FuzzVerifyEd25519`; `TestEd25519EndToEnd` |
 | Secret leakage | Sealed at rest, bound to the endpoint; shown once with `no-store`; never in logs; rotation with overlap | `TestSealer`, `TestManagementAPI`, `TestLogsCarryNoSecretsOrBodies`, `TestSecretRotation`, `TestWrongMasterSecretSendsNothing` |
-| Cross-tenant access (IDOR) | Every route filters by the caller's tenant; route × role × tenant matrix | `TestManagementAPIMatrix`, `TestMountWithoutIdentity`, `TestMountRequiresAuth`; `examples/v1/webhooks` |
+| Cross-tenant access (IDOR) | Every route filters by the caller's tenant; route × role × tenant matrix | `TestManagementAPIMatrix`, `TestMountWithoutIdentity`, `TestMountRequiresAuth`; `examples/modules/webhooks` |
 | Duplicate delivery across replicas | Leases by conditional `UPDATE`; N dispatchers over one store | `TestConcurrentDispatchers`, `sqlstore: TestDispatchersOnPostgres`, `StoreSuite/ClaimConcurrently` |
 | Lost messages on rollback / crash | Outbox in the app's transaction; expired leases are claimable again | `TestPublishFollowsTheAppTransaction`, `sqlstore: TestOutboxRollback`, `StoreSuite/Claim` |
 | Slow or huge answers from receivers | Timeout, bounded read, breaker, honored `Retry-After` with a cap | `TestResponseIsBounded`, `TestResponseRules`, `TestBreaker`, `TestParseRetryAfter` |
@@ -205,4 +205,4 @@ with the test that covers it (`webhooks/` unless noted).
 | Dead receivers | Disabled after `DisableAfter` of failures or on 410; `message.failed` | `TestAutoDisable`, `TestResponseRules`, `TestSchedule` |
 | Header injection | Fixed headers; description and URL validated | `TestEndpointValidation`, `safehttp: TestValidateURL` |
 | Unbounded storage | Retention of messages, attempts and remembered ids | `TestRetention`, `StoreSuite/DeleteAndPurge`, `StoreSuite/Remember` |
-| SSRF and tenant isolation in an app with the four modules | Every entry point and delivery checked end to end, on SQLite and Postgres | `examples/v1/saas: TestSSRFEntryPoints`, `TestSSRFDelivery`, `TestAuthorizationMatrix`, `TestBillingEventsReachOnlyTheirOwner`, `TestSlowAndHugeReceivers` |
+| SSRF and tenant isolation in an app with the four modules | Every entry point and delivery checked end to end, on SQLite and Postgres | `examples/apps/saas: TestSSRFEntryPoints`, `TestSSRFDelivery`, `TestAuthorizationMatrix`, `TestBillingEventsReachOnlyTheirOwner`, `TestSlowAndHugeReceivers` |

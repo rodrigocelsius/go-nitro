@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 // RelatedSale/RelatedSaleItem exercise sqladapter.Related: a header (Sale)

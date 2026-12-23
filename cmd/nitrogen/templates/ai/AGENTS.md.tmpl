@@ -1,6 +1,6 @@
 # AGENTS.md — Nitro contract (this application)
 
-You generate code **in this app**, not in the Nitro framework. Use the `nitrogen` CLI and `nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"`.
+You generate code **in this app**, not in the Nitro framework. Use the `nitrogen` CLI and `nitro "github.com/rodrigocelsius/go-nitro/v3"`.
 
 Framework reference: [go-nitro](https://github.com/rodrigocelsius/go-nitro) · CLI guide in that repo (`docs/guide/cli.md`).
 
@@ -107,4 +107,4 @@ Nitro is Convention over Configuration; the defaults below are tested by `pkg/co
 | IDs / request id | UUID v7 (`nitro.Model`); `X-Request-ID` is UUID v7 | custom id generators |
 | Errors | `{"error": …}`; RFC 9457 via `Config{ErrorHandler: nitro.ProblemDetails()}` | hand-rolled error envelopes |
 
-Removed in 2.0.0 (do not use): `nitro.CORS/Compress/Timeout`, `nitro.OK/Created/NoContent` helpers, `MapAny`, `SerialID`, `WithCache`, `ResourceOpts` option structs — see the migration table in [`https://github.com/rodrigocelsius/go-nitro/blob/main/docs/guide/conventions.md`](https://github.com/rodrigocelsius/go-nitro/blob/main/docs/guide/conventions.md). Reference app generated 100% by the CLI: `examples/v1/cli-shop`; zero-config tour: `examples/v1/conventions`.
+Removed in 2.0.0 (do not use): `nitro.CORS/Compress/Timeout`, `nitro.OK/Created/NoContent` helpers, `MapAny`, `SerialID`, `WithCache`, `ResourceOpts` option structs — see the migration table in [`https://github.com/rodrigocelsius/go-nitro/blob/main/docs/guide/conventions.md`](https://github.com/rodrigocelsius/go-nitro/blob/main/docs/guide/conventions.md). Reference app generated 100% by the CLI: `examples/apps/cli-shop`; zero-config tour: `examples/basics/conventions`.

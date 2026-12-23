@@ -31,9 +31,9 @@ func installIdentity() {
 	}
 	fmt.Println("nitrogen: updated .env, .env.example (IDENTITY_SECRET, IDENTITY_APP_URL, SMTP_URL)")
 
-	mods := []string{"identity"}
+	mods := []string{"modules/identity"}
 	if sql {
-		mods = append(mods, "identity/sqlstore")
+		mods = append(mods, "modules/identity/sqlstore")
 	}
 	requireNitroModules(mods...)
 	patchConfigIdentity()
@@ -61,7 +61,7 @@ func requireNitroModules(mods ...string) {
 	if nitroRootFromGoMod() == "" {
 		pkgs := make([]string, len(mods))
 		for i, m := range mods {
-			pkgs[i] = "github.com/rodrigocelsius/go-nitro/" + m + "/v2"
+			pkgs[i] = nitroModulePath(m)
 		}
 		goGetPackages(pkgs...)
 		return
@@ -77,7 +77,7 @@ func requireNitroModules(mods ...string) {
 	src := string(b)
 	var add strings.Builder
 	for _, m := range mods {
-		path := "github.com/rodrigocelsius/go-nitro/" + m + "/v2"
+		path := nitroModulePath(m)
 		if !regexp.MustCompile(`(?m)^\s*(require\s+)?` + regexp.QuoteMeta(path) + `\s+v`).MatchString(src) {
 			fmt.Fprintf(&add, "\nrequire %s %s\n", path, frameworkVersion)
 		}
@@ -110,7 +110,7 @@ func patchConfigIdentity() {
 	}
 	at := idx + end
 	src = src[:at] + "\n\tIdentity identity.Config // IDENTITY_*, SMTP_URL" + src[at:]
-	src = addImport(src, `"github.com/rodrigocelsius/go-nitro/identity/v2"`)
+	src = addImport(src, `"github.com/rodrigocelsius/go-nitro/modules/identity/v3"`)
 	if err := writeFileFmt(path, []byte(src), 0644); err != nil {
 		fatalWrite(err)
 	}
@@ -134,7 +134,7 @@ func addImport(src, imp string) string {
 func writeIdentityStub(sql bool) {
 	mod := modulePath()
 	if !(hasInternalLayout() && mod != "") {
-		fmt.Println("nitrogen: tip — wire identity.New + Mount in main (see examples/v1/identity)")
+		fmt.Println("nitrogen: tip — wire identity.New + Mount in main (see examples/modules/identity)")
 		return
 	}
 	dir := "internal/auth"
@@ -198,7 +198,7 @@ func patchMainIdentity(mod string, sql bool) {
 
 const identityRolesStub = `package auth
 
-import "github.com/rodrigocelsius/go-nitro/identity/v2/authz"
+import "github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz"
 
 // Perms is the permission catalog: resource.action. Declare each Resource
 // command as an action too (authz.ResourceGuard checks it).
@@ -221,9 +221,9 @@ const identityMemoryStub = `package auth
 import (
 	"log"
 
-	"github.com/rodrigocelsius/go-nitro/identity/v2"
-	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"{{MOD}}/internal/config"
 )
@@ -250,11 +250,11 @@ import (
 	"context"
 	"log"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
-	"github.com/rodrigocelsius/go-nitro/identity/sqlstore/v2"
-	"github.com/rodrigocelsius/go-nitro/identity/v2"
-	"github.com/rodrigocelsius/go-nitro/identity/v2/authz"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/sqlstore/v3"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3"
+	"github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 	"{{MOD}}/internal/config"
 )

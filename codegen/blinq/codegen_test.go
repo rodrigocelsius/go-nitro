@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	blinqgen "github.com/rodrigocelsius/go-nitro/codegen/blinq/v2"
+	blinqgen "github.com/rodrigocelsius/go-nitro/codegen/blinq/v3"
 )
 
 func TestGenerate_TypedFieldsAndEntity(t *testing.T) {
@@ -13,7 +13,7 @@ func TestGenerate_TypedFieldsAndEntity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, err := blinqgen.Generate("testdata", "github.com/rodrigocelsius/go-nitro/blinq/v2/field", models)
+	code, err := blinqgen.Generate("testdata", "github.com/rodrigocelsius/go-nitro/blinq/v3/field", models)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestGenerateDSL_SkipsTableName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, err := blinqgen.GenerateDSL("modelgen", "github.com/rodrigocelsius/go-nitro/blinq/v2/field", models)
+	code, err := blinqgen.GenerateDSL("modelgen", "github.com/rodrigocelsius/go-nitro/blinq/v3/field", models)
 	if err != nil {
 		t.Fatal(err)
 	}

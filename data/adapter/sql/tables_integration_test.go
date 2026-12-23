@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 )
 
 // Export → delete → import round-trips every column type; upsert updates; the scope is never crossed.

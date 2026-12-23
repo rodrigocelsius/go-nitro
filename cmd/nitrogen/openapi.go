@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	openapi "github.com/rodrigocelsius/go-nitro/codegen/openapi/v2"
+	openapi "github.com/rodrigocelsius/go-nitro/codegen/openapi/v3"
 )
 
 func cmdOpenAPI(args []string) {

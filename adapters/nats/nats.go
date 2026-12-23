@@ -23,7 +23,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/rodrigocelsius/go-nitro/queue/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/queue"
 )
 
 const (

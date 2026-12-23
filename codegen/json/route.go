@@ -7,7 +7,7 @@ import (
 	"go/token"
 	"strings"
 
-	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v2"
+	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v3"
 )
 
 // route.go implements Phase 5: typed route-parameter extraction, Axum

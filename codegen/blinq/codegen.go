@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v2"
-	datagen "github.com/rodrigocelsius/go-nitro/codegen/data/v2"
+	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v3"
+	datagen "github.com/rodrigocelsius/go-nitro/codegen/data/v3"
 )
 
 // Options controls what Generate emits.
@@ -17,7 +17,7 @@ type Options struct {
 
 // Generate produces a typed BLinq metamodel: Entity + Field[T] per column (+ TableName by default).
 //
-// fieldImportPath default: github.com/rodrigocelsius/go-nitro/blinq/v2/field
+// fieldImportPath default: github.com/rodrigocelsius/go-nitro/blinq/v3/field
 func Generate(packageName, fieldImportPath string, models []datagen.Model) (string, error) {
 	return GenerateWithOptions(packageName, fieldImportPath, models, Options{})
 }
@@ -48,7 +48,7 @@ func GenerateWithOptions(packageName, fieldImportPath string, models []datagen.M
 		return "", nil
 	}
 	if fieldImportPath == "" {
-		fieldImportPath = "github.com/rodrigocelsius/go-nitro/blinq/v2/field"
+		fieldImportPath = "github.com/rodrigocelsius/go-nitro/blinq/v3/field"
 	}
 
 	needTime := false

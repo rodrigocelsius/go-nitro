@@ -122,7 +122,7 @@ import (
 	"os"
 	"os/signal"
 
-	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"
+	sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"
 	"%s/internal/seed"
 )
 

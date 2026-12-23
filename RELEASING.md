@@ -5,8 +5,8 @@ path ends in `/v2` (Go requires the major-version suffix for `v2.x` tags).
 
 | Module | Path | Git tag |
 |---|---|---|
-| root | `github.com/rodrigocelsius/go-nitro/v2` | `v2.0.0` |
-| facade | `github.com/rodrigocelsius/go-nitro/pkg/v2` | `pkg/v2.0.0` |
+| root | `github.com/rodrigocelsius/go-nitro/v3` | `v2.0.0` |
+| facade | `github.com/rodrigocelsius/go-nitro/v3` | `pkg/v2.0.0` |
 | any other | `github.com/rodrigocelsius/go-nitro/<dir>/v2` | `<dir>/v2.0.0` |
 
 ## Steps
@@ -18,8 +18,8 @@ path ends in `/v2` (Go requires the major-version suffix for `v2.x` tags).
 4. Verify from a clean directory:
    ```bash
    mkdir /tmp/t && cd /tmp/t && go mod init t
-   go get github.com/rodrigocelsius/go-nitro/pkg/v2@v2.0.0
-   go install github.com/rodrigocelsius/go-nitro/cmd/nitrogen/v2@v2.0.0
+   go get github.com/rodrigocelsius/go-nitro/v3@v2.0.0
+   go install github.com/rodrigocelsius/go-nitro/cmd/nitrogen/v3@v2.0.0
    ```
 
 `replace` directives in each `go.mod` only serve local development; consumers

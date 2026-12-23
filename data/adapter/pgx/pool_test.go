@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
+	"github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
 )
 
 func TestPool_NilSafe(t *testing.T) {

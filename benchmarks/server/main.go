@@ -19,8 +19,8 @@ import (
 	echomw "github.com/labstack/echo/v5/middleware"
 	"github.com/valyala/fasthttp"
 
-	nf "github.com/rodrigocelsius/go-nitro/adapters/fasthttp/v2"
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	nf "github.com/rodrigocelsius/go-nitro/adapters/fasthttp/v3"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 type User struct {

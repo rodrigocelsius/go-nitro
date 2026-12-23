@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 // StoreRepo adapts Store[T] for nitro.Resource (TypedRepository + ListQuery).

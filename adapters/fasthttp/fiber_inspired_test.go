@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	nitroadapter "github.com/rodrigocelsius/go-nitro/adapters/fasthttp/v2"
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	nitroadapter "github.com/rodrigocelsius/go-nitro/adapters/fasthttp/v3"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 	"github.com/valyala/fasthttp"
 )
 

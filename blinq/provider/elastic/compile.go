@@ -5,7 +5,7 @@ package elastic
 import (
 	"fmt"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
 )
 
 // Search is the equivalent Search API body (subset).

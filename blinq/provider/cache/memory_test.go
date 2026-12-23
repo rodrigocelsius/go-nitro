@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/cache"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/cache"
 )
 
 func TestMemoryInvalidateTag(t *testing.T) {

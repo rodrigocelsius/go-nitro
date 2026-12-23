@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
-	"github.com/rodrigocelsius/go-nitro/data/gateway/v2"
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
+	"github.com/rodrigocelsius/go-nitro/data/gateway/v3"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // ErrNotFound indicates no row was found (HTTP 404 via domain.HTTPError).

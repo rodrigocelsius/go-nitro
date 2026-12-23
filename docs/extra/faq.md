@@ -42,7 +42,7 @@ Prefer **`sqladapter.OpenEnv`** / **`platform.Open`** (after `nitrogen install â
 ### How do I install Nitro?
 
 ```bash
-go get github.com/rodrigocelsius/go-nitro/pkg/v2
+go get github.com/rodrigocelsius/go-nitro/v3
 ```
 
 Go modules live under `github.com/rodrigocelsius/go-nitro/<module>/v2` (e.g. `pkg/v2`, `adapters/fasthttp/v2`). Source: [github.com/rodrigocelsius/go-nitro](https://github.com/rodrigocelsius/go-nitro).
@@ -52,7 +52,7 @@ Go modules live under `github.com/rodrigocelsius/go-nitro/<module>/v2` (e.g. `pk
 Yes. Add the import and run `go mod tidy`:
 
 ```go
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 ```
 
 ## Routing
@@ -283,5 +283,5 @@ CMD ["./server"]
 | `nitrogen g resource` / `make:migration` | `make:scaffold` / `migrate:make` |
 | `nitro.OK` / `nitro.Created` for success | `c.OK` / `c.Created` |
 | Opening pgx / `database/sql` pools in app code | `sqladapter.OpenEnv` / `platform.Open` |
-| Folder `examples/v1/db-linq` as the default | `db-blinq` / `blinq-hello` |
+| Folder `examples/data/blinq` as the default | `db-blinq` / `blinq-hello` |
 | Homemade `.env` parser | `nitro.ConfigOf` |

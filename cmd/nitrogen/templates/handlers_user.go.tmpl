@@ -1,6 +1,6 @@
 package handlers
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 func CreateUser(c *nitro.Ctx) error {
 	body, err := nitro.Parse[struct {

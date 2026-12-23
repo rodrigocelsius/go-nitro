@@ -71,12 +71,12 @@ func installBilling(args []string) {
 	}
 	fmt.Println("nitrogen: updated .env, .env.example (BILLING_*, " + provider + " keys)")
 
-	mods := []string{"billing"}
+	mods := []string{"modules/billing"}
 	if sql {
-		mods = append(mods, "billing/sqlstore")
+		mods = append(mods, "modules/billing/sqlstore")
 	}
 	requireNitroModules(mods...)
-	patchConfigField("billing.Config", "\tBilling billing.Config // BILLING_*", `"github.com/rodrigocelsius/go-nitro/billing/v2"`, "Billing")
+	patchConfigField("billing.Config", "\tBilling billing.Config // BILLING_*", `"github.com/rodrigocelsius/go-nitro/modules/billing/v3"`, "Billing")
 	writeBillingStub(provider, sql, ident, ntf, wh)
 	if ident {
 		patchRolesBilling()
@@ -108,7 +108,7 @@ func mainCalls(fn string) bool {
 func writeBillingStub(provider string, sql, ident, ntf, wh bool) {
 	mod := modulePath()
 	if !(hasInternalLayout() && mod != "") {
-		fmt.Println("nitrogen: tip — wire billing.New + Start (and Mount) in main (see examples/v1/billing)")
+		fmt.Println("nitrogen: tip — wire billing.New + Start (and Mount) in main (see examples/modules/billing)")
 		return
 	}
 	dir := "internal/billing"
@@ -140,7 +140,7 @@ func writeBillingStub(provider string, sql, ident, ntf, wh bool) {
 
 const billingPlansStub = `package billing
 
-import nitrobilling "github.com/rodrigocelsius/go-nitro/billing/v2"
+import nitrobilling "github.com/rodrigocelsius/go-nitro/modules/billing/v3"
 
 // Plans is the catalog, checked at boot. Prices are in minor units (49_00
 // is R$ 49,00); a plan's price changing creates a new price, and current
@@ -159,17 +159,17 @@ var Plans = nitrobilling.Define(
 func billingProviderSource(provider string) (imp, expr string) {
 	switch provider {
 	case "stripe":
-		return `"github.com/rodrigocelsius/go-nitro/billing/v2/stripe"`,
+		return `"github.com/rodrigocelsius/go-nitro/modules/billing/v3/stripe"`,
 			`&stripe.Provider{Key: os.Getenv("STRIPE_SECRET_KEY"), WebhookSecret: os.Getenv("STRIPE_WEBHOOK_SECRET")}`
 	case "asaas":
-		return `"github.com/rodrigocelsius/go-nitro/billing/v2/asaas"`,
+		return `"github.com/rodrigocelsius/go-nitro/modules/billing/v3/asaas"`,
 			`&asaas.Provider{APIKey: os.Getenv("ASAAS_API_KEY"), WebhookToken: os.Getenv("ASAAS_WEBHOOK_TOKEN"), BaseURL: os.Getenv("ASAAS_BASE_URL")}`
 	case "mercadopago":
-		return `"github.com/rodrigocelsius/go-nitro/billing/v2/mercadopago"`,
+		return `"github.com/rodrigocelsius/go-nitro/modules/billing/v3/mercadopago"`,
 			`&mercadopago.Provider{AccessToken: os.Getenv("MERCADOPAGO_ACCESS_TOKEN"), WebhookSecret: os.Getenv("MERCADOPAGO_WEBHOOK_SECRET"),
 		NotificationURL: cfg.Billing.AppURL + "/billing/webhooks/mercadopago", ReturnURL: cfg.Billing.AppURL + "/billing"}`
 	}
-	return `"github.com/rodrigocelsius/go-nitro/billing/v2/manual"`,
+	return `"github.com/rodrigocelsius/go-nitro/modules/billing/v3/manual"`,
 		`&manual.Provider{Secret: os.Getenv("BILLING_MANUAL_SECRET"), Development: cfg.Billing.Development}`
 }
 
@@ -178,21 +178,21 @@ func billingSetupSource(mod, provider string, sql, ident, ntf, wh bool) string {
 	imports := []string{`"context"`, `"log"`, `"os"`, `"os/signal"`, `"syscall"`, ""}
 	imports = append(imports, provImp)
 	if sql {
-		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/billing/sqlstore/v2"`)
+		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/modules/billing/sqlstore/v3"`)
 	}
-	imports = append(imports, `nitrobilling "github.com/rodrigocelsius/go-nitro/billing/v2"`)
+	imports = append(imports, `nitrobilling "github.com/rodrigocelsius/go-nitro/modules/billing/v3"`)
 	if sql {
-		imports = append(imports, `sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v2"`)
+		imports = append(imports, `sqladapter "github.com/rodrigocelsius/go-nitro/data/adapter/sql/v3"`)
 	}
 	if ident {
-		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/identity/v2"`, `"github.com/rodrigocelsius/go-nitro/identity/v2/authz"`)
+		imports = append(imports, `"github.com/rodrigocelsius/go-nitro/modules/identity/v3"`, `"github.com/rodrigocelsius/go-nitro/modules/identity/v3/authz"`)
 	}
 	if ntf {
-		imports = append(imports, `nitronotify "github.com/rodrigocelsius/go-nitro/notify/v2"`)
+		imports = append(imports, `nitronotify "github.com/rodrigocelsius/go-nitro/modules/notify/v3"`)
 	}
-	imports = append(imports, `nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"`)
+	imports = append(imports, `nitro "github.com/rodrigocelsius/go-nitro/v3"`)
 	if wh {
-		imports = append(imports, `nitrowh "github.com/rodrigocelsius/go-nitro/webhooks/v2"`)
+		imports = append(imports, `nitrowh "github.com/rodrigocelsius/go-nitro/modules/webhooks/v3"`)
 	}
 	imports = append(imports, "", `"`+mod+`/internal/config"`)
 	params := []string{"app *nitro.App", "cfg config.Config"}

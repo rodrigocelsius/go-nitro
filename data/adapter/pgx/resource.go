@@ -3,8 +3,8 @@ package pgx
 import (
 	"fmt"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 // Attach associates the DB with the App (once). Resource[T] binds lazily — no explicit Bind per model.

@@ -2,7 +2,7 @@
 
 > **Read this first.** Then: [`CLAUDE.md`](CLAUDE.md) · [`AI.md`](AI.md) · playbook [`docs/ai/PLAYBOOK.en.md`](docs/ai/PLAYBOOK.en.md).
 
-You are generating or changing code in **Nitro v2** (`github.com/rodrigocelsius/go-nitro/v2`). Follow these contracts. Do not invent pre-1.0 APIs or data stacks outside the Gateway.
+You are generating or changing code in **Nitro v2** (`github.com/rodrigocelsius/go-nitro/v3`). Follow these contracts. Do not invent pre-1.0 APIs or data stacks outside the Gateway.
 
 **Toolchain:** apps that use `data/adapter/pgx` or `data/adapter/sql` need **Go 1.25+** (pgx v5.10).
 
@@ -49,9 +49,9 @@ You are generating or changing code in **Nitro v2** (`github.com/rodrigocelsius/
 4. Business actions (`enrich`, `publish`, …): **`ResourceConfig.Commands`**, not ad-hoc routes.
 5. Dashboard/analytics: `CountAll` / `CountWhere` / `SumInt64` / `CountByTake` / `CountBuckets` — never raw SQL.
 6. Filters: declare snake_case once; clients may send camelCase (`AcceptCamelQuery` default on).
-7. **Multi-tenant (shared-schema):** embed **`nitro.TenantModel`**, resolve with **`app.Use(nitro.TenantMiddleware(…))`** (JWT claim; the header is ignored unless `AllowHeader`). A `tenant_id` column makes CRUD **auto-scoped** (opt out: `NoTenantScope`). Do not rely on FilterRules alone for IDOR. Example: [`examples/v1/resource-tenant-scoped`](examples/v1/resource-tenant-scoped/).
+7. **Multi-tenant (shared-schema):** embed **`nitro.TenantModel`**, resolve with **`app.Use(nitro.TenantMiddleware(…))`** (JWT claim; the header is ignored unless `AllowHeader`). A `tenant_id` column makes CRUD **auto-scoped** (opt out: `NoTenantScope`). Do not rely on FilterRules alone for IDOR. Example: [`examples/resource/tenant-scoped`](examples/resource/tenant-scoped/).
 
-Canonical copy-paste: [`examples/v1/db-blinq`](examples/v1/db-blinq/) · [`examples/v1/blinq-hello`](examples/v1/blinq-hello/) · [`examples/v1/cleanarch-blinq`](examples/v1/cleanarch-blinq/) (CA) · guides [`docs/guide/blinq.md`](docs/guide/blinq.md) · [`docs/guide/resource-security.md`](docs/guide/resource-security.md) · [`docs/guide/resource-hooks.md`](docs/guide/resource-hooks.md).
+Canonical copy-paste: [`examples/data/blinq`](examples/data/blinq/) · [`examples/data/blinq-hello`](examples/data/blinq-hello/) · [`examples/apps/cleanarch-blinq`](examples/apps/cleanarch-blinq/) (CA) · guides [`docs/guide/blinq.md`](docs/guide/blinq.md) · [`docs/guide/resource-security.md`](docs/guide/resource-security.md) · [`docs/guide/resource-hooks.md`](docs/guide/resource-hooks.md).
 
 ## Creating a system (required — CLI first)
 
@@ -104,13 +104,13 @@ go test ./...
 | `doctor` | Layout + tools |
 | `ai:init` | Write consumer `AGENTS.md` / `CLAUDE.md` / `AI.md` / `.cursor/rules/nitro.mdc` / `.cursor/prompts/nitro-blinq.md` into an app (`--force` to refresh) |
 
-Canonical layout: [`examples/v1/cleanarch`](examples/v1/cleanarch/) (memory) · [`examples/v1/cleanarch-blinq`](examples/v1/cleanarch-blinq/) (Postgres + BLinq). CLI guide: [`docs/guide/cli.md`](docs/guide/cli.md).
+Canonical layout: [`examples/apps/cleanarch`](examples/apps/cleanarch/) (memory) · [`examples/apps/cleanarch-blinq`](examples/apps/cleanarch-blinq/) (Postgres + BLinq). CLI guide: [`docs/guide/cli.md`](docs/guide/cli.md).
 
 **Naming:** the CLI singularizes/pluralizes (PascalCase type, lowercase package, snake_case plural table). Do not invent `ProductsService` or `handlers/` folders.
 
 ## Required contract (non-negotiable)
 
-1. **App import:** `nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"` (+ `sqladapter` / `blinq` when using a DB).
+1. **App import:** `nitro "github.com/rodrigocelsius/go-nitro/v3"` (+ `sqladapter` / `blinq` when using a DB).
 2. **HTTP responses:** `c.OK`, `c.Created`, `c.NoContent`, `c.Text`, `c.CSV` / `c.CSVFrom` / `c.Attachment`. Do not use `nitro.OK(...)` / `nitro.Created(...)` for success.
 3. **Domain errors:** `return nitro.NotFound("...")` / `c.BadRequest(...)` / sentinels (`domain.ErrNotFound`, `pgx.ErrNotFound` → 404).
 4. **Body + validate:** `nitro.Parse[T](c)` (preferred). Pipeline: default → **`transform:`** → validate (JSON and form).
@@ -128,8 +128,8 @@ Canonical layout: [`examples/v1/cleanarch`](examples/v1/cleanarch/) (memory) · 
 16. **BR validators:** `nitro.RegisterBRValidators(v)` — opt-in (`usecases/validator/br`, never builtins). Company rules: `v.Register` in the app.
 17. **DB pool:** `OpenEnv` / `Ready` (or `OpenWithPool` + `EnsureSchema`). Health: `Ping` / `NamedHealth`.
 18. **Loose body:** `c.Bind` / `c.BindMap()`. Structs: `Parse` / `BodyParser` / `BodyJSON`.
-19. **Scaffold:** always via `nitrogen new` + `make:*` + `install`. Example: `examples/v1/cleanarch` (memory) or `examples/v1/cleanarch-blinq` (SQL + BLinq).
-20. **Telemetry ON** when something exports (OTEL HTTP + DB Gateway; DB spans are children of HTTP; W3C `traceparent` joined). OTLP needs `import _ "github.com/rodrigocelsius/go-nitro/adapters/otel/v2/otlp"` (CLI apps have it) + `OTEL_EXPORTER_OTLP_ENDPOINT`; without an exporter tracing is a no-op (zero cost). Opt-out: `NITRO_OTEL=0` / `DisableTelemetry` (also DB) / `NITRO_DB_QUIET=1` (DB only). Flush on shutdown.
+19. **Scaffold:** always via `nitrogen new` + `make:*` + `install`. Example: `examples/apps/cleanarch` (memory) or `examples/apps/cleanarch-blinq` (SQL + BLinq).
+20. **Telemetry ON** when something exports (OTEL HTTP + DB Gateway; DB spans are children of HTTP; W3C `traceparent` joined). OTLP needs `import _ "github.com/rodrigocelsius/go-nitro/adapters/otel/v3/otlp"` (CLI apps have it) + `OTEL_EXPORTER_OTLP_ENDPOINT`; without an exporter tracing is a no-op (zero cost). Opt-out: `NITRO_OTEL=0` / `DisableTelemetry` (also DB) / `NITRO_DB_QUIET=1` (DB only). Flush on shutdown.
 21. **Modularization:** `app.Mount`; routes `.Name` + `c.URL`; SPA `SinglePageApp`; `app.Hooks()`.
 22. **Listen:** banner + `Listening on http://…` and shutdown logs are **automatic** — do not duplicate `log.Printf("listening…")` in `main`.
 23. **Stack choice:** if a prompt names GORM/sqlx/sqlc/raw SQL, honor it and mention the BLinq default once; for generic asks, use BLinq.
@@ -154,7 +154,7 @@ Nitro is Convention over Configuration; the defaults below are tested by `pkg/co
 | Errors | `{"error": …}`; RFC 9457 via `Config{ErrorHandler: nitro.ProblemDetails()}` | hand-rolled error envelopes |
 | Logs | one format for HTTP + DB: `NITRO_LOG_FORMAT=text\|json`, `NITRO_LOG_LEVEL`; DB queries DEBUG, slow (`NITRO_DB_SLOW_MS`) WARN | custom access/query loggers to "quiet" or "reformat" logs |
 
-Removed in 2.0.0 (do not use): `nitro.CORS/Compress/Timeout`, `nitro.OK/Created/NoContent` helpers, `MapAny`, `SerialID`, `WithCache`, `ResourceOpts` option structs — see the migration table in [`docs/guide/conventions.md`](docs/guide/conventions.md). Reference app generated 100% by the CLI: [`examples/v1/cli-shop`](examples/v1/cli-shop/); zero-config tour: [`examples/v1/conventions`](examples/v1/conventions/).
+Removed in 2.0.0 (do not use): `nitro.CORS/Compress/Timeout`, `nitro.OK/Created/NoContent` helpers, `MapAny`, `SerialID`, `WithCache`, `ResourceOpts` option structs — see the migration table in [`docs/guide/conventions.md`](docs/guide/conventions.md). Reference app generated 100% by the CLI: [`examples/apps/cli-shop`](examples/apps/cli-shop/); zero-config tour: [`examples/basics/conventions`](examples/basics/conventions/).
 
 ## Decision tree (correct examples)
 
@@ -162,19 +162,19 @@ Removed in 2.0.0 (do not use): `nitro.CORS/Compress/Timeout`, `nitro.OK/Created/
 |------|------------------|
 | SQL CRUD (default) | `make:scaffold … --resource` → `db-blinq` / `blinq-hello` |
 | New system / CA (non-CRUD rules) | `make:scaffold` without `--resource` → `cleanarch-blinq` |
-| Minimal HTTP | `examples/v1/basic` or `nitrogen new --basic` |
-| Handlers + `WhereIf` | `examples/v1/db-blinq-handlers` |
-| Users: sign-up, login, sessions, MFA, roles | `nitrogen install identity` → `examples/v1/identity` |
-| Outgoing / inbound webhooks | `nitrogen install webhooks` → `examples/v1/webhooks` |
-| User notifications (e-mail, feed, push) | `nitrogen install notify` → `examples/v1/notify` |
-| Subscription billing (plans, invoices, providers) | `nitrogen install billing` → `examples/v1/billing` |
-| Minimal JWT / Keycloak auth | `examples/v1/auth` / `auth-keycloak` |
-| Validation / transform | `examples/v1/validation` / `transform` |
-| Resource DX | `examples/v1/resource-dx` |
-| Business commands | `examples/v1/order-business` |
-| AfterCreate hook | `examples/v1/resource-aftercreate` |
-| Multi-tenant Resource | `examples/v1/resource-tenant-scoped` |
-| Header + line items (sale + items, atomic) | `sqladapter.Related` → `examples/v1/pos-sales` |
+| Minimal HTTP | `examples/basics/hello` or `nitrogen new --basic` |
+| Handlers + `WhereIf` | `examples/data/blinq-handlers` |
+| Users: sign-up, login, sessions, MFA, roles | `nitrogen install identity` → `examples/modules/identity` |
+| Outgoing / inbound webhooks | `nitrogen install webhooks` → `examples/modules/webhooks` |
+| User notifications (e-mail, feed, push) | `nitrogen install notify` → `examples/modules/notify` |
+| Subscription billing (plans, invoices, providers) | `nitrogen install billing` → `examples/modules/billing` |
+| Minimal JWT / Keycloak auth | `examples/auth/jwt` / `auth-keycloak` |
+| Validation / transform | `examples/basics/validation` / `transform` |
+| Resource DX | `examples/resource/dx` |
+| Business commands | `examples/resource/order-business` |
+| AfterCreate hook | `examples/resource/after-create` |
+| Multi-tenant Resource | `examples/resource/tenant-scoped` |
+| Header + line items (sale + items, atomic) | `sqladapter.Related` → `examples/resource/pos-sales` |
 
 ## Minimal Postgres scaffold
 

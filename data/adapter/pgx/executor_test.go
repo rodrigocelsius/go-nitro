@@ -5,9 +5,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
-	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
+	pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
 )
 
 func skipIfNoDB(t *testing.T) {

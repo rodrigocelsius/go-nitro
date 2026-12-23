@@ -49,7 +49,7 @@ func TestResolveNitroPathExplicitWins(t *testing.T) {
 }
 
 func TestModulePathFromGoMod(t *testing.T) {
-	if modulePathFromGoMod("module github.com/rodrigocelsius/go-nitro/v2\n\ngo 1.22\n") != "github.com/rodrigocelsius/go-nitro/v2" {
+	if modulePathFromGoMod("module github.com/rodrigocelsius/go-nitro/v3\n\ngo 1.22\n") != "github.com/rodrigocelsius/go-nitro/v3" {
 		t.Fatal("parse")
 	}
 }

@@ -5,4 +5,4 @@ Read [`AGENTS.md`](AGENTS.md) (the contract) first, then [`AI.md`](AI.md) (check
 - Create systems with the CLI (`nitrogen new` → `install` → `make:scaffold … --resource`), not by hand.
 - Keep diffs minimal; don't refactor the framework (`pkg/`, `domain/`, `usecases/`) when building an app.
 - Code, identifiers and commits in English; commit only when asked.
-- Living references: `examples/v1/cleanarch-blinq` (SQL + BLinq), `examples/v1/cleanarch` (memory). CLI docs: `docs/guide/cli.md`.
+- Living references: `examples/apps/cleanarch-blinq` (SQL + BLinq), `examples/apps/cleanarch` (memory). CLI docs: `docs/guide/cli.md`.

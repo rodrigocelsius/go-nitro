@@ -7,7 +7,7 @@ DSL tipada de consulta para Go — **AST + Providers**.
 - **Fase 3:** agregações, `Paginate`, `.Soft()`, `.Tenant()`
 - **Fase 4:** `Join`/`LeftJoin`, `GroupBy`/`Having`, Upsert, Bulk+Chunk, `Inc`
 - **Fase 5:** dialetos `Postgres` / `SQLite` / `MySQL`
-- **Fase 6:** codegen Fields + `examples/v1/db-blinq` + guide
+- **Fase 6:** codegen Fields + `examples/data/blinq` + guide
 - **Fase 7:** `WithConcurrency`, `Cache`/`CacheTag`, `provider.Wrap` (hooks/telemetry)
 - **Fase 8:** Include batch, Exists/InQuery, `ForEach`, `provider/mongo` + `provider/api`
 - **Fase 10:** OuterRef/JSON, MSSQL dialect, `SuggestIndexes`, Resource FilterRules
@@ -22,9 +22,9 @@ p := sql.New(db, dialect.MySQL())   // ou dialect.SQLite() / dialect.MSSQL()
 ```go
 import (
     "context"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/memory"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/memory"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 p := memory.New("users", rows)
@@ -40,9 +40,9 @@ err := query.From(field.Entity{Name: "users"}).
 
 ```go
 import (
-    blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql/dialect"
-    pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
+    blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql/dialect"
+    pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
 )
 
 p := blinqSQL.New(pgxadapter.AdaptGateway(gw), dialect.Postgres())
@@ -78,7 +78,7 @@ codegen/migration/   # gera .sql goose; use GooseFSSource ou converter para .up/
 
 ## Extras
 
-`examples/v1/blinq-extras` — MERGE / Mongo / Elastic / GraphQL / migrate demos.
+`examples/data/blinq-extras` — MERGE / Mongo / Elastic / GraphQL / migrate demos.
 
 ## Testes
 

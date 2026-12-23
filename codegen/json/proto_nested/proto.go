@@ -1,6 +1,6 @@
 package proto_nested
 
-import jsonrt "github.com/rodrigocelsius/go-nitro/json/runtime/v2"
+import jsonrt "github.com/rodrigocelsius/go-nitro/codegen/json/runtime/v3"
 
 // Compares two parse strategies for nested struct fields:
 //

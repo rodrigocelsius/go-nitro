@@ -47,8 +47,8 @@ A fluent, immutable, type-safe query builder that produces an AST (`blinq/expr`)
 
 ```go
 import (
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 ```
 
@@ -229,7 +229,7 @@ The Gateway wraps database operations with **observability** (tracing, metrics, 
 ### Import
 
 ```go
-import "github.com/rodrigocelsius/go-nitro/data/gateway/v2"
+import "github.com/rodrigocelsius/go-nitro/data/gateway/v3"
 ```
 
 ### Setup
@@ -415,7 +415,7 @@ type Repository[T any] interface {
 ### Usage
 
 ```go
-import "github.com/rodrigocelsius/go-nitro/data/repository/v2"
+import "github.com/rodrigocelsius/go-nitro/data/repository/v3"
 
 type User struct {
     ID    int    `json:"id" db:"id"`
@@ -481,7 +481,7 @@ The `pgx` adapter provides connection pooling, query execution, and transactions
 ### Import
 
 ```go
-import pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
+import pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
 ```
 
 ### Connection Pool
@@ -613,9 +613,9 @@ Compile ASTs to raw SQL (PostgreSQL syntax with `$N` placeholders):
 
 ```go
 import (
-    blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql/dialect"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+    blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql/dialect"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 q := query.FromName("users").Where(UserModel.Age.Gte(18))
@@ -633,7 +633,7 @@ Generate type-safe column fields from Go structs:
 
 package main
 
-import "github.com/rodrigocelsius/go-nitro/codegen/data/v2"
+import "github.com/rodrigocelsius/go-nitro/codegen/data/v3"
 
 func main() {
     models, err := data.ParseModels("user.go")
@@ -673,8 +673,8 @@ import (
     "context"
     "log"
 
-    pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
-    nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+    pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
+    nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 //nitro:table=products
@@ -715,13 +715,13 @@ The low-level pattern (`pgx.New` + `gateway.New` + `BaseRepository`) still exist
 ## See Also
 
 - [`docs/guide/blinq.md`](blinq.md) — DSL, providers, migrate, Elastic/GraphQL/Mongo  
-- [`examples/v1/blinq-hello/`](../../examples/v1/blinq-hello/) — hello world BLinq + Resource  
-- [`examples/v1/db-blinq/`](../../examples/v1/db-blinq/) — BLinq + Store + Gateway + Resource  
-- [`examples/v1/db-blinq-handlers/`](../../examples/v1/db-blinq-handlers/) — BLinq with custom routes (DSL / WhereIf)  
-- [`examples/v1/blinq-extras/`](../../examples/v1/blinq-extras/) — MERGE / compile Mongo·ES·GQL / migrate  
-- [`examples/v1/db-linq/`](../../examples/v1/db-linq/) — same CRUD (legacy name; already BLinq)  
-- [`examples/v1/db-gorm/`](../../examples/v1/db-gorm/) — GORM + Gateway (`OpenSQL`)  
-- [`examples/v1/db-sqlx/`](../../examples/v1/db-sqlx/) — sqlx + Gateway (`OpenSQL`)  
-- [`examples/v1/db-sqlc/`](../../examples/v1/db-sqlc/) — sqlc + Gateway (`AdaptDBTX`)  
-- [`examples/v1/README-db.md`](../../examples/v1/README-db.md) — overview  
-- [`examples/v1/cleanarch/`](../../examples/v1/cleanarch/) — Clean architecture with data layer
+- [`examples/data/blinq-hello/`](../../examples/data/blinq-hello/) — hello world BLinq + Resource  
+- [`examples/data/blinq/`](../../examples/data/blinq/) — BLinq + Store + Gateway + Resource  
+- [`examples/data/blinq-handlers/`](../../examples/data/blinq-handlers/) — BLinq with custom routes (DSL / WhereIf)  
+- [`examples/data/blinq-extras/`](../../examples/data/blinq-extras/) — MERGE / compile Mongo·ES·GQL / migrate  
+- [`examples/data/blinq/`](../../examples/data/blinq/) — same CRUD (legacy name; already BLinq)  
+- [`examples/data/gorm/`](../../examples/data/gorm/) — GORM + Gateway (`OpenSQL`)  
+- [`examples/data/sqlx/`](../../examples/data/sqlx/) — sqlx + Gateway (`OpenSQL`)  
+- [`examples/data/sqlc/`](../../examples/data/sqlc/) — sqlc + Gateway (`AdaptDBTX`)  
+- [`examples/v1/README-db.md`](../../examples/README.md) — overview  
+- [`examples/apps/cleanarch/`](../../examples/apps/cleanarch/) — Clean architecture with data layer

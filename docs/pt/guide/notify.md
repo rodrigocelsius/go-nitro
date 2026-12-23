@@ -11,7 +11,7 @@ Notificações para usuários de apps go-nitro:
 - um feed no app com stream ao vivo (SSE);
 - canais de e-mail, chat (Slack, Discord, Teams, Google Chat), SMS, WhatsApp e push (FCM, Web Push).
 
-Exemplo: [`examples/v1/notify`](../../../examples/v1/notify/).
+Exemplo: [`examples/modules/notify`](../../../examples/modules/notify/).
 
 Use-o para mensagens **a pessoas** (seus usuários). Para avisar outros **sistemas**, use [webhooks](webhooks.md).
 Um tipo também pode ir ao canal `webhook` para alcançar os dois.
@@ -183,7 +183,7 @@ stream numa réplica vê a notificação enviada por outra.
   um stream do feed termina até um heartbeat depois da sessão.
 - Cobertura: `TestSecurityEscaping`, `TestSecuritySensitiveData`, `TestSecurityMoneyRange`, `TestStreamCheck`,
   `FuzzTemplateData`, `FuzzUnsubscribeToken`, `mail: FuzzRenderHeaders`, `notifytest.StoreSuite/SendSlots`,
-  `sqlstore: TestDispatchersOnPostgres` e as suítes do app `examples/v1/saas` (`TestXSS`, `TestCRLF`,
+  `sqlstore: TestDispatchersOnPostgres` e as suítes do app `examples/apps/saas` (`TestXSS`, `TestCRLF`,
   `TestUnsubscribeTokens`, `TestLimits`, `TestResetTokenThroughNotify`, `TestDisabledAccountLosesFeedAndStream`).
 
 ## Testes

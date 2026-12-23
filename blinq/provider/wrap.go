@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
 )
 
 // ConcurrentCapable is optional — memory/API parallelize; SQL ignores it.

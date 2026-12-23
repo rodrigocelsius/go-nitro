@@ -1,6 +1,6 @@
 package embeds
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 // ScopedModel is a local base declared in a sibling file.
 type ScopedModel struct {

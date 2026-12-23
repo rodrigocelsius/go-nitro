@@ -7,7 +7,7 @@ Short entry: [`AGENTS.md`](../../AGENTS.md) · [`CLAUDE.md`](../../CLAUDE.md) ·
 
 **Audience:** coding agents (Cursor, Claude, Codex, etc.).  
 **Code language:** Go 1.25+ for SQL apps (`data/adapter/sql` / pgx).  
-**Canonical import:** `nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"`.  
+**Canonical import:** `nitro "github.com/rodrigocelsius/go-nitro/v3"`.  
 ## DEFAULT DATA ACCESS (STOP)
 
 **Unspecified ORM ⇒ BLinq for every system.**  
@@ -37,7 +37,7 @@ When you receive a system request (API, CRUD, auth, etc.):
 
 - `nitrogen new app --basic` **or** default CA + `make:scaffold` with a memory repository.
 - `nitro.New()` + routes **or** Resource + `MemoryRepository`.
-- Example: `examples/v1/basic`, `examples/v1/cleanarch`, `examples/v1/crud`.
+- Example: `examples/basics/hello`, `examples/apps/cleanarch`, `examples/basics/crud`.
 
 ### R2 — Postgres CRUD (preferred)
 
@@ -49,7 +49,7 @@ When you receive a system request (API, CRUD, auth, etc.):
 3. **Only if non-CRUD domain rules need usecases:** omit `--resource` (CA handlers + BLinq repository) — still thin layers.
 4. Optional: `--with-seed` / `--with-factory`.
 5. `nitrogen up` or `go run ./cmd/server`.
-6. Copy: `examples/v1/blinq-hello` → `db-blinq` → `resource-dx`; CA: `cleanarch-blinq` only when needed.
+6. Copy: `examples/data/blinq-hello` → `db-blinq` → `resource-dx`; CA: `cleanarch-blinq` only when needed.
 
 Filters: `blinq:"index"` on the model → Filterable + Sortable on Resource; CA List uses `WhereIf` + `?sort=`.
 Query params accept **snake and camel** by default (`AcceptCamelQuery`; e.g. `?artistId=` ≡ `?artist_id=`).
@@ -98,22 +98,22 @@ app.Resource(&model.Order{}, store) // tenant_id column ⇒ auto-scoped
 
 - Embed `nitro.TenantModel`; set `User.TenantID` at login (JWT claim `tenant_id`) or (trusted callers only, requires `AllowHeader: &true`) pass `X-Tenant-ID`.
 - List filters + Get/Update/Delete checks + Create stamp — do **not** rely on FilterRules alone (IDOR).
-- Example: `examples/v1/resource-tenant-scoped`.
+- Example: `examples/resource/tenant-scoped`.
 
 ### R3 — Custom queries (dynamic filters)
 
 - Handlers + `store.Query().WhereIf(...).OrderBy(...).Limit(...)`.
-- Example: `examples/v1/db-blinq-handlers`.
+- Example: `examples/data/blinq-handlers`.
 
 ### R4 — Auth
 
-- **Apps with their own users (default):** `nitrogen install identity` (after `install postgresql|sqlite`): sign-up, e-mail verification, login (cookie or bearer), refresh rotation, sessions, password reset, TOTP MFA, roles per tenant, `/admin/accounts`. Permissions in `internal/auth/roles.go`; routes `authz.Can("reports.read")`; Resources `Middleware: []nitro.Handler{authz.ResourceGuard("products")}`; ownership `authz.Policy` + `authz.AuthorizeContext` in `BeforeUpdate`. Guides: `docs/guide/identity.md`, `docs/guide/authorization.md`. Example: `examples/v1/identity`.
-- **Outgoing webhooks:** `nitrogen install webhooks` (after `install postgresql` and `install identity`): catalog in `internal/webhooks/events.go` (`webhooks.Event("order.created", …)`), `wh.Publish(ctx, tenantID, type, payload, webhooks.Key(id))` inside `db.InTx`, management API at `/webhooks` (`webhooks.read`/`webhooks.manage`). Inbound: `app.Post("/hooks/x", h, webhooks.VerifyStandard(secret))` or `VerifyHMAC(header, prefix, secret, webhooks.ReplayHeader(…))`. Guide: `docs/guide/webhooks.md`. Example: `examples/v1/webhooks`.
-- **User notifications:** `nitrogen install notify` (after `install postgresql` and `install identity`): `nitrogen make:notification order.shipped --mail --inapp` declares the type in `internal/notify/types.go` and writes `internal/notify/templates/order.shipped/` (`mail.subject.txt`, `mail.txt`, `inapp.txt`; `pt-BR/` overrides); `n.Send(ctx, "order.shipped", notify.To(userID), data, notify.Key(orderID))` inside `db.InTx`. Feed, unread count, preferences and SSE stream at `/notifications`; identity's e-mails go through notify. Guide: `docs/guide/notify.md`. Example: `examples/v1/notify`.
-- **Subscription billing:** `nitrogen install billing --provider asaas` (after `install postgresql`, `identity`, `notify` and `webhooks`): the catalog in `internal/billing/plans.go` (`billing.Plan("pro", billing.Monthly("BRL", 49_00), billing.Features("export"), billing.Limits{"projects": -1})`), routes at `/billing` and `/admin/billing`, provider webhooks at `/billing/webhooks/<provider>`, invoices e-mailed and published. Guard routes with `b.Require`, `b.Within`, `b.RequireActive`; usage with `b.RecordUsage`. Panel setup: `billing/PROVIDERS.md`. Guide: `docs/guide/billing.md`. Example: `examples/v1/billing`.
+- **Apps with their own users (default):** `nitrogen install identity` (after `install postgresql|sqlite`): sign-up, e-mail verification, login (cookie or bearer), refresh rotation, sessions, password reset, TOTP MFA, roles per tenant, `/admin/accounts`. Permissions in `internal/auth/roles.go`; routes `authz.Can("reports.read")`; Resources `Middleware: []nitro.Handler{authz.ResourceGuard("products")}`; ownership `authz.Policy` + `authz.AuthorizeContext` in `BeforeUpdate`. Guides: `docs/guide/identity.md`, `docs/guide/authorization.md`. Example: `examples/modules/identity`.
+- **Outgoing webhooks:** `nitrogen install webhooks` (after `install postgresql` and `install identity`): catalog in `internal/webhooks/events.go` (`webhooks.Event("order.created", …)`), `wh.Publish(ctx, tenantID, type, payload, webhooks.Key(id))` inside `db.InTx`, management API at `/webhooks` (`webhooks.read`/`webhooks.manage`). Inbound: `app.Post("/hooks/x", h, webhooks.VerifyStandard(secret))` or `VerifyHMAC(header, prefix, secret, webhooks.ReplayHeader(…))`. Guide: `docs/guide/webhooks.md`. Example: `examples/modules/webhooks`.
+- **User notifications:** `nitrogen install notify` (after `install postgresql` and `install identity`): `nitrogen make:notification order.shipped --mail --inapp` declares the type in `internal/notify/types.go` and writes `internal/notify/templates/order.shipped/` (`mail.subject.txt`, `mail.txt`, `inapp.txt`; `pt-BR/` overrides); `n.Send(ctx, "order.shipped", notify.To(userID), data, notify.Key(orderID))` inside `db.InTx`. Feed, unread count, preferences and SSE stream at `/notifications`; identity's e-mails go through notify. Guide: `docs/guide/notify.md`. Example: `examples/modules/notify`.
+- **Subscription billing:** `nitrogen install billing --provider asaas` (after `install postgresql`, `identity`, `notify` and `webhooks`): the catalog in `internal/billing/plans.go` (`billing.Plan("pro", billing.Monthly("BRL", 49_00), billing.Features("export"), billing.Limits{"projects": -1})`), routes at `/billing` and `/admin/billing`, provider webhooks at `/billing/webhooks/<provider>`, invoices e-mailed and published. Guard routes with `b.Require`, `b.Within`, `b.RequireActive`; usage with `b.RecordUsage`. Panel setup: `billing/PROVIDERS.md`. Guide: `docs/guide/billing.md`. Example: `examples/modules/billing`.
 - Minimal JWT or an external IdP: `nitrogen install auth-jwt` or `nitrogen install auth-keycloak` (env + `internal/auth` stub + protected sample route).
-- Local: `NewAuth` + `AuthRoutes` + `JWTMiddleware` / `RequireRole` (`examples/v1/auth`).
-- Keycloak/OIDC: `nitro.NewKeycloak` / `nitro.OIDCProvider` + `JWTMiddleware` (`examples/v1/auth-keycloak`).
+- Local: `NewAuth` + `AuthRoutes` + `JWTMiddleware` / `RequireRole` (`examples/auth/jwt`).
+- Keycloak/OIDC: `nitro.NewKeycloak` / `nitro.OIDCProvider` + `JWTMiddleware` (`examples/auth/keycloak`).
 - Cache L2: `nitro.RedisCache(rdb)` (`adapters/cache`).
 - OpenAPI artifact: `nitrogen openapi --bearer` (static) or `app.OpenAPI` / `app.Swagger` at runtime.
 - SQL engine switch for local tests: `nitrogen install sqlite` then `nitrogen doctor --db` (upserts DSN; warns on migrations).
@@ -122,7 +122,7 @@ app.Resource(&model.Order{}, store) // tenant_id column ⇒ auto-scoped
 
 - **Only after explicit opt-out** (`use GORM`, `skip BLinq`, …). Unnamed ORM still means BLinq (R2).
 - Even then: `pgxadapter.Open` → `db.SQL()` (GORM/sqlx) or `db.DBTX()` (sqlc).
-- Examples: `examples/v1/db-gorm`, `db-sqlx`, `db-sqlc` — open **only** after opt-out.
+- Examples: `examples/data/gorm`, `db-sqlx`, `db-sqlc` — open **only** after opt-out.
 
 ### R6 — Clean Architecture
 
@@ -130,7 +130,7 @@ app.Resource(&model.Order{}, store) // tenant_id column ⇒ auto-scoped
 - Usecase per operation: `usecase/product/{create,get,list,update,delete}.go`.
 - Service + manual route for rules beyond CRUD (e.g. discount).
 - Do **not** create `internal/{seed,factory,middleware,job}` in the initial scaffold — only via `nitrogen make:seeder|factory|middleware|job` when the requirement asks. When writing content, the CLI removes `.gitkeep` if present.
-- Example: `examples/v1/cleanarch` (memory) or `examples/v1/cleanarch-blinq` (Postgres + BLinq). CLI: `nitrogen new` / `make:scaffold`.
+- Example: `examples/apps/cleanarch` (memory) or `examples/apps/cleanarch-blinq` (Postgres + BLinq). CLI: `nitrogen new` / `make:scaffold`.
 
 ---
 
@@ -326,7 +326,7 @@ n, err := store.UpdateWhere(c,
 
 Bulk: **insert** = `CreateMany` / `query.InsertInto().Rows().Chunk()`; **update** = `UpdateWhere` (or `query.Update().Set().Where().OmitReturning()`). Do not loop `CreateOne`/`Update` per row. `CreateMany` returns `RETURNING *` — modest chunks. Million-row dumps: Postgres `COPY` in an importer is OK; the Go app still uses BLinq + `modelgen`.
 
-Shared stand-in: `examples/v1/productmodel` + `productmodel/modelgen`.
+Shared stand-in: `examples/data/productmodel` + `productmodel/modelgen`.
 In a real app: `nitrogen make internal/model/product.go --data` → `internal/modelgen/`.
 Legacy (same package): `--same-package`.
 
@@ -386,13 +386,13 @@ if err != nil {
 ```
 
 - Defaults: `default:"true"` or `validate:"default=true"` — only if the JSON key **did not** appear in the body.
-- Transforms: `transform:"trim,titlecase=pt,digits,upper,emptyslice"` — pipeline **default → transform → validate**. Helpers: `nitro.Digits` / `IsDigits` / `SplitName` / `RandomDigits` / `IsEmail` / `NormalizeEmail`. See `examples/v1/transform`. Do **not** write `toTitleCase` / `isDigits` / `randomDigits` in the app.
+- Transforms: `transform:"trim,titlecase=pt,digits,upper,emptyslice"` — pipeline **default → transform → validate**. Helpers: `nitro.Digits` / `IsDigits` / `SplitName` / `RandomDigits` / `IsEmail` / `NormalizeEmail`. See `examples/basics/transform`. Do **not** write `toTitleCase` / `isDigits` / `randomDigits` in the app.
 - Config: `nitro.ConfigOf[T]()` / `MustConfig` / `LoadDotEnv` — nested + CSV `[]string` + aliases `env:"DB_DSN,DATABASE_URL"` + `Duration`/`url.URL` + `env:"X,overwrite"`. Guide `docs/guide/config.md`. Do **not** reparse `.env` or map `flatEnv` by hand.
 - Auth: `RequireRoles([]string{"admin"}, WithBypassRoles("super_admin"))`. Resource: `BeforeCreate`/`OnMutate`, `ExtraRoutes`, `Aliases`, `Only`/`Except`/`Replace`, PATCH merge on.
 - BR validators: `nitro.RegisterBRValidators(v)` (opt-in). DB: `OpenFrom` + `Ready` (or `OpenWithPool` + `EnsureSchema`). Health: `Ping` / `NamedHealth`. Loose body: `c.BindMap()`. Soft≠status: `FilterActive` / `SoftDeleteSQL`.
 - Default handlers: `Me` / `AppInfo`; CSV: `c.CSV` / `c.CSVFrom` + `JSONCell`.
-- Scaffold: `nitrogen new app [--basic|--microservice]`; `nitrogen install postgresql`; DTO: `nitrogen make:dto` (`nitro:"public"`). Example: `examples/v1/resource-dx` / `cleanarch`.
-- Custom: `nitro.RegisterBRValidators(v)` for BR documents; `v.Register("sku", …)` only for **app** rules. See `examples/v1/validation`.
+- Scaffold: `nitrogen new app [--basic|--microservice]`; `nitrogen install postgresql`; DTO: `nitrogen make:dto` (`nitro:"public"`). Example: `examples/resource/dx` / `cleanarch`.
+- Custom: `nitro.RegisterBRValidators(v)` for BR documents; `v.Register("sku", …)` only for **app** rules. See `examples/basics/validation`.
 - Resource validates Create/Update automatically.
 
 ---
@@ -454,7 +454,7 @@ Nitro is Convention over Configuration; the defaults below are tested by `pkg/co
 | IDs / request id | UUID v7 (`nitro.Model`); `X-Request-ID` is UUID v7 | custom id generators |
 | Errors | `{"error": …}`; RFC 9457 via `Config{ErrorHandler: nitro.ProblemDetails()}` | hand-rolled error envelopes |
 
-Removed in 2.0.0 (do not use): `nitro.CORS/Compress/Timeout`, `nitro.OK/Created/NoContent` helpers, `MapAny`, `SerialID`, `WithCache`, `ResourceOpts` option structs — see the migration table in [`docs/guide/conventions.md`](../guide/conventions.md). Reference app generated 100% by the CLI: [`examples/v1/cli-shop`](../../examples/v1/cli-shop/); zero-config tour: [`examples/v1/conventions`](../../examples/v1/conventions/).
+Removed in 2.0.0 (do not use): `nitro.CORS/Compress/Timeout`, `nitro.OK/Created/NoContent` helpers, `MapAny`, `SerialID`, `WithCache`, `ResourceOpts` option structs — see the migration table in [`docs/guide/conventions.md`](../guide/conventions.md). Reference app generated 100% by the CLI: [`examples/apps/cli-shop`](../../examples/apps/cli-shop/); zero-config tour: [`examples/basics/conventions`](../../examples/basics/conventions/).
 
 ## 10. Complete template (paste and adapt)
 
@@ -476,7 +476,7 @@ app/
 ```go
 package main
 
-import nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+import nitro "github.com/rodrigocelsius/go-nitro/v3"
 
 //nitro:table=notes
 type Note struct {
@@ -496,8 +496,8 @@ import (
     "context"
     "log"
 
-    pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v2"
-    nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+    pgxadapter "github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3"
+    nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func main() {
@@ -542,7 +542,7 @@ go run .
 
 - Aggregations, discounts, workflows, payloads that are not the model.
 - Pattern: `nitro.Parse[Input](c)` → service → `c.OK` / errors.
-- See `ApplyDiscountHandler` in `examples/v1/cleanarch`.
+- See `ApplyDiscountHandler` in `examples/apps/cleanarch`.
 
 ---
 
@@ -600,13 +600,13 @@ go run .
 
 | Need… | Open… |
 |-------------|--------|
-| Hello DB | `examples/v1/blinq-hello/` |
-| Resource + filters | `examples/v1/db-blinq/` |
-| WhereIf handlers | `examples/v1/db-blinq-handlers/` |
-| Clean arch | `examples/v1/cleanarch/` (memory) · `examples/v1/cleanarch-blinq/` (BLinq) |
-| Auth | `examples/v1/auth/` |
-| Custom validation | `examples/v1/validation/` |
-| Transforms | `examples/v1/transform/` |
+| Hello DB | `examples/data/blinq-hello/` |
+| Resource + filters | `examples/data/blinq/` |
+| WhereIf handlers | `examples/data/blinq-handlers/` |
+| Clean arch | `examples/apps/cleanarch/` (memory) · `examples/apps/cleanarch-blinq/` (BLinq) |
+| Auth | `examples/auth/jwt/` |
+| Custom validation | `examples/basics/validation/` |
+| Transforms | `examples/basics/transform/` |
 | Ctx syntax | `docs/guide/context.md` · `docs/guide/request.md` |
 | BLinq guide | `docs/guide/blinq.md` |
 | Data layer | `docs/guide/data-layer.md` |

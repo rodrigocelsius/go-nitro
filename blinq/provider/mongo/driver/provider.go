@@ -11,10 +11,10 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
-	blmongo "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/mongo"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/scan"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
+	blmongo "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/mongo"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/scan"
 )
 
 // Provider runs Select/Insert/Update/Delete on MongoDB.

@@ -5,7 +5,7 @@ package routetestdata
 import (
 	"strconv"
 
-	nitro "github.com/rodrigocelsius/go-nitro/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func GetUser_NitroHandler(c *nitro.Ctx) error {

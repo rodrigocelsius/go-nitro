@@ -12,7 +12,7 @@ func TestGenerate_ProducesValidGoCode(t *testing.T) {
 		t.Fatalf("ParseModels failed: %v", err)
 	}
 
-	code, err := Generate("testdata", "github.com/rodrigocelsius/go-nitro/blinq/v2/field", models)
+	code, err := Generate("testdata", "github.com/rodrigocelsius/go-nitro/blinq/v3/field", models)
 	if err != nil {
 		t.Fatalf("Generate failed: %v", err)
 	}

@@ -9,10 +9,10 @@ Nitro is a high-performance Go web framework built on [fasthttp](https://github.
 Requires **Go 1.25+**.
 
 ```bash
-go get github.com/rodrigocelsius/go-nitro/pkg/v2
+go get github.com/rodrigocelsius/go-nitro/v3
 ```
 
-Go module paths look like `github.com/rodrigocelsius/go-nitro/pkg/v2` (each module ends in `/v2`). Source and issues live at [github.com/rodrigocelsius/go-nitro](https://github.com/rodrigocelsius/go-nitro) (`git clone https://github.com/rodrigocelsius/go-nitro.git`).
+Go module paths look like `github.com/rodrigocelsius/go-nitro/v3` (each module ends in `/v2`). Source and issues live at [github.com/rodrigocelsius/go-nitro](https://github.com/rodrigocelsius/go-nitro) (`git clone https://github.com/rodrigocelsius/go-nitro.git`).
 
 ## Hello, World
 
@@ -20,7 +20,7 @@ Go module paths look like `github.com/rodrigocelsius/go-nitro/pkg/v2` (each modu
 package main
 
 import (
-    nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+    nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 func main() {
@@ -90,7 +90,7 @@ repo := nitro.NewMemoryRepo[Todo]()
 nitro.Resource(app, "/todos", repo, &nitro.ResourceConfig{NoCache: true})
 ```
 
-With Postgres the default is **BLinq** (`StoreOf` + `modelgen`): [`examples/v1/blinq-hello`](../../examples/v1/blinq-hello/). Use GORM/sqlx/sqlc only if the requirement asks for them.
+With Postgres the default is **BLinq** (`StoreOf` + `modelgen`): [`examples/data/blinq-hello`](../../examples/data/blinq-hello/). Use GORM/sqlx/sqlc only if the requirement asks for them.
 
 ## Zero Allocation
 

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // txTestExec counts statements per executor so tests can tell whether a call

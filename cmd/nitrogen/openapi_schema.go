@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode"
 
-	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v2"
-	openapi "github.com/rodrigocelsius/go-nitro/codegen/openapi/v2"
+	nitroast "github.com/rodrigocelsius/go-nitro/codegen/ast/v3"
+	openapi "github.com/rodrigocelsius/go-nitro/codegen/openapi/v3"
 )
 
 // schemaBuilder turns the project's Go structs into OpenAPI component schemas

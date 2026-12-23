@@ -7,12 +7,12 @@ Nitro **2.0** extends `ResourceConfig` with business operations while keeping `a
 | Need | Use |
 |------|-----|
 | Standard create/update/delete | CRUD (`app.Resource`) |
-| Always create a related row on POST | `AfterCreate` hook — see [resource-hooks.md](resource-hooks.md) and `examples/v1/resource-aftercreate` |
+| Always create a related row on POST | `AfterCreate` hook — see [resource-hooks.md](resource-hooks.md) and `examples/resource/after-create` |
 | Named business action (approve, place, cancel) | `Commands` |
 | Named read model (pending, export view) | `Queries` |
 | Block commands by entity state | `Rules` |
-| Multi-table write (sales + finance) | `db.Tx` inside the usecase — see `examples/v1/sql-tx` |
-| Header + dependent line items (sale + items, order + lines) | `sqladapter.Related` — see below and `examples/v1/pos-sales` |
+| Multi-table write (sales + finance) | `db.Tx` inside the usecase — see `examples/data/transactions` |
+| Header + dependent line items (sale + items, order + lines) | `sqladapter.Related` — see below and `examples/resource/pos-sales` |
 
 ## ResourceConfig
 
@@ -246,12 +246,12 @@ sale.Total = nitro.SumBy(items, func(item *SaleItem) float64 {
 sale.ActiveItems = nitro.CountBy(items, func(item SaleItem) bool { return !item.Voided })
 ```
 
-Full example: [`examples/v1/pos-sales`](../../examples/v1/pos-sales/).
+Full example: [`examples/resource/pos-sales`](../../examples/resource/pos-sales/).
 
 ## Example
 
-Full app: [`examples/v1/order-business`](../../examples/v1/order-business/).
+Full app: [`examples/resource/order-business`](../../examples/resource/order-business/).
 
-AfterCreate only: [`examples/v1/resource-aftercreate`](../../examples/v1/resource-aftercreate/).
+AfterCreate only: [`examples/resource/after-create`](../../examples/resource/after-create/).
 
-Header + line items: [`examples/v1/pos-sales`](../../examples/v1/pos-sales/).
+Header + line items: [`examples/resource/pos-sales`](../../examples/resource/pos-sales/).

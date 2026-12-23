@@ -83,7 +83,7 @@ func TestE2E_InstallWebhooks(t *testing.T) {
 				t.Errorf(".env.example:\n%s", example)
 			}
 			gomod := read(t, "go.mod")
-			for _, m := range []string{"go-nitro/webhooks/v2 =>", "go-nitro/webhooks/v2 v"} {
+			for _, m := range []string{"go-nitro/modules/webhooks/v3 =>", "go-nitro/modules/webhooks/v3 v"} {
 				if strings.Count(gomod, m) != 1 {
 					t.Errorf("go.mod %q:\n%s", m, gomod)
 				}

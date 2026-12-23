@@ -2,7 +2,7 @@
 # Tag every publishable module of this multi-module repo for a release.
 #
 # Go resolves a nested module from tags prefixed by its directory, so v2.0.0 of
-# github.com/rodrigocelsius/go-nitro/pkg/v2 is the git tag "pkg/v2.0.0"
+# github.com/rodrigocelsius/go-nitro/v3 is the git tag "pkg/v2.0.0"
 # (the root module is plain "v2.0.0"). All internal requires already point to
 # the same version, so tag everything for the same release.
 #

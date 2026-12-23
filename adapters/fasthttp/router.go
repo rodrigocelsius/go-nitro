@@ -3,7 +3,7 @@ package fasthttp
 import (
 	"strings"
 
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 )
 
 // radixNode is a node of the segment tree used for all routes (static

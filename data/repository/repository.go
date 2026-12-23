@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 // Repository is the generic data-access interface.

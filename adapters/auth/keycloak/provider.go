@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rodrigocelsius/go-nitro/adapters/auth/oidc/v2"
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
-	"github.com/rodrigocelsius/go-nitro/ports/v2"
+	"github.com/rodrigocelsius/go-nitro/adapters/auth/oidc/v3"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
+	"github.com/rodrigocelsius/go-nitro/core/v3/ports"
 )
 
 // Provider validates Keycloak JWTs and refreshes via the token endpoint.

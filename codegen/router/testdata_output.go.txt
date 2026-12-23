@@ -3,7 +3,7 @@
 package testpkg
 
 import (
-	nitro "github.com/rodrigocelsius/go-nitro/v2"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 // MatchCompiled resolves method+path directly via a nested switch,

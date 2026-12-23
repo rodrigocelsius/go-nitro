@@ -3,7 +3,7 @@ package fasthttp
 import (
 	"testing"
 
-	nitrouuid "github.com/rodrigocelsius/go-nitro/pkg/uuid/v2"
+	nitrouuid "github.com/rodrigocelsius/go-nitro/core/v3/uuid"
 )
 
 func TestUserUUID_AndInt64(t *testing.T) {

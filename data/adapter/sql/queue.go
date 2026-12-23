@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/queue/v2"
+	"github.com/rodrigocelsius/go-nitro/core/v3/queue"
 )
 
 // QueueSchemaSQL creates the table of the Postgres queue. Put it in a migration

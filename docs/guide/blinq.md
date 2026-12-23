@@ -2,7 +2,7 @@
 
 **Language:** [English](blinq.md) · [Português](../pt/guide/blinq.md)
 
-Typed query DSL for Go — **AST + Providers** — incubated in `github.com/rodrigocelsius/go-nitro/blinq/v2`.
+Typed query DSL for Go — **AST + Providers** — incubated in `github.com/rodrigocelsius/go-nitro/blinq/v3`.
 
 > **Nitro default:** BLinq is the official data-access path with Postgres (`StoreOf`, `modelgen`, `Resource` / `WhereIf`). Do not write raw SQL or pick GORM/sqlx/sqlc unless the requirement asks.
 
@@ -14,10 +14,10 @@ BLinq separates *what* (immutable query / AST) from *where* (memory provider, Po
 
 ```go
 import (
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/query"
-    blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql/dialect"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/query"
+    blinqSQL "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql/dialect"
 )
 
 ent := field.Entity{Name: "users", SoftColumn: "deleted_at"}
@@ -77,7 +77,7 @@ modelgen.Products.Price.Gte(100)
 
 You cannot use only the data struct in the DSL: `float64` has no `.Gte()` — hence the generated metamodel.
 
-Package: `github.com/rodrigocelsius/go-nitro/codegen/blinq/v2`.
+Package: `github.com/rodrigocelsius/go-nitro/codegen/blinq/v3`.
 
 Useful struct tags:
 
@@ -102,11 +102,11 @@ type Product struct {
 
 ## HTTP example (Postgres)
 
-[`examples/v1/blinq-hello`](../../examples/v1/blinq-hello/) — **hello world**: model + schema + Store + Resource.
+[`examples/data/blinq-hello`](../../examples/data/blinq-hello/) — **hello world**: model + schema + Store + Resource.
 
-[`examples/v1/db-blinq`](../../examples/v1/db-blinq/) — CRUD via **Resource** + store directly (filters / sort; `blinq:"index"` → Filterable/Sortable).
+[`examples/data/blinq`](../../examples/data/blinq/) — CRUD via **Resource** + store directly (filters / sort; `blinq:"index"` → Filterable/Sortable).
 
-[`examples/v1/db-blinq-handlers`](../../examples/v1/db-blinq-handlers/) — the same routes with handlers + DSL (`WhereIf`).
+[`examples/data/blinq-handlers`](../../examples/data/blinq-handlers/) — the same routes with handlers + DSL (`WhereIf`).
 
 Filters/sort on Resource: `Filterable` / `FilterRules` / `Sortable`, **or** omit Filterable/Sortable to infer from `blinq:"index"` (+ `id`/`created_at`/`updated_at` on Sortable). Custom query:
 
@@ -124,7 +124,7 @@ store.Find(c, store.Query().
 
 ```bash
 export DATABASE_URL='postgres://postgres:postgres@localhost:5432/nitro?sslmode=disable'
-cd examples/v1/blinq-hello && go run .
+cd examples/data/blinq-hello && go run .
 
 curl -X POST http://localhost:8080/hellos -d '{"message":"world"}'
 curl http://localhost:8080/hellos
@@ -167,10 +167,10 @@ The `data/runtime` package (old LINQ) was **removed** in BLinq Phase 2. Quick ma
 import (
     "time"
 
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/cache"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/provider/memory"
-    "github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/cache"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/provider/memory"
+    "github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 inner := memory.New("users", rows)
@@ -253,13 +253,13 @@ r := &migrate.Runner{
 _ = r.Up(ctx)
 ```
 
-Generation: `codegen/migration`. Runner: `blinq/migrate`. Demo: [`examples/v1/blinq-hello`](../../examples/v1/blinq-hello/).
+Generation: `codegen/migration`. Runner: `blinq/migrate`. Demo: [`examples/data/blinq-hello`](../../examples/data/blinq-hello/).
 
 ## See also
 
 - [Data layer guide](data-layer.md) — Store, Gateway, Repository, Pool  
-- [`examples/v1/blinq-hello`](../../examples/v1/blinq-hello/) — hello world (Resource)  
-- [`examples/v1/db-blinq`](../../examples/v1/db-blinq/) — CRUD + Resource  
-- [`examples/v1/blinq-extras`](../../examples/v1/blinq-extras/) — MERGE / Mongo / Elastic / GraphQL / migrate  
-- [`examples/v1/db-linq`](../../examples/v1/db-linq/) — same CRUD (legacy name; already BLinq)  
+- [`examples/data/blinq-hello`](../../examples/data/blinq-hello/) — hello world (Resource)  
+- [`examples/data/blinq`](../../examples/data/blinq/) — CRUD + Resource  
+- [`examples/data/blinq-extras`](../../examples/data/blinq-extras/) — MERGE / Mongo / Elastic / GraphQL / migrate  
+- [`examples/data/blinq`](../../examples/data/blinq/) — same CRUD (legacy name; already BLinq)  
 - [`blinq/README.md`](../../blinq/README.md)

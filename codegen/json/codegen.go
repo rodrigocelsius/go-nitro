@@ -8,7 +8,7 @@ import (
 // runtimeImportPath is the import path of the runtime package used by
 // all generated code. It could be parameterized later (e.g. vendoring),
 // but for now it is fixed.
-const runtimeImportPath = "github.com/rodrigocelsius/go-nitro/json/runtime/v2"
+const runtimeImportPath = "github.com/rodrigocelsius/go-nitro/codegen/json/runtime/v3"
 
 // Generate produces the full Go source (including package declaration
 // and imports) for AppendJSON/ParseJSON of every struct in defs.

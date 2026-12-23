@@ -56,7 +56,7 @@ app := nitro.New(nitro.Config{Validator: v})
 Each `nitro.New()` already has its own validator. Prefer `Register` on the app instance (not the global) so rules do not leak across apps/tests.
 
 ```go
-validation.Register(app.Validator()) // see examples/v1/validation
+validation.Register(app.Validator()) // see examples/basics/validation
 ```
 
 `StrictUnknown` (default **true**): tag with an unregistered rule → `Rule: "unknown"`.
@@ -145,7 +145,7 @@ first, last := nitro.SplitName(name)
 code, err := nitro.RandomDigits(6)
 ```
 
-Example: `examples/v1/transform`.
+Example: `examples/basics/transform`.
 
 ## `same` alias
 
@@ -186,7 +186,7 @@ usecases/transform/               ← transform: tags (titlecase=pt, digits)
 domain/                           ← ValidationError; money/temporal/locale (format)
 ```
 
-Full example: [`examples/v1/validation`](../../examples/v1/validation/).
+Full example: [`examples/basics/validation`](../../examples/basics/validation/).
 
 ## Public API (`nitro`)
 
@@ -204,4 +204,4 @@ Struct metadata (`reflect.Type` → fields + tags) is cached in `sync.Map` (see 
 
 ## Internal package
 
-`github.com/rodrigocelsius/go-nitro/usecases/v2/validator` — engine. The `usecases.ValidateStruct` / `nitro.Validate` facade stays stable.
+`github.com/rodrigocelsius/go-nitro/core/v3/usecases/validator` — engine. The `usecases.ValidateStruct` / `nitro.Validate` facade stays stable.

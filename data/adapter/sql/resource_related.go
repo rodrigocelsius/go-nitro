@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	nitro "github.com/rodrigocelsius/go-nitro/pkg/v2"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	nitro "github.com/rodrigocelsius/go-nitro/v3"
 )
 
 // RecalcFunc mutates the parent and its children before every write that

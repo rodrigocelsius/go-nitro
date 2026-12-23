@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/adapters/otel/v2"
-	"github.com/rodrigocelsius/go-nitro/domain/v2"
+	"github.com/rodrigocelsius/go-nitro/adapters/otel/v3"
+	"github.com/rodrigocelsius/go-nitro/core/v3/domain"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/adapters/auth/oidc/v2"
-	"github.com/rodrigocelsius/go-nitro/ports/v2"
+	"github.com/rodrigocelsius/go-nitro/adapters/auth/oidc/v3"
+	"github.com/rodrigocelsius/go-nitro/core/v3/ports"
 )
 
 // Config holds Keycloak connection settings.

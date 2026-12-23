@@ -174,7 +174,7 @@ Para o máximo de performance de roteamento, use o compiled router (gerado por c
 package main
 
 import (
-    "github.com/rodrigocelsius/go-nitro/codegen/router/v2"
+    "github.com/rodrigocelsius/go-nitro/codegen/router/v3"
 )
 
 func main() {
@@ -207,7 +207,7 @@ app.Listen(":8080")
 ### OpenTelemetry
 
 ```go
-import "github.com/rodrigocelsius/go-nitro/adapters/otel/v2"
+import "github.com/rodrigocelsius/go-nitro/adapters/otel/v3"
 
 app.Use(otel.TracingMiddleware(tracer))
 app.Use(otel.MetricsMiddleware(meter))
@@ -216,7 +216,7 @@ app.Use(otel.MetricsMiddleware(meter))
 ### Logging estruturado
 
 ```go
-import "github.com/rodrigocelsius/go-nitro/adapters/log/v2"
+import "github.com/rodrigocelsius/go-nitro/adapters/log/v3"
 
 app.Use(log.LoggingMiddleware(logger))
 app.Use(log.RequestLogger())

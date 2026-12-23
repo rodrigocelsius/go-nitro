@@ -13,7 +13,7 @@ func TestGenerateRoutes_ProducesValidGoCode(t *testing.T) {
 		t.Fatalf("ParseRoutes failed: %v", err)
 	}
 
-	code, err := GenerateRoutes("routetestdata", "github.com/rodrigocelsius/go-nitro/v2", routes)
+	code, err := GenerateRoutes("routetestdata", "github.com/rodrigocelsius/go-nitro/v3", routes)
 	if err != nil {
 		t.Fatalf("GenerateRoutes failed: %v", err)
 	}

@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/field"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/cache"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql/dialect"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/provider/sql/postgres"
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/query"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/field"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/cache"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql/dialect"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/provider/sql/postgres"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/query"
 )
 
 func TestPhase10_QuoteIdent(t *testing.T) {

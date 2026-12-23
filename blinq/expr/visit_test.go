@@ -3,7 +3,7 @@ package expr_test
 import (
 	"testing"
 
-	"github.com/rodrigocelsius/go-nitro/blinq/v2/expr"
+	"github.com/rodrigocelsius/go-nitro/blinq/v3/expr"
 )
 
 func TestWalkPred(t *testing.T) {
