@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [3.0.0] - 2026-12-23
+## [3.0.0] - 2026-12-24
 
 Import paths change and duplicate names are gone; routes, JSON, tables and variables stay. `nitrogen upgrade` does the
 mechanical part. Guide: [`docs/guide/migration-v3.md`](docs/guide/migration-v3.md).
