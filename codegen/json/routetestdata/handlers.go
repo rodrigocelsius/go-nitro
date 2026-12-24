@@ -5,7 +5,7 @@ import "github.com/rodrigocelsius/go-nitro/v3"
 //nitro:route GET /users/:id
 func GetUser(c *nitro.Ctx, id int) error {
 	if id < 0 {
-		return c.Status(400).SendString("invalid id")
+		return c.Text("invalid id", 400)
 	}
 	return c.SendString("user-" + itoa(id))
 }
