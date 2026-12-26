@@ -25,7 +25,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) webhooks.Store) {
 	newEndpoint := func(t *testing.T, s webhooks.Store, tenant string, at time.Time) *webhooks.Endpoint {
 		t.Helper()
 		e := &webhooks.Endpoint{ID: id(), TenantID: tenant, URL: "https://example.com/h", Description: "d",
-			EventTypes: []string{"a.b", "c.d"}, Secret: "v1.sealed", Status: webhooks.EndpointActive, CreatedAt: at, UpdatedAt: at}
+			EventTypes: []string{"a.b", "c.d"}, Format: "f", Secret: "v1.sealed", Status: webhooks.EndpointActive, CreatedAt: at, UpdatedAt: at}
 		if err := s.CreateEndpoint(ctx, e); err != nil {
 			t.Fatal(err)
 		}
@@ -51,7 +51,7 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) webhooks.Store) {
 		newEndpoint(t, s, "t2", now)
 		got, err := s.EndpointByID(ctx, e1.ID)
 		if err != nil || got.URL != e1.URL || got.TenantID != "t1" || got.Secret != "v1.sealed" || len(got.EventTypes) != 2 ||
-			got.EventTypes[1] != "c.d" || got.Status != webhooks.EndpointActive || !got.CreatedAt.Equal(now) || got.FailingSince != nil {
+			got.EventTypes[1] != "c.d" || got.Format != "f" || got.Status != webhooks.EndpointActive || !got.CreatedAt.Equal(now) || got.FailingSince != nil {
 			t.Fatalf("EndpointByID = %+v, %v", got, err)
 		}
 		if _, err := s.EndpointByID(ctx, id()); !errors.Is(err, webhooks.ErrRecordNotFound) {
@@ -65,12 +65,12 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) webhooks.Store) {
 			t.Fatalf("Endpoints = %+v, %v", list, err)
 		}
 		until := now.Add(time.Hour)
-		got.URL, got.EventTypes, got.PrevSecret, got.PrevUntil, got.UpdatedAt = "https://example.org/x", nil, "v1.old", &until, now.Add(time.Minute) // #nosec G101 -- test data
+		got.URL, got.EventTypes, got.Format, got.PrevSecret, got.PrevUntil, got.UpdatedAt = "https://example.org/x", nil, "", "v1.old", &until, now.Add(time.Minute) // #nosec G101 -- test data
 		if err := s.UpdateEndpoint(ctx, got); err != nil {
 			t.Fatal(err)
 		}
 		got, _ = s.EndpointByID(ctx, e1.ID)
-		if got.URL != "https://example.org/x" || len(got.EventTypes) != 0 || got.PrevSecret != "v1.old" || got.PrevUntil == nil || !got.PrevUntil.Equal(until) {
+		if got.URL != "https://example.org/x" || len(got.EventTypes) != 0 || got.Format != "" || got.PrevSecret != "v1.old" || got.PrevUntil == nil || !got.PrevUntil.Equal(until) {
 			t.Fatalf("after update: %+v", got)
 		}
 		if err := s.UpdateEndpoint(ctx, &webhooks.Endpoint{ID: id()}); !errors.Is(err, webhooks.ErrRecordNotFound) {

@@ -18,6 +18,8 @@ type EndpointInput struct {
 	Description string
 	// EventTypes it receives; empty means every type.
 	EventTypes []string
+	// Format of the deliveries (WithFormat); empty: Standard Webhooks.
+	Format string
 }
 
 // EndpointPatch changes an endpoint; nil fields stay.
@@ -25,6 +27,7 @@ type EndpointPatch struct {
 	URL         *string
 	Description *string
 	EventTypes  *[]string
+	Format      *string
 }
 
 // NewEndpoint is a created endpoint and its signing secret, shown once.
@@ -92,9 +95,13 @@ func (w *Webhooks) CreateEndpoint(ctx context.Context, tenantID string, in Endpo
 	if err != nil {
 		return nil, err
 	}
+	format, err := w.checkFormat(in.Format)
+	if err != nil {
+		return nil, err
+	}
 	now := w.now().UTC()
 	secret := signature.NewSecret()
-	e := &Endpoint{ID: newID(), TenantID: tenantID, URL: u, Description: desc, EventTypes: types,
+	e := &Endpoint{ID: newID(), TenantID: tenantID, URL: u, Description: desc, EventTypes: types, Format: format,
 		Status: EndpointActive, CreatedAt: now, UpdatedAt: now}
 	e.Secret = w.seal.seal(secret, e.ID)
 	err = w.store.InTx(ctx, func(ctx context.Context) error {
@@ -155,6 +162,11 @@ func (w *Webhooks) UpdateEndpoint(ctx context.Context, tenantID, id string, p En
 		}
 		if p.EventTypes != nil {
 			if e.EventTypes, err = w.checkTypes(*p.EventTypes); err != nil {
+				return err
+			}
+		}
+		if p.Format != nil {
+			if e.Format, err = w.checkFormat(*p.Format); err != nil {
 				return err
 			}
 		}

@@ -155,12 +155,13 @@ func (w *Webhooks) hCreateEndpoint(c *nitro.Ctx, tenant string) error {
 	var in struct {
 		URL         string   `json:"url"`
 		Description string   `json:"description"`
+		Format      string   `json:"format"`
 		EventTypes  []string `json:"event_types"`
 	}
 	if err := bind(c, &in); err != nil {
 		return err
 	}
-	e, err := w.CreateEndpoint(c.Context(), tenant, EndpointInput{URL: in.URL, Description: in.Description, EventTypes: in.EventTypes})
+	e, err := w.CreateEndpoint(c.Context(), tenant, EndpointInput{URL: in.URL, Description: in.Description, EventTypes: in.EventTypes, Format: in.Format})
 	if err != nil {
 		return err
 	}
@@ -179,12 +180,13 @@ func (w *Webhooks) hUpdateEndpoint(c *nitro.Ctx, tenant string) error {
 	var in struct {
 		URL         *string   `json:"url"`
 		Description *string   `json:"description"`
+		Format      *string   `json:"format"`
 		EventTypes  *[]string `json:"event_types"`
 	}
 	if err := bind(c, &in); err != nil {
 		return err
 	}
-	e, err := w.UpdateEndpoint(c.Context(), tenant, param(c, "id"), EndpointPatch{URL: in.URL, Description: in.Description, EventTypes: in.EventTypes})
+	e, err := w.UpdateEndpoint(c.Context(), tenant, param(c, "id"), EndpointPatch{URL: in.URL, Description: in.Description, EventTypes: in.EventTypes, Format: in.Format})
 	if err != nil {
 		return err
 	}

@@ -24,6 +24,8 @@ type Endpoint struct {
 	Description string `json:"description"`
 	// EventTypes filters the messages it receives; empty means all.
 	EventTypes []string `json:"event_types"`
+	// Format is the shape of its deliveries (WithFormat); empty: Standard Webhooks.
+	Format string `json:"format,omitempty"`
 	// Secret and PrevSecret are sealed (AES-256-GCM); PrevSecret signs too
 	// until PrevUntil, after a rotation.
 	Secret     string         `json:"-"`

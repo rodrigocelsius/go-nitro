@@ -231,7 +231,10 @@ func (w *Webhooks) disable(ctx context.Context, e *Endpoint, reason string, now 
 
 // send makes one signed POST.
 func (w *Webhooks) send(ctx context.Context, e *Endpoint, m *Message, keys [][]byte, now time.Time) outcome {
-	body := envelope(m)
+	body, prefix, err := w.render(ctx, e, m)
+	if err != nil {
+		return outcome{err: err}
+	}
 	ctx, cancel := context.WithTimeout(ctx, w.cfg.Timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.URL, bytes.NewReader(body))
@@ -240,13 +243,17 @@ func (w *Webhooks) send(ctx context.Context, e *Endpoint, m *Message, keys [][]b
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", w.cfg.UserAgent)
-	req.Header.Set(signature.HeaderID, m.ID)
-	req.Header.Set(signature.HeaderTimestamp, strconv.FormatInt(now.Unix(), 10))
 	sigs := signature.SignatureHeader(keys, m.ID, now, body)
 	if w.edKey != nil {
 		sigs += " " + signature.SignEd25519(w.edKey, m.ID, now, body)
 	}
-	req.Header.Set(signature.HeaderSignature, sigs)
+	for name, v := range map[string]string{signature.HeaderID: m.ID,
+		signature.HeaderTimestamp: strconv.FormatInt(now.Unix(), 10), signature.HeaderSignature: sigs} {
+		req.Header.Set(name, v)
+		if prefix != "" {
+			req.Header.Set(prefix+strings.TrimPrefix(name, "webhook"), v)
+		}
+	}
 	start := time.Now()
 	resp, err := w.client.Do(req)
 	if err != nil {

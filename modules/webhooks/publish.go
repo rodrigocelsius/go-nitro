@@ -70,7 +70,7 @@ func (w *Webhooks) Publish(ctx context.Context, tenantID, eventType string, payl
 		}
 		var ds []*Delivery
 		for _, e := range eps {
-			if e.Status == EndpointActive && (o.only == e.ID || o.only == "" && e.Subscribed(eventType)) {
+			if e.Status == EndpointActive && (o.only == e.ID || o.only == "" && w.wants(e, eventType)) {
 				ds = append(ds, &Delivery{ID: newID(), MessageID: m.ID, EndpointID: e.ID, TenantID: tenantID,
 					Status: DeliveryPending, NextAt: now, CreatedAt: now, UpdatedAt: now})
 			}

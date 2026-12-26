@@ -97,6 +97,20 @@ assinatura).
 - **Circuit breaker.** Depois de `BreakerThreshold` falhas seguidas, as entregas do endpoint esperam
   `BreakerCooldown` em vez de se acumularem nele.
 
+### Outro formato para um endpoint
+
+Um receptor escrito para outro provedor pode manter o código: declare um formato, e o endpoint o escolhe pelo nome
+(`format` na API de gestão). A assinatura é a mesma do Standard Webhooks, sobre o corpo enviado.
+
+```go
+wh, _ := webhooks.New(cfg, webhooks.WithFormat("acme", webhooks.Format{
+    Body:         renderAcme,                                         // func(ctx, *webhooks.Message) ([]byte, error)
+    Events:       func(t string) bool { return acmeName(t) != "" },   // os outros não são enviados
+    HeaderPrefix: "svix",                                             // svix-id, svix-timestamp, svix-signature também
+}))
+wh.CreateEndpoint(ctx, tenant, webhooks.EndpointInput{URL: u, Format: "acme"})
+```
+
 ## API de gestão
 
 `wh.Mount(app, "/webhooks", opts...)` serve, só para o tenant de quem chama (ids de outro tenant respondem 404):

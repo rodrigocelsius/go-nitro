@@ -96,6 +96,20 @@ signing key).
 - **Circuit breaker.** After `BreakerThreshold` failures in a row an endpoint's deliveries wait
   `BreakerCooldown` instead of piling up on it.
 
+### Another shape for an endpoint
+
+A receiver written for another provider may keep its code: declare a format, and the endpoint chooses it by name
+(`format` in the management API). The signature is the same Standard Webhooks one, over the body that is sent.
+
+```go
+wh, _ := webhooks.New(cfg, webhooks.WithFormat("acme", webhooks.Format{
+    Body:         renderAcme,                                         // func(ctx, *webhooks.Message) ([]byte, error)
+    Events:       func(t string) bool { return acmeName(t) != "" },   // the others are not sent
+    HeaderPrefix: "svix",                                             // svix-id, svix-timestamp, svix-signature too
+}))
+wh.CreateEndpoint(ctx, tenant, webhooks.EndpointInput{URL: u, Format: "acme"})
+```
+
 ## Management API
 
 `wh.Mount(app, "/webhooks", opts...)` serves, for the caller's tenant only (another tenant's ids answer 404):

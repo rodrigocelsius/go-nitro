@@ -131,6 +131,7 @@ type endpointRow struct {
 	URL            string         `db:"url"`
 	Description    string         `db:"description"`
 	EventTypes     string         `db:"event_types"`
+	Format         string         `db:"format"`
 	Secret         string         `db:"secret"`
 	PrevSecret     string         `db:"prev_secret"`
 	PrevUntil      *time.Time     `db:"prev_until"`
@@ -143,7 +144,7 @@ type endpointRow struct {
 
 func rowOfEndpoint(e *webhooks.Endpoint) *endpointRow {
 	return &endpointRow{
-		ID: uid(e.ID), TenantID: e.TenantID, URL: e.URL, Description: e.Description, EventTypes: strings.Join(e.EventTypes, " "),
+		ID: uid(e.ID), TenantID: e.TenantID, URL: e.URL, Description: e.Description, EventTypes: strings.Join(e.EventTypes, " "), Format: e.Format,
 		Secret: e.Secret, PrevSecret: e.PrevSecret, PrevUntil: utcPtr(e.PrevUntil), Status: string(e.Status),
 		DisabledReason: e.DisabledReason, FailingSince: utcPtr(e.FailingSince), CreatedAt: utc(e.CreatedAt), UpdatedAt: utc(e.UpdatedAt),
 	}
@@ -151,22 +152,22 @@ func rowOfEndpoint(e *webhooks.Endpoint) *endpointRow {
 
 func (r *endpointRow) endpoint() *webhooks.Endpoint {
 	return &webhooks.Endpoint{
-		ID: r.ID.String(), TenantID: r.TenantID, URL: r.URL, Description: r.Description, EventTypes: splitTypes(r.EventTypes),
+		ID: r.ID.String(), TenantID: r.TenantID, URL: r.URL, Description: r.Description, EventTypes: splitTypes(r.EventTypes), Format: r.Format,
 		Secret: r.Secret, PrevSecret: r.PrevSecret, PrevUntil: utcPtr(r.PrevUntil), Status: webhooks.EndpointStatus(r.Status),
 		DisabledReason: r.DisabledReason, FailingSince: utcPtr(r.FailingSince), CreatedAt: utc(r.CreatedAt), UpdatedAt: utc(r.UpdatedAt),
 	}
 }
 
 type endpointCols struct {
-	ID, TenantID, URL, Description, EventTypes, Secret, PrevSecret, Status, DisabledReason field.Field[string]
-	PrevUntil, FailingSince                                                                field.Field[*time.Time]
-	CreatedAt, UpdatedAt                                                                   field.Field[time.Time]
+	ID, TenantID, URL, Description, EventTypes, Format, Secret, PrevSecret, Status, DisabledReason field.Field[string]
+	PrevUntil, FailingSince                                                                        field.Field[*time.Time]
+	CreatedAt, UpdatedAt                                                                           field.Field[time.Time]
 }
 
 func newEndpointCols(t string) endpointCols {
 	s := func(c string) field.Field[string] { return field.Col[string](t, c) }
 	return endpointCols{
-		ID: s("id"), TenantID: s("tenant_id"), URL: s("url"), Description: s("description"), EventTypes: s("event_types"),
+		ID: s("id"), TenantID: s("tenant_id"), URL: s("url"), Description: s("description"), EventTypes: s("event_types"), Format: s("format"),
 		Secret: s("secret"), PrevSecret: s("prev_secret"), Status: s("status"), DisabledReason: s("disabled_reason"),
 		PrevUntil: field.Col[*time.Time](t, "prev_until"), FailingSince: field.Col[*time.Time](t, "failing_since"),
 		CreatedAt: field.Col[time.Time](t, "created_at"), UpdatedAt: field.Col[time.Time](t, "updated_at"),
@@ -208,7 +209,7 @@ func (s *Store) UpdateEndpoint(ctx context.Context, e *webhooks.Endpoint) error 
 	}
 	r := rowOfEndpoint(e)
 	n, err := s.endpoints.UpdateWhere(ctx, s.endpoints.Query().Where(s.e.ID.Eq(e.ID)),
-		s.e.URL.Set(r.URL), s.e.Description.Set(r.Description), s.e.EventTypes.Set(r.EventTypes), s.e.Secret.Set(r.Secret),
+		s.e.URL.Set(r.URL), s.e.Description.Set(r.Description), s.e.EventTypes.Set(r.EventTypes), s.e.Format.Set(r.Format), s.e.Secret.Set(r.Secret),
 		s.e.PrevSecret.Set(r.PrevSecret), s.e.PrevUntil.Set(r.PrevUntil), s.e.Status.Set(r.Status),
 		s.e.DisabledReason.Set(r.DisabledReason), s.e.FailingSince.Set(r.FailingSince), s.e.UpdatedAt.Set(r.UpdatedAt))
 	if err != nil {

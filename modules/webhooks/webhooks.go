@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	crand "crypto/rand"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
@@ -34,6 +35,8 @@ type Webhooks struct {
 	breaker *breakers
 	wake    chan struct{}
 	urlOpts safehttp.Options
+	formats map[string]Format
+	optErr  error
 
 	runMu   sync.Mutex
 	running bool
@@ -76,7 +79,7 @@ func New(cfg Config, opts ...Option) (*Webhooks, error) {
 	for _, o := range opts {
 		o(w)
 	}
-	if err := w.catalog.Err(); err != nil {
+	if err := errors.Join(w.optErr, w.catalog.Err()); err != nil {
 		return nil, err
 	}
 	if w.store == nil {
