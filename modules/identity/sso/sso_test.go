@@ -246,6 +246,10 @@ func TestSignInFlow(t *testing.T) {
 	start := "/sso/start?org=" + orgID + "&mode=token&redirect=/cb&code_challenge=" + base64.RawURLEncoding.EncodeToString(sum[:])
 	loc, _ = e.signIn(t, start, orgID, e.answer(orgID, "a7", "bob@acme.test"))
 	frag, _ := url.ParseQuery(loc.Fragment)
+	// The HTTP route is there without any OAuth provider (no code: 4xx, not 404).
+	if r := e.web.Do("POST", "/auth/oauth/exchange", map[string]string{"login_code": "x", "code_verifier": verifier}); r.Status == 404 || r.Status < 400 {
+		t.Fatalf("exchange route = %d", r.Status)
+	}
 	cr, err := e.k.ID.ExchangeOAuthCode(ctx, frag.Get("login_code"), verifier, identity.Meta{})
 	if err != nil || !slices.Equal(cr.Session.AMR, []string{identity.AMRSSO}) {
 		t.Fatalf("exchange = %+v, %v (%s)", cr, err, loc)

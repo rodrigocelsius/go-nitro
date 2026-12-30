@@ -22,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Webhooks: `WithFormat` declares another shape for deliveries (body, events and header prefix), and an endpoint
   chooses it with `Format`, for receivers written for another provider. Migration `00002_endpoint_format`.
 
+### Fixed
+
+- identity: `POST /oauth/exchange` exists without OAuth providers, so token-mode single sign-on can finish.
+
 ## [3.0.0] - 2026-12-24
 
 Import paths change and duplicate names are gone; routes, JSON, tables and variables stay. `nitrogen upgrade` does the

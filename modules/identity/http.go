@@ -51,11 +51,12 @@ func (id *Identity) Mount(app *nitro.App, prefix string) {
 		g.Post("/login/email", id.handle(id.hLoginEmail), pub)
 		g.Post("/login/email/verify", id.handle(id.hLoginEmailVerify), pub)
 	}
+	// Also without OAuth providers: single sign-on (identity/sso) ends in it.
+	g.Post("/oauth/exchange", id.handle(id.hOAuthExchange), pub)
 	if len(id.oauth) > 0 {
 		g.Get("/oauth/:provider", id.handle(id.hOAuthStart), pub)
 		g.Get("/oauth/:provider/callback", id.handle(id.hOAuthCallback), pub)
 		g.Post("/oauth/:provider/callback", id.handle(id.hOAuthCallback), pub) // form_post (Apple)
-		g.Post("/oauth/exchange", id.handle(id.hOAuthExchange), pub)
 		g.Post("/oauth/:provider/link", id.handle(id.hOAuthLink), auth)
 		g.Get("/identities", id.handle(id.hIdentities), auth)
 		g.Delete("/identities/:id", id.handle(id.hUnlinkIdentity), auth)
