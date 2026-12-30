@@ -161,7 +161,7 @@ func TestRaceEmailLinks(t *testing.T) {
 // never leave the organization without one.
 func TestRaceLastOwner(t *testing.T) {
 	eachSQL(t, func(t *testing.T, store identity.Store) {
-		az := authz.MustNew(authz.Define(identity.OrgResources()...), authz.Roles{"owner": {"*"}})
+		az := authz.MustNew(authz.Define(identity.OrgResources()...), authz.Roles{"owner": {"*"}, "viewer": {}})
 		k := identitytest.New(t, identity.Config{SkipEmailVerification: true}, identity.WithStore(store), identity.WithAuthorizer(az),
 			identity.WithOrganizations("owner"))
 		m := identity.Meta{}
@@ -212,6 +212,18 @@ func TestRaceLastOwner(t *testing.T) {
 			// Back to two owners for the next round.
 			for _, id := range []string{a.ID, b.ID} {
 				_ = k.ID.AssignRole(ctx, id, "owner", org.ID)
+			}
+			// The same through SetMemberRoleFor.
+			wg.Go(func() { _ = k.ID.SetMemberRoleFor(ctx, org.ID, a.ID, "viewer", m) })
+			wg.Go(func() { _ = k.ID.SetMemberRoleFor(ctx, org.ID, b.ID, "viewer", m) })
+			wg.Wait()
+			ra, _ = store.RolesOf(ctx, a.ID, org.ID)
+			rb, _ = store.RolesOf(ctx, b.ID, org.ID)
+			if !slices.Contains(ra, "owner") && !slices.Contains(rb, "owner") {
+				t.Fatalf("no owner left after SetMemberRoleFor: ana %v, bia %v", ra, rb)
+			}
+			for _, id := range []string{a.ID, b.ID} {
+				_ = k.ID.SetMemberRoleFor(ctx, org.ID, id, "owner", m)
 			}
 		}
 	})

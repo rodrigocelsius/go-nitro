@@ -268,6 +268,34 @@ func (id *Identity) LookupOrg(ctx context.Context, idOrSlug string) (*Organizati
 	return o, nil
 }
 
+// MaxListOrgs is the largest page of ListOrgs.
+const MaxListOrgs = 200
+
+// ListOrgs lists every live organization, oldest first, without checking the
+// caller: for a platform administrator's console. after is the id of the last
+// organization of the previous page ("" = the first page); limit is 1 to
+// MaxListOrgs. It needs a store with OrgLister (memory and sqlstore have it).
+func (id *Identity) ListOrgs(ctx context.Context, after string, limit int) ([]*Organization, error) {
+	if err := id.orgsOn(); err != nil {
+		return nil, err
+	}
+	l, ok := id.store.(OrgLister)
+	if !ok {
+		return nil, internal(errors.New("identity: the store does not implement OrgLister"))
+	}
+	if limit < 1 || limit > MaxListOrgs {
+		limit = MaxListOrgs
+	}
+	list, err := l.ListOrgs(ctx, after, limit)
+	if err != nil {
+		return nil, internal(err)
+	}
+	if list == nil {
+		list = []*Organization{}
+	}
+	return list, nil
+}
+
 // DeleteOrg deletes an organization (orgs.manage, sudo). Its members lose
 // their roles there at once and its API keys and invitations stop
 // working; an owner may restore it within Config.OrgRestoreWindow

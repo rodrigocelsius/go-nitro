@@ -456,6 +456,63 @@ func (id *Identity) RemoveMemberFor(ctx context.Context, orgID, accountID, by st
 	return id.removeMember(ctx, orgID, accountID, roles, by, "", m)
 }
 
+// SetMemberRoleFor makes role the only role of a member in the organization,
+// on the application's authority (no permission, sudo or role-coverage
+// check; see InviteFor). The change is one step: the last owner keeps the
+// owner role (ErrLastOwner), also under concurrent changes. ErrNotFound when
+// the account is not a member: new members come through an invitation.
+func (id *Identity) SetMemberRoleFor(ctx context.Context, orgID, accountID, role string, m Meta) error {
+	if err := id.orgsOn(); err != nil {
+		return err
+	}
+	if _, err := id.liveOrg(ctx, orgID); err != nil {
+		return err
+	}
+	if err := id.checkRole(role, orgID); err != nil {
+		return err
+	}
+	err := id.withOrgLocked(ctx, orgID, func(ctx context.Context) error {
+		rows, err := id.store.TenantRoles(ctx, orgID)
+		if err != nil {
+			return err
+		}
+		var have []string
+		owners := 0
+		for _, r := range rows {
+			if r.Role == id.orgs.owner {
+				owners++
+			}
+			if r.AccountID == accountID {
+				have = append(have, r.Role)
+			}
+		}
+		if len(have) == 0 {
+			return ErrNotFound
+		}
+		if role != id.orgs.owner && owners == 1 && slices.Contains(have, id.orgs.owner) {
+			return ErrLastOwner
+		}
+		if !slices.Contains(have, role) {
+			if err := id.store.AssignRole(ctx, accountID, role, orgID); err != nil {
+				return err
+			}
+			id.emit(ctx, Event{Type: EventRoleAssigned, AccountID: accountID, IP: m.IP, UserAgent: m.UserAgent, TenantID: orgID, Reason: role})
+		}
+		for _, r := range have {
+			if r == role {
+				continue
+			}
+			if err := id.store.UnassignRole(ctx, accountID, r, orgID); err != nil {
+				return err
+			}
+			id.emit(ctx, Event{Type: EventRoleUnassigned, AccountID: accountID, IP: m.IP, UserAgent: m.UserAgent, TenantID: orgID, Reason: r})
+		}
+		return nil
+	})
+	id.azCache.forget(accountID)
+	return internal(err)
+}
+
 func (id *Identity) removeMember(ctx context.Context, orgID, accountID string, roles []string, by, sessionID string, m Meta) error {
 	err := id.withOrgLocked(ctx, orgID, func(ctx context.Context) error {
 		if slices.Contains(roles, id.orgs.owner) {

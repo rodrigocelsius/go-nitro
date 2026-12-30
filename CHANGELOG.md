@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- identity: `SetMemberRoleFor` makes a role the only role of a member on the application's authority, in one step that
+  keeps the last owner, completing `InviteFor` / `RevokeInvitationFor` / `RemoveMemberFor`.
+- identity: `ListOrgs` pages through every live organization for a platform administrator's console, through the optional
+  `OrgLister` store extension (memory and sqlstore have it).
 - Webhooks: `WithFormat` declares another shape for deliveries (body, events and header prefix), and an endpoint
   chooses it with `Format`, for receivers written for another provider. Migration `00002_endpoint_format`.
 

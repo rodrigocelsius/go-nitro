@@ -161,3 +161,12 @@ type TenantSessionStore interface {
 	// is tenantID (only accountID's when it is not empty) and returns their ids.
 	RevokeTenantSessions(ctx context.Context, tenantID, accountID, reason string, now time.Time) ([]string, error)
 }
+
+// OrgLister is an optional Store extension for Identity.ListOrgs.
+// MemoryStore and sqlstore implement it.
+type OrgLister interface {
+	// ListOrgs lists organizations that are not deleted, by CreatedAt then
+	// id, after the organization with id after ("" = from the first; an
+	// unknown id gives an empty page), at most limit.
+	ListOrgs(ctx context.Context, after string, limit int) ([]*Organization, error)
+}

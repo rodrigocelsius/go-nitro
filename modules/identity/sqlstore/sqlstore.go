@@ -1070,7 +1070,7 @@ type orgRow struct {
 
 type orgCols struct {
 	ID, Name, Slug, DeletedBy, DeletedRoles field.Field[string]
-	UpdatedAt                               field.Field[time.Time]
+	CreatedAt, UpdatedAt                    field.Field[time.Time]
 	DeletedAt                               field.Field[*time.Time]
 }
 
@@ -1078,7 +1078,7 @@ func newOrgCols(t string) orgCols {
 	return orgCols{
 		ID: field.Col[string](t, "id"), Name: field.Col[string](t, "name"), Slug: field.Col[string](t, "slug"),
 		DeletedBy: field.Col[string](t, "removed_by"), DeletedRoles: field.Col[string](t, "removed_roles"),
-		UpdatedAt: field.Col[time.Time](t, "updated_at"), DeletedAt: field.Col[*time.Time](t, "removed_at"),
+		CreatedAt: field.Col[time.Time](t, "created_at"), UpdatedAt: field.Col[time.Time](t, "updated_at"), DeletedAt: field.Col[*time.Time](t, "removed_at"),
 	}
 }
 
@@ -1165,6 +1165,34 @@ func (s *Store) DeletedOrgs(ctx context.Context, after, before time.Time, limit 
 	a, b := utc(after), utc(before)
 	q := s.orgs.Query().Where(s.o.DeletedAt.IsNotNull()).Where(s.o.DeletedAt.Gte(&a)).Where(s.o.DeletedAt.Lt(&b)).
 		OrderBy(s.o.DeletedAt.OrderAsc(), s.o.ID.OrderAsc())
+	if limit > 0 {
+		q = q.Take(limit)
+	}
+	rows, err := s.orgs.Find(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*identity.Organization, 0, len(rows))
+	for i := range rows {
+		out = append(out, rows[i].org())
+	}
+	return out, nil
+}
+
+// ListOrgs implements identity.OrgLister.
+func (s *Store) ListOrgs(ctx context.Context, after string, limit int) ([]*identity.Organization, error) {
+	q := s.orgs.Query().Where(s.o.DeletedAt.IsNull()).OrderBy(s.o.CreatedAt.OrderAsc(), s.o.ID.OrderAsc())
+	if after != "" {
+		from, err := s.OrgByID(ctx, after)
+		if errors.Is(err, identity.ErrRecordNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		at := utc(from.CreatedAt)
+		q = q.Where(s.o.CreatedAt.Gt(at).Or(s.o.CreatedAt.Eq(at).And(s.o.ID.Gt(from.ID))))
+	}
 	if limit > 0 {
 		q = q.Take(limit)
 	}

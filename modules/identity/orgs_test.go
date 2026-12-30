@@ -726,6 +726,26 @@ func TestMembershipOnAppAuthority(t *testing.T) {
 	if _, err := k.ID.InviteFor(ctx, o.ID, ana.AccountID, identity.InviteInput{Email: "bia@example.com", Role: "member"}, meta()); !errors.Is(err, identity.ErrAlreadyMember) {
 		t.Fatalf("member invited again: %v", err)
 	}
+	if err := k.ID.SetMemberRoleFor(ctx, o.ID, ana.AccountID, "admin", meta()); !errors.Is(err, identity.ErrLastOwner) {
+		t.Fatalf("last owner demoted: %v", err)
+	}
+	if err := k.ID.SetMemberRoleFor(ctx, o.ID, bia.AccountID, "ghost", meta()); err == nil {
+		t.Fatal("an unknown role was assigned")
+	}
+	if err := k.ID.SetMemberRoleFor(ctx, o.ID, "00000000-0000-7000-8000-000000000000", "member", meta()); !errors.Is(err, identity.ErrNotFound) {
+		t.Fatalf("role of a non-member: %v", err)
+	}
+	for _, role := range []string{"member", "member", "admin"} {
+		if err := k.ID.SetMemberRoleFor(ctx, o.ID, bia.AccountID, role, meta()); err != nil {
+			t.Fatal(err)
+		}
+		if roles, _ := k.ID.RolesOf(ctx, bia.AccountID, o.ID); len(roles) != 1 || roles[0] != role {
+			t.Fatalf("roles after SetMemberRoleFor(%s): %v", role, roles)
+		}
+	}
+	if list, err := k.ID.ListOrgs(ctx, "", 0); err != nil || len(list) != 1 || list[0].ID != o.ID {
+		t.Fatalf("ListOrgs = %v %v", list, err)
+	}
 	if err := k.ID.RemoveMemberFor(ctx, o.ID, ana.AccountID, bia.AccountID, meta()); !errors.Is(err, identity.ErrLastOwner) {
 		t.Fatalf("last owner removed: %v", err)
 	}

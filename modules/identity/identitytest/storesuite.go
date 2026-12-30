@@ -792,6 +792,59 @@ func StoreSuite(t *testing.T, newStore func(t *testing.T) identity.Store) {
 		}
 	})
 
+	t.Run("ListOrgs", func(t *testing.T) {
+		s := newStore(t)
+		l, ok := s.(identity.OrgLister)
+		if !ok {
+			t.Skip("the store does not implement OrgLister")
+		}
+		var ids []string
+		for i := range 4 {
+			// Two share a creation time: the id breaks the tie.
+			at := now.Add(time.Duration(i/2) * time.Minute)
+			o := &identity.Organization{ID: nitrouuid.NewString(), Name: "Org", CreatedAt: at, UpdatedAt: at}
+			if err := s.CreateOrg(ctx, o); err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, o.ID)
+		}
+		slices.Sort(ids[:2])
+		slices.Sort(ids[2:])
+		page := func(after string, limit int) []string {
+			t.Helper()
+			list, err := l.ListOrgs(ctx, after, limit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []string
+			for _, o := range list {
+				out = append(out, o.ID)
+			}
+			return out
+		}
+		if got := page("", 3); !slices.Equal(got, ids[:3]) {
+			t.Fatalf("first page = %v, want %v", got, ids[:3])
+		}
+		if got := page(ids[0], 2); !slices.Equal(got, ids[1:3]) {
+			t.Fatalf("second page = %v, want %v", got, ids[1:3])
+		}
+		if got := page(nitrouuid.NewString(), 10); len(got) != 0 {
+			t.Fatalf("unknown cursor = %v", got)
+		}
+		del := now.Add(time.Hour)
+		gone, err := s.OrgByID(ctx, ids[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		gone.DeletedAt = &del
+		if err := s.UpdateOrg(ctx, gone); err != nil {
+			t.Fatal(err)
+		}
+		if got := page("", 10); !slices.Equal(got, []string{ids[0], ids[2], ids[3]}) {
+			t.Fatalf("deleted organizations are listed: %v", got)
+		}
+	})
+
 	t.Run("Invitations", func(t *testing.T) {
 		s := newStore(t)
 		a := newAccount(t, s, "ana@example.com")

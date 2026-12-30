@@ -830,6 +830,35 @@ func (m *MemoryStore) DeletedOrgs(_ context.Context, after, before time.Time, li
 	return out, nil
 }
 
+// ListOrgs implements OrgLister.
+func (m *MemoryStore) ListOrgs(_ context.Context, after string, limit int) ([]*Organization, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	byAge := func(a, b *Organization) int {
+		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	}
+	var from *Organization
+	if after != "" {
+		if from = m.orgs[after]; from == nil {
+			return nil, nil
+		}
+	}
+	var out []*Organization
+	for _, o := range m.orgs {
+		if o.DeletedAt == nil && (from == nil || byAge(o, from) > 0) {
+			out = append(out, o.clone())
+		}
+	}
+	slices.SortFunc(out, byAge)
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
 func (m *MemoryStore) PurgeOrg(ctx context.Context, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
