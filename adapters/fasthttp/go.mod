@@ -14,7 +14,7 @@ require (
 	github.com/rodrigocelsius/go-nitro/adapters/ratelimit/v3 v3.0.0
 	github.com/rodrigocelsius/go-nitro/codegen/openapi/v3 v3.0.0
 	github.com/rodrigocelsius/go-nitro/core/v3 v3.0.0
-	github.com/valyala/fasthttp v1.84.0
+	github.com/valyala/fasthttp v1.85.0
 	golang.org/x/crypto v0.62.0
 )
 
