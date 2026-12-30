@@ -8,7 +8,7 @@
 package saml
 
 import (
-	"crypto/x509"
+	"encoding/pem"
 	"encoding/xml"
 	"strings"
 	"time"
@@ -30,9 +30,66 @@ const maxResponse = 256 << 10
 type Protocol struct {
 	// Clock is for tests (nil: the real clock).
 	Clock *dsig.Clock
+	// EmailOptional accepts assertions without an e-mail (for callers that
+	// read it from an attribute of their own choice).
+	EmailOptional bool
 }
 
-var _ sso.Protocol = Protocol{}
+var (
+	_ sso.Protocol       = Protocol{}
+	_ sso.MetadataParser = Protocol{}
+)
+
+// maxMetadata bounds a provider's metadata document.
+const maxMetadata = 1 << 20
+
+func badMetadata(msg string) error {
+	return &sso.Error{Status: sso.ErrInvalid.Status, Code: sso.ErrInvalid.Code, Msg: "metadata: " + msg}
+}
+
+// ParseMetadata reads the entity id, the HTTP-Redirect sign-in URL and the
+// signing certificates of an identity provider's metadata. The document's
+// own signature is not checked: get it from the provider over https.
+func (p Protocol) ParseMetadata(document []byte) (*sso.ProviderMetadata, error) {
+	if len(document) > maxMetadata {
+		return nil, badMetadata("the document is too large")
+	}
+	var m types.EntityDescriptor
+	if err := xml.Unmarshal(document, &m); err != nil {
+		return nil, badMetadata("not an EntityDescriptor document")
+	}
+	if m.EntityID == "" || m.IDPSSODescriptor == nil {
+		return nil, badMetadata("it does not describe an identity provider")
+	}
+	out := &sso.ProviderMetadata{EntityID: strings.TrimSpace(m.EntityID)}
+	for _, s := range m.IDPSSODescriptor.SingleSignOnServices {
+		if s.Binding == saml2.BindingHttpRedirect {
+			out.SSOURL = strings.TrimSpace(s.Location)
+			break
+		}
+	}
+	if out.SSOURL == "" {
+		return nil, badMetadata("it has no sign-in URL with the HTTP-Redirect binding")
+	}
+	var pems strings.Builder
+	for _, k := range m.IDPSSODescriptor.KeyDescriptors {
+		if k.Use == "encryption" {
+			continue
+		}
+		for _, c := range k.KeyInfo.X509Data.X509Certificates {
+			cert, err := sso.ParseCertificate(c.Data)
+			if err != nil {
+				return nil, err
+			}
+			_ = pem.Encode(&pems, &pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw})
+		}
+	}
+	if pems.Len() == 0 {
+		return nil, badMetadata("it has no signing certificate")
+	}
+	out.Certificate = strings.TrimSpace(pems.String())
+	return out, nil
+}
 
 func (p Protocol) sp(c *sso.Connection, sp sso.ServiceProvider) (*saml2.SAMLServiceProvider, error) {
 	out := &saml2.SAMLServiceProvider{
@@ -49,13 +106,13 @@ func (p Protocol) sp(c *sso.Connection, sp sso.ServiceProvider) (*saml2.SAMLServ
 	if c == nil {
 		return out, nil
 	}
-	cert, err := sso.ParseCertificate(c.IdPCertificate)
+	certs, err := sso.ParseCertificates(c.IdPCertificate)
 	if err != nil {
 		return nil, err
 	}
 	out.IdentityProviderSSOURL = c.IdPSSOURL
 	out.IdentityProviderIssuer = c.IdPEntityID
-	out.IDPCertificateStore = &dsig.MemoryX509CertificateStore{Roots: []*x509.Certificate{cert}}
+	out.IDPCertificateStore = &dsig.MemoryX509CertificateStore{Roots: certs}
 	return out, nil
 }
 
@@ -89,20 +146,23 @@ func (p Protocol) Assertion(c *sso.Connection, sp sso.ServiceProvider, encoded s
 	if len(info.Assertions) == 0 || info.Assertions[0].ID == "" {
 		return nil, sso.Rejected("no assertion id")
 	}
-	attrs := map[string]string{}
+	attrs, all := map[string]string{}, map[string][]string{}
 	for name, a := range info.Values {
-		if len(a.Values) > 0 {
-			attrs[name] = a.Values[0].Value
+		for i, v := range a.Values {
+			if i == 0 {
+				attrs[name] = v.Value
+			}
+			all[name] = append(all[name], v.Value)
 		}
 	}
-	out := &sso.Assertion{ID: info.Assertions[0].ID, Subject: info.NameID, Email: sso.EmailFrom(info.NameID, attrs), Name: sso.NameFrom(attrs)}
+	out := &sso.Assertion{ID: info.Assertions[0].ID, Subject: info.NameID, Email: sso.EmailFrom(info.NameID, attrs), Name: sso.NameFrom(attrs), Attributes: all}
 	out.Expires = s.Clock.Now().Add(maxAge)
 	if cond := info.Assertions[0].Conditions; cond != nil && cond.NotOnOrAfter != "" {
 		if t, err := time.Parse(time.RFC3339, cond.NotOnOrAfter); err == nil {
 			out.Expires = t
 		}
 	}
-	if out.Email == "" {
+	if out.Email == "" && !p.EmailOptional {
 		return nil, sso.Rejected("the assertion carries no e-mail")
 	}
 	return out, nil

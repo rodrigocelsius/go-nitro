@@ -132,3 +132,60 @@ func TestSignInRequestsAndMetadata(t *testing.T) {
 		t.Fatalf("%s %v", m, err)
 	}
 }
+
+func TestProviderMetadata(t *testing.T) {
+	cert := func() (dsig.X509KeyStore, string) {
+		ks := dsig.RandomKeyStoreForTest()
+		_, der, _ := ks.GetKeyPair()
+		return ks, base64.StdEncoding.EncodeToString(der)
+	}
+	oldKey, oldCert := cert()
+	newKey, newCert := cert()
+	_, encCert := cert()
+	key := func(use, c string) string {
+		return `<KeyDescriptor use="` + use + `"><ds:KeyInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:X509Data><ds:X509Certificate>` + c + `</ds:X509Certificate></ds:X509Data></ds:KeyInfo></KeyDescriptor>`
+	}
+	doc := func(keys, services string) []byte {
+		return []byte(`<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="` + idp + `"><IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">` + keys + services + `</IDPSSODescriptor></EntityDescriptor>`)
+	}
+	redirect := `<SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="https://idp.example/post"/><SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://idp.example/sso"/>`
+
+	m, err := Protocol{}.ParseMetadata(doc(key("signing", oldCert)+key("encryption", encCert)+key("signing", newCert), redirect))
+	if err != nil || m.EntityID != idp || m.SSOURL != "https://idp.example/sso" || strings.Count(m.Certificate, "BEGIN CERTIFICATE") != 2 {
+		t.Fatalf("%+v %v", m, err)
+	}
+	// While the provider rotates, answers signed with either key are good.
+	c := &sso.Connection{OrgID: "o1", IdPEntityID: m.EntityID, IdPSSOURL: m.SSOURL, IdPCertificate: m.Certificate}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(5 * time.Minute)
+	for name, ks := range map[string]dsig.X509KeyStore{"old": oldKey, "new": newKey} {
+		if _, err := (Protocol{}).Assertion(c, sp, response(t, ks, idp, entityID, "ana@acme.com", later)); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := (Protocol{}).Assertion(c, sp, response(t, dsig.RandomKeyStoreForTest(), idp, entityID, "ana@acme.com", later)); !errors.Is(err, sso.ErrRejected) {
+		t.Errorf("another key: %v", err)
+	}
+	for name, d := range map[string][]byte{
+		"no certificate": doc(key("encryption", encCert), redirect),
+		"no redirect":    doc(key("signing", oldCert), ""),
+		"not xml":        []byte("https://idp.example/metadata"),
+		"a service":      []byte(`<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="x"><SPSSODescriptor/></EntityDescriptor>`),
+	} {
+		if _, err := (Protocol{}).ParseMetadata(d); !errors.Is(err, sso.ErrInvalid) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestAttributesAndOptionalEmail(t *testing.T) {
+	ks := dsig.RandomKeyStoreForTest()
+	c := connection(t, ks)
+	r := response(t, ks, idp, entityID, "00u1", time.Now().Add(time.Minute))
+	got, err := Protocol{EmailOptional: true}.Assertion(c, sp, r)
+	if err != nil || got.Subject != "00u1" || got.Email != "" || len(got.Attributes["displayName"]) != 1 || got.Attributes["displayName"][0] != "Ana Lima" {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
