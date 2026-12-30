@@ -3,7 +3,7 @@ module github.com/rodrigocelsius/go-nitro/data/adapter/pgx/v3
 go 1.27.0
 
 require (
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/rodrigocelsius/go-nitro/adapters/otel/v3 v3.0.0
 	github.com/rodrigocelsius/go-nitro/blinq/v3 v3.0.0
 	github.com/rodrigocelsius/go-nitro/core/v3 v3.0.0
@@ -19,7 +19,7 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
-	github.com/jackc/puddle/v2 v2.2.3 // indirect
+	github.com/jackc/puddle/v2 v2.2.4 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/molecule-man/go-brrr v1.3.2-0.20261101111244-7f3bd1ff320b // indirect
 	github.com/nats-io/nats.go v1.56.0 // indirect
@@ -42,7 +42,7 @@ require (
 	github.com/rodrigocelsius/go-nitro/codegen/openapi/v3 v3.0.0 // indirect
 	github.com/segmentio/kafka-go v0.4.51 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
-	github.com/valyala/fasthttp v1.84.0 // indirect
+	github.com/valyala/fasthttp v1.85.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
 	go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.48.0 // indirect
