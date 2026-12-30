@@ -391,8 +391,9 @@ svc.Mount(app, "/sso")                      // discover, start, metadata, acs
 
 - **Setup** (`orgs.manage`; sudo and the default role grantable to change it): the provider's entity id, https sign-in
   URL and certificate, the e-mail domains and the default role; the response says what to set at the provider
-  (entity id, ACS URL, metadata URL). Each domain is proved by a TXT record `_<prefix>-sso.<domain>` =
-  `<prefix>-sso=<token>` (`POST …/sso/verify`); one organization holds a domain verified.
+  (entity id, ACS URL, metadata URL). `idp_metadata` (the provider's XML) replaces the three `idp_*` fields;
+  `idp_certificate` takes several PEM blocks while the provider rotates its key. Each domain is proved by a TXT record
+  `_<prefix>-sso.<domain>` = `<prefix>-sso=<token>` (`POST …/sso/verify`); one organization holds a domain verified.
 - **Sign-in:** the login page asks `POST /sso/discover {email}`, then sends the browser to
   `GET /sso/start?email=` (or `?org=`), with identity's `redirect`, `mode=token&code_challenge=` and `remember`. The
   provider posts its answer to `/sso/:org/acs`: signature, issuer, audience, recipient and time are checked, the

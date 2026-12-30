@@ -27,7 +27,8 @@ const MaxDomains = 20
 type Connection struct {
 	OrgID string `json:"org_id"`
 	// IdPEntityID is the issuer of the provider's answers; IdPSSOURL where
-	// sign-ins start; IdPCertificate the PEM of the certificate that signs.
+	// sign-ins start; IdPCertificate the PEM of the certificate that signs
+	// (several, one after the other, while the provider rotates it).
 	IdPEntityID    string `json:"idp_entity_id"`
 	IdPSSOURL      string `json:"idp_sso_url"`
 	IdPCertificate string `json:"idp_certificate"`
@@ -86,6 +87,8 @@ type Assertion struct {
 	Subject string
 	Email   string
 	Name    string
+	// Attributes are the values of each attribute, by its name.
+	Attributes map[string][]string
 	// Expires bounds how long the ID must be remembered.
 	Expires time.Time
 }
@@ -99,6 +102,20 @@ type Protocol interface {
 	Assertion(c *Connection, sp ServiceProvider, encoded string) (*Assertion, error)
 	// Metadata is the service provider's metadata document.
 	Metadata(sp ServiceProvider) ([]byte, error)
+}
+
+// ProviderMetadata is what a provider's metadata document says of it.
+type ProviderMetadata struct {
+	EntityID string `json:"entity_id"`
+	SSOURL   string `json:"sso_url"`
+	// Certificate is the PEM of its signing certificates.
+	Certificate string `json:"certificate"`
+}
+
+// MetadataParser is a Protocol that reads providers' metadata documents,
+// so administrators paste one instead of three fields.
+type MetadataParser interface {
+	ParseMetadata(document []byte) (*ProviderMetadata, error)
 }
 
 // Error is an SSO failure; it renders as identity's {error, code}.
@@ -182,31 +199,50 @@ func (c *Connection) Validate() error {
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || len(c.IdPSSOURL) > 2048 {
 		return invalid("idp_sso_url must be an https URL")
 	}
-	if _, err := ParseCertificate(c.IdPCertificate); err != nil {
+	if _, err := ParseCertificates(c.IdPCertificate); err != nil {
 		return err
 	}
 	return nil
 }
 
 // ParseCertificate reads the provider's PEM (or bare base64, as metadata
-// has it) certificate.
+// has it) certificate; the first when there are several.
 func ParseCertificate(s string) (*x509.Certificate, error) {
+	cs, err := ParseCertificates(s)
+	if err != nil {
+		return nil, err
+	}
+	return cs[0], nil
+}
+
+// ParseCertificates reads every certificate of s: PEM blocks one after the
+// other, or one bare base64. There is at least one when err is nil.
+func ParseCertificates(s string) ([]*x509.Certificate, error) {
 	s = strings.TrimSpace(s)
-	if len(s) > 16<<10 {
+	if len(s) > 32<<10 {
 		return nil, invalid("idp_certificate is too large")
 	}
 	if !strings.Contains(s, "-----BEGIN") {
 		s = "-----BEGIN CERTIFICATE-----\n" + s + "\n-----END CERTIFICATE-----"
 	}
-	b, _ := pem.Decode([]byte(s))
-	if b == nil || b.Type != "CERTIFICATE" {
-		return nil, invalid("idp_certificate is not a PEM certificate")
+	var out []*x509.Certificate
+	for rest := []byte(s); ; {
+		var b *pem.Block
+		if b, rest = pem.Decode(rest); b == nil {
+			if len(out) == 0 || strings.TrimSpace(string(rest)) != "" {
+				return nil, invalid("idp_certificate is not a PEM certificate")
+			}
+			return out, nil
+		}
+		if b.Type != "CERTIFICATE" {
+			return nil, invalid("idp_certificate is not a PEM certificate")
+		}
+		c, err := x509.ParseCertificate(b.Bytes)
+		if err != nil {
+			return nil, invalid("idp_certificate: %v", err)
+		}
+		out = append(out, c)
 	}
-	c, err := x509.ParseCertificate(b.Bytes)
-	if err != nil {
-		return nil, invalid("idp_certificate: %v", err)
-	}
-	return c, nil
 }
 
 // DomainOf is the domain of an e-mail address ("" when it has none).

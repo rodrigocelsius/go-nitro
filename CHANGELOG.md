@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - identity: `Config.PreviousSecrets` (`IDENTITY_PREVIOUS_SECRETS`) rotates the master secret without signing anyone out
   or losing second factors; `VerifierConfig.PreviousSecrets` does the same for other services, and `ResealMFA` re-encrypts
   an account's TOTP secret under the current one.
+- identity/sso, identity/saml: a connection can be set from the provider's metadata document (`idp_metadata`,
+  `saml.Protocol.ParseMetadata`), holds several signing certificates while the provider rotates them
+  (`sso.ParseCertificates`), and `Assertion.Attributes` has every attribute. `saml.Protocol.EmailOptional` leaves the
+  e-mail to the caller.
 - Webhooks: `WithFormat` declares another shape for deliveries (body, events and header prefix), and an endpoint
   chooses it with `Format`, for receivers written for another provider. Migration `00002_endpoint_format`.
 

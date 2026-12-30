@@ -128,12 +128,15 @@ func (s *Service) Settings(ctx context.Context, p *identity.Principal, orgID str
 
 // Input is what administrators set.
 type Input struct {
-	IdPEntityID    string   `json:"idp_entity_id"`
-	IdPSSOURL      string   `json:"idp_sso_url"`
-	IdPCertificate string   `json:"idp_certificate"`
-	Domains        []string `json:"domains"`
-	DefaultRole    string   `json:"default_role"`
-	Enforce        bool     `json:"enforce"`
+	IdPEntityID    string `json:"idp_entity_id"`
+	IdPSSOURL      string `json:"idp_sso_url"`
+	IdPCertificate string `json:"idp_certificate"`
+	// IdPMetadata is the provider's metadata document; it fills the three
+	// fields above.
+	IdPMetadata string   `json:"idp_metadata"`
+	Domains     []string `json:"domains"`
+	DefaultRole string   `json:"default_role"`
+	Enforce     bool     `json:"enforce"`
 }
 
 // Configure sets the identity provider (orgs.manage, sudo, and the caller
@@ -151,6 +154,17 @@ func (s *Service) Configure(ctx context.Context, p *identity.Principal, orgID st
 	}
 	if err := s.id.MayGrant(ctx, p, orgID, true, in.DefaultRole); err != nil {
 		return nil, err
+	}
+	if strings.TrimSpace(in.IdPMetadata) != "" {
+		mp, ok := s.proto.(MetadataParser)
+		if !ok {
+			return nil, invalid("idp_metadata is not supported: set the provider's fields")
+		}
+		m, err := mp.ParseMetadata([]byte(in.IdPMetadata))
+		if err != nil {
+			return nil, err
+		}
+		in.IdPEntityID, in.IdPSSOURL, in.IdPCertificate = m.EntityID, m.SSOURL, m.Certificate
 	}
 	domains, err := NormalizeDomains(in.Domains)
 	if err != nil {
