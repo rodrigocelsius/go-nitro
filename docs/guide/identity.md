@@ -52,7 +52,8 @@ Every zero value is the secure default: `identity.Config{Secret: s}` is a comple
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `IDENTITY_SECRET` | — (required, ≥ 32 bytes) | Master secret: signing key, token hashes, TOTP sealing. Changing it signs everyone out and invalidates TOTP secrets. |
+| `IDENTITY_SECRET` | — (required, ≥ 32 bytes) | Master secret: signing key, token hashes, TOTP sealing. Changing it signs everyone out and invalidates TOTP secrets, unless the old one goes to `IDENTITY_PREVIOUS_SECRETS`. |
+| `IDENTITY_PREVIOUS_SECRETS` | — | Secrets that `IDENTITY_SECRET` replaced: still accepted, never used for anything new. To rotate: put the old secret here, call `id.ResealMFA(ctx, accountID)` for every account, wait for `IDENTITY_ACCESS_TTL`, then remove it. Recovery codes made under a removed secret stop working. |
 | `IDENTITY_APP_URL` | — | Front-end URL, base of the e-mail links. |
 | `IDENTITY_APP_NAME` | issuer | Product name in e-mails and authenticator apps. |
 | `IDENTITY_ISSUER` / `IDENTITY_AUDIENCE` | `nitro-identity` | JWT `iss` / `aud`. |

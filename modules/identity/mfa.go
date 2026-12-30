@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,7 +29,7 @@ var b64 = base64.RawURLEncoding
 // seal encrypts plaintext with AES-256-GCM under a key derived for purpose;
 // ad (the account id) binds the result to its account.
 func (id *Identity) seal(purpose, ad string, plaintext []byte) (string, error) {
-	gcm, err := id.gcm(purpose)
+	gcm, err := newGCM(id.cfg.Secret, purpose)
 	if err != nil {
 		return "", err
 	}
@@ -48,7 +49,25 @@ func (id *Identity) open(purpose, ad, sealed string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	gcm, err := id.gcm(purpose)
+	var last error
+	for _, secret := range id.secrets() {
+		plain, err := openWith(secret, purpose, ad, b)
+		if err == nil {
+			return plain, nil
+		}
+		last = err
+	}
+	return nil, last
+}
+
+// secrets are the master secrets accepted: the current one, then the
+// previous ones.
+func (id *Identity) secrets() []string {
+	return append([]string{id.cfg.Secret}, id.cfg.PreviousSecrets...)
+}
+
+func openWith(secret, purpose, ad string, b []byte) ([]byte, error) {
+	gcm, err := newGCM(secret, purpose)
 	if err != nil {
 		return nil, err
 	}
@@ -58,8 +77,49 @@ func (id *Identity) open(purpose, ad, sealed string) ([]byte, error) {
 	return gcm.Open(nil, b[:gcm.NonceSize()], b[gcm.NonceSize():], []byte(ad))
 }
 
-func (id *Identity) gcm(purpose string) (cipher.AEAD, error) {
-	block, err := aes.NewCipher(deriveKey(id.cfg.Secret, purpose, 32))
+// ResealMFA re-encrypts the account's TOTP secret when it is still sealed
+// under one of Config.PreviousSecrets, reporting whether it was. Run it for
+// every account before removing a previous secret. Recovery codes are stored
+// as keyed hashes and cannot be converted: the ones made under a removed
+// secret stop working, and the account creates new ones.
+func (id *Identity) ResealMFA(ctx context.Context, accountID string) (bool, error) {
+	resealed := false
+	err := id.store.InTx(ctx, func(ctx context.Context) error {
+		resealed = false
+		a, err := id.store.AccountByID(ctx, accountID)
+		if errors.Is(err, ErrRecordNotFound) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return internal(err)
+		}
+		if a.MFASecret == "" {
+			return nil
+		}
+		raw, _ := strings.CutPrefix(a.MFASecret, "v1.")
+		if b, err := b64.DecodeString(raw); err == nil {
+			if _, err := openWith(id.cfg.Secret, "mfa-totp", a.ID, b); err == nil {
+				return nil
+			}
+		}
+		secret, err := id.open("mfa-totp", a.ID, a.MFASecret)
+		if err != nil {
+			return internal(err)
+		}
+		if a.MFASecret, err = id.seal("mfa-totp", a.ID, secret); err != nil {
+			return internal(err)
+		}
+		if err := id.store.UpdateAccount(ctx, a); err != nil {
+			return internal(err)
+		}
+		resealed = true
+		return nil
+	})
+	return resealed && err == nil, err
+}
+
+func newGCM(secret, purpose string) (cipher.AEAD, error) {
+	block, err := aes.NewCipher(deriveKey(secret, purpose, 32))
 	if err != nil {
 		return nil, err
 	}
@@ -67,8 +127,10 @@ func (id *Identity) gcm(purpose string) (cipher.AEAD, error) {
 }
 
 // recoveryHash is a keyed hash of a normalized recovery code.
-func (id *Identity) recoveryHash(code string) string {
-	m := hmac.New(sha256.New, deriveKey(id.cfg.Secret, "mfa-recovery", 32))
+func (id *Identity) recoveryHash(code string) string { return recoveryHash(id.cfg.Secret, code) }
+
+func recoveryHash(secret, code string) string {
+	m := hmac.New(sha256.New, deriveKey(secret, "mfa-recovery", 32))
 	m.Write([]byte(code))
 	return hex.EncodeToString(m.Sum(nil))
 }
@@ -85,8 +147,8 @@ type mfaChallenge struct {
 	Expires  int64  `json:"exp"`
 }
 
-func (id *Identity) challengeMAC(payload string) []byte {
-	m := hmac.New(sha256.New, deriveKey(id.cfg.Secret, "mfa-challenge", 32))
+func challengeMAC(secret, payload string) []byte {
+	m := hmac.New(sha256.New, deriveKey(secret, "mfa-challenge", 32))
 	m.Write([]byte(payload))
 	return m.Sum(nil)
 }
@@ -102,7 +164,7 @@ func (id *Identity) challenge(a *Account, kind SessionKind, remember bool, first
 	}
 	payload := b64.EncodeToString(raw)
 	return &MFAChallenge{
-		Challenge: payload + "." + b64.EncodeToString(id.challengeMAC(payload)),
+		Challenge: payload + "." + b64.EncodeToString(challengeMAC(id.cfg.Secret, payload)),
 		Methods:   []string{"totp", "recovery_code"},
 		ExpiresIn: int(id.cfg.MFAChallengeTTL.Seconds()),
 	}
@@ -115,7 +177,7 @@ func (id *Identity) readChallenge(s string) (*mfaChallenge, error) {
 		return nil, ErrTokenInvalid
 	}
 	got, err := b64.DecodeString(mac)
-	if err != nil || !hmac.Equal(got, id.challengeMAC(payload)) {
+	if err != nil || !slices.ContainsFunc(id.secrets(), func(s string) bool { return hmac.Equal(got, challengeMAC(s, payload)) }) {
 		return nil, ErrTokenInvalid
 	}
 	raw, err := b64.DecodeString(payload)
@@ -204,9 +266,15 @@ func (id *Identity) checkSecondFactor(ctx context.Context, a *Account, code stri
 	if !ok {
 		return "", ErrMFAInvalidCode
 	}
-	used, err := id.store.UseRecoveryCode(ctx, a.ID, id.recoveryHash(rc), id.now())
-	if err != nil {
-		return "", internal(err)
+	used := false
+	for _, secret := range id.secrets() {
+		var err error
+		if used, err = id.store.UseRecoveryCode(ctx, a.ID, recoveryHash(secret, rc), id.now()); err != nil {
+			return "", internal(err)
+		}
+		if used {
+			break
+		}
 	}
 	if !used {
 		return "", ErrMFAInvalidCode

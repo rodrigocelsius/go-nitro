@@ -47,6 +47,9 @@ type signer struct {
 	hmac     []byte
 	issuer   string
 	audience string
+	// Keys of the previous secrets: they verify, they never sign.
+	prevHMAC [][]byte
+	prevEd   []ed25519.PublicKey
 }
 
 func newSigner(cfg *Config) (*signer, error) {
@@ -55,6 +58,9 @@ func newSigner(cfg *Config) (*signer, error) {
 	case AlgHS256:
 		s.hmac = deriveKey(cfg.Secret, "jwt-hs256", 32)
 		s.kid = "hs256"
+		for _, p := range cfg.PreviousSecrets {
+			s.prevHMAC = append(s.prevHMAC, deriveKey(p, "jwt-hs256", 32))
+		}
 	default:
 		seed := deriveKey(cfg.Secret, "jwt-ed25519", ed25519.SeedSize)
 		if cfg.SigningKey != "" {
@@ -66,6 +72,12 @@ func newSigner(cfg *Config) (*signer, error) {
 		}
 		s.ed = ed25519.NewKeyFromSeed(seed)
 		s.kid = keyID(s.ed.Public().(ed25519.PublicKey))
+		for _, p := range cfg.PreviousSecrets {
+			k := ed25519.NewKeyFromSeed(deriveKey(p, "jwt-ed25519", ed25519.SeedSize)).Public().(ed25519.PublicKey)
+			if keyID(k) != s.kid {
+				s.prevEd = append(s.prevEd, k)
+			}
+		}
 	}
 	return s, nil
 }
@@ -94,9 +106,12 @@ func (s *signer) sign(c *AccessClaims) (string, error) {
 func (s *signer) verifier() *Verifier {
 	v := &Verifier{issuer: s.issuer, audience: s.audience, now: time.Now}
 	if s.alg == AlgHS256 {
-		v.hmac = s.hmac
+		v.hmac = hmacKeys(append([][]byte{s.hmac}, s.prevHMAC...))
 	} else {
 		v.keys = map[string]ed25519.PublicKey{s.kid: s.ed.Public().(ed25519.PublicKey)}
+		for _, k := range s.prevEd {
+			v.keys[keyID(k)] = k
+		}
 	}
 	return v
 }
@@ -118,8 +133,9 @@ type jwkSet struct {
 func (s *signer) jwks() ([]byte, error) {
 	set := jwkSet{Keys: []jwk{}}
 	if s.ed != nil {
-		pub := s.ed.Public().(ed25519.PublicKey)
-		set.Keys = append(set.Keys, jwk{Kty: "OKP", Crv: "Ed25519", X: base64.RawURLEncoding.EncodeToString(pub), Kid: s.kid, Alg: AlgEdDSA, Use: "sig"})
+		for _, pub := range append([]ed25519.PublicKey{s.ed.Public().(ed25519.PublicKey)}, s.prevEd...) {
+			set.Keys = append(set.Keys, jwk{Kty: "OKP", Crv: "Ed25519", X: base64.RawURLEncoding.EncodeToString(pub), Kid: keyID(pub), Alg: AlgEdDSA, Use: "sig"})
+		}
 	}
 	return json.Marshal(set)
 }
@@ -133,8 +149,16 @@ type Verifier struct {
 	issuer   string
 	audience string
 	keys     map[string]ed25519.PublicKey
-	hmac     []byte
+	hmac     *jwt.VerificationKeySet
 	now      func() time.Time
+}
+
+func hmacKeys(keys [][]byte) *jwt.VerificationKeySet {
+	set := &jwt.VerificationKeySet{}
+	for _, k := range keys {
+		set.Keys = append(set.Keys, k)
+	}
+	return set
 }
 
 // VerifierConfig configures NewVerifier. Give JWKS for EdDSA, or Secret (the
@@ -144,6 +168,8 @@ type VerifierConfig struct {
 	Audience string // default Issuer
 	JWKS     []byte
 	Secret   string
+	// PreviousSecrets are accepted too (Config.PreviousSecrets, HS256).
+	PreviousSecrets []string
 	// Now overrides the clock used for expiry checks (tests).
 	Now func() time.Time
 }
@@ -165,7 +191,14 @@ func NewVerifier(cfg VerifierConfig) (*Verifier, error) {
 		if len(cfg.Secret) < 32 {
 			return nil, errors.New("identity: verifier Secret must have at least 32 bytes")
 		}
-		v.hmac = deriveKey(cfg.Secret, "jwt-hs256", 32)
+		keys := [][]byte{deriveKey(cfg.Secret, "jwt-hs256", 32)}
+		for _, p := range cfg.PreviousSecrets {
+			if len(p) < 32 {
+				return nil, errors.New("identity: verifier PreviousSecrets must have at least 32 bytes each")
+			}
+			keys = append(keys, deriveKey(p, "jwt-hs256", 32))
+		}
+		v.hmac = hmacKeys(keys)
 	}
 	if len(cfg.JWKS) > 0 {
 		var set jwkSet
@@ -224,7 +257,7 @@ func (v *Verifier) Verify(token string) (*AccessClaims, error) {
 			}
 		case AlgHS256:
 			if v.hmac != nil {
-				return v.hmac, nil
+				return *v.hmac, nil
 			}
 		}
 		return nil, errBadToken

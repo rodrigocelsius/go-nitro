@@ -18,6 +18,11 @@ type Config struct {
 	// Secret is the master secret (at least 32 bytes). Signing keys are derived
 	// from it with HKDF unless SigningKey is set. Required.
 	Secret string `env:"IDENTITY_SECRET"`
+	// PreviousSecrets are master secrets Secret replaced. They are only
+	// accepted, never used for anything new: tokens, TOTP secrets and codes
+	// issued under them keep working until they are removed from the list.
+	// Call ResealMFA for every account before removing one.
+	PreviousSecrets []string `env:"IDENTITY_PREVIOUS_SECRETS"`
 	// Issuer is the JWT "iss" claim. Default "nitro-identity".
 	Issuer string `env:"IDENTITY_ISSUER"`
 	// Audience is the JWT "aud" claim, checked on verification. Default: Issuer.
@@ -266,6 +271,12 @@ func (c *Config) validate() error {
 	var errs []error
 	if len(c.Secret) < 32 {
 		errs = append(errs, errors.New("Secret (IDENTITY_SECRET) must have at least 32 bytes"))
+	}
+	for _, s := range c.PreviousSecrets {
+		if len(s) < 32 {
+			errs = append(errs, errors.New("PreviousSecrets (IDENTITY_PREVIOUS_SECRETS) must have at least 32 bytes each"))
+			break
+		}
 	}
 	if !validAPIKeyPrefix(c.APIKeyPrefix) {
 		errs = append(errs, fmt.Errorf("APIKeyPrefix %q: a lowercase letter, up to six lowercase letters or digits, then \"_\"", c.APIKeyPrefix))

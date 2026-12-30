@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   keeps the last owner, completing `InviteFor` / `RevokeInvitationFor` / `RemoveMemberFor`.
 - identity: `ListOrgs` pages through every live organization for a platform administrator's console, through the optional
   `OrgLister` store extension (memory and sqlstore have it).
+- identity: `Config.PreviousSecrets` (`IDENTITY_PREVIOUS_SECRETS`) rotates the master secret without signing anyone out
+  or losing second factors; `VerifierConfig.PreviousSecrets` does the same for other services, and `ResealMFA` re-encrypts
+  an account's TOTP secret under the current one.
 - Webhooks: `WithFormat` declares another shape for deliveries (body, events and header prefix), and an endpoint
   chooses it with `Format`, for receivers written for another provider. Migration `00002_endpoint_format`.
 

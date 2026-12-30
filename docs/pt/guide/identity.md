@@ -52,7 +52,8 @@ Todo valor zero é o padrão seguro: `identity.Config{Secret: s}` é uma configu
 
 | Variável | Padrão | Significado |
 |----------|--------|-------------|
-| `IDENTITY_SECRET` | — (obrigatório, ≥ 32 bytes) | Segredo mestre: chave de assinatura, hash de tokens, cifra do TOTP. Trocá-lo desloga todos e invalida os segredos TOTP. |
+| `IDENTITY_SECRET` | — (obrigatório, ≥ 32 bytes) | Segredo mestre: chave de assinatura, hash de tokens, cifra do TOTP. Trocá-lo desloga todos e invalida os segredos TOTP, a menos que o antigo vá para `IDENTITY_PREVIOUS_SECRETS`. |
+| `IDENTITY_PREVIOUS_SECRETS` | — | Segredos que o `IDENTITY_SECRET` substituiu: ainda aceitos, nunca usados em nada novo. Para trocar: ponha o antigo aqui, chame `id.ResealMFA(ctx, accountID)` para cada conta, espere `IDENTITY_ACCESS_TTL` e então remova. Códigos de recuperação feitos com um segredo removido deixam de valer. |
 | `IDENTITY_APP_URL` | — | URL do front-end, base dos links de e-mail. |
 | `IDENTITY_APP_NAME` | issuer | Nome do produto nos e-mails e nos apps autenticadores. |
 | `IDENTITY_ISSUER` / `IDENTITY_AUDIENCE` | `nitro-identity` | `iss` / `aud` do JWT. |
